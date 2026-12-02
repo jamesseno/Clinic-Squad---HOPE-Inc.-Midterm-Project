@@ -127,6 +127,16 @@
   min-height: 40px;
 }
 
+.restrictedConfirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 22px 18px;
+  color: #505766;
+  font-size: 13px;
+}
+
 .inlineEdit {
   width: 100%;
 }

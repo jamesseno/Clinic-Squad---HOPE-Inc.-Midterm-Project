@@ -102,6 +102,8 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
   const [editOptionsLoading, setEditOptionsLoading] = useState(false);
   const [editProduct, setEditProduct] = useState("");
   const [editQuantity, setEditQuantity] = useState("");
+  const [editTargetProduct, setEditTargetProduct] = useState("");
+  const [deleteTargetProduct, setDeleteTargetProduct] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -269,6 +271,7 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
         return;
       }
       setEditingProduct(null);
+      setEditTargetProduct("");
       setNotice("Sale Detail updated.");
       setRefreshKey((current) => current + 1);
     } catch {
@@ -296,6 +299,7 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
         return;
       }
       setConfirmDelete(null);
+      setDeleteTargetProduct("");
       setNotice("Sale Detail removed.");
       setRefreshKey((current) => current + 1);
     } catch {
@@ -366,6 +370,132 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
             <p className={shared.empty} role="status">
               Sale header and saved lines are hidden because this account does not have Sale Detail viewing access.
             </p>
+          )}
+
+          {!permissions?.view && permissions && (permissions.edit || permissions.delete) && (
+            <section className={shared.card} aria-labelledby="restricted-sale-actions-title">
+              <div className={shared.cardHeading}>
+                <div>
+                  <h2 id="restricted-sale-actions-title">Update by Product code</h2>
+                  <p>Enter a known Product code to perform an authorized action without listing saved lines.</p>
+                </div>
+              </div>
+
+              {permissions.edit && (
+                <>
+                  <form
+                    className={styles.lineForm}
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const prodcode = editTargetProduct.trim().toUpperCase();
+                      if (prodcode) void beginEdit({ prodcode, proddesc: null, quantity: null });
+                    }}
+                  >
+                    <label className={`${shared.field} ${styles.productField}`} htmlFor="hidden-edit-product">
+                      Product code to edit
+                      <input
+                        id="hidden-edit-product"
+                        type="text"
+                        value={editTargetProduct}
+                        onChange={(event) => setEditTargetProduct(event.target.value)}
+                        maxLength={6}
+                        required
+                        disabled={editOptionsLoading || saving}
+                      />
+                    </label>
+                    <button className={shared.secondary} type="submit" disabled={editOptionsLoading || saving}>
+                      {editOptionsLoading ? "Loading…" : "Load line"}
+                    </button>
+                  </form>
+
+                  {editingProduct && (
+                    <form onSubmit={saveEdit} className={styles.lineForm}>
+                      <label className={`${shared.field} ${styles.productField}`} htmlFor="hidden-edit-replacement">
+                        Replacement Product
+                        <select
+                          id="hidden-edit-replacement"
+                          value={editProduct}
+                          onChange={(event) => setEditProduct(event.target.value)}
+                          required
+                          disabled={editOptionsLoading || saving || editProductOptions.length === 0}
+                        >
+                          {editProductOptions.map((product) => (
+                            <option key={product.prodcode} value={product.prodcode}>
+                              {product.prodcode} — {product.proddesc ?? "Product"}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className={`${shared.field} ${styles.quantityField}`} htmlFor="hidden-edit-quantity">
+                        New quantity
+                        <input
+                          id="hidden-edit-quantity"
+                          type="number"
+                          min="0"
+                          max="99999999.99"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={editQuantity}
+                          onChange={(event) => setEditQuantity(event.target.value)}
+                          required
+                          disabled={saving}
+                        />
+                      </label>
+                      <button className={shared.primary} type="submit" disabled={saving || editOptionsLoading}>
+                        {saving ? "Saving…" : "Save edit"}
+                      </button>
+                      <button
+                        className={shared.secondary}
+                        type="button"
+                        onClick={() => setEditingProduct(null)}
+                        disabled={saving}
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  )}
+                </>
+              )}
+
+              {permissions.delete && (
+                <>
+                  <form
+                    className={styles.lineForm}
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      setConfirmDelete(deleteTargetProduct.trim().toUpperCase());
+                    }}
+                  >
+                    <label className={`${shared.field} ${styles.productField}`} htmlFor="hidden-delete-product">
+                      Product code to remove
+                      <input
+                        id="hidden-delete-product"
+                        type="text"
+                        value={deleteTargetProduct}
+                        onChange={(event) => setDeleteTargetProduct(event.target.value)}
+                        maxLength={6}
+                        required
+                        disabled={saving}
+                      />
+                    </label>
+                    <button className={shared.secondary} type="submit" disabled={saving}>
+                      Prepare removal
+                    </button>
+                  </form>
+                  {confirmDelete && confirmDelete === deleteTargetProduct.trim().toUpperCase() && (
+                    <div className={styles.restrictedConfirm} role="group" aria-label="Confirm Sale Detail removal">
+                      <span>Remove line {confirmDelete}?</span>
+                      <button className={shared.danger} type="button" onClick={() => void removeLine(confirmDelete)} disabled={saving}>
+                        {saving ? "Removing…" : "Confirm remove"}
+                      </button>
+                      <button className={shared.secondary} type="button" onClick={() => setConfirmDelete(null)} disabled={saving}>
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
           )}
 
           {permissions?.add && (

@@ -116,6 +116,19 @@ test("users without the view right receive no Sale or line data but can still us
   assert.deepEqual(calls, []);
 });
 
+test("edit and delete rights stay separate from viewing saved lines", async () => {
+  assert.ok(detailsRoute?.GET, "Sales Detail GET route is missing");
+  const { calls } = makeContext(["edit_sale_detail", "delete_sale_detail"]);
+  const response = await detailsRoute.GET(request("GET"), detailsContext);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    sale: null,
+    lines: [],
+    permissions: { view: false, add: false, edit: true, delete: true, viewAmounts: false },
+  });
+  assert.deepEqual(calls, []);
+});
+
 test("Product options are gated by Add or Edit and use the narrow RPC", async () => {
   assert.ok(detailsRoute?.GET, "Sales Detail GET route is missing");
   const { calls } = makeContext(["add_sale_detail"], {
@@ -136,6 +149,29 @@ test("Product options are gated by Add or Edit and use the narrow RPC", async ()
       p_transno: "TR020001",
       p_search: null,
       p_current_prodcode: null,
+      p_limit: 100,
+      p_offset: 0,
+    },
+  }]);
+});
+
+test("edit-only Product options can target a known current line without a list read", async () => {
+  assert.ok(detailsRoute?.GET, "Sales Detail GET route is missing");
+  const { calls } = makeContext(["edit_sale_detail"], {
+    data: [{ prodcode: "P02001", proddesc: "Current Product" }],
+    error: null,
+  });
+  const response = await detailsRoute.GET(
+    new Request("http://localhost/api/sales/TR020001/details?mode=products&currentProdcode=P02001"),
+    detailsContext,
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, [{
+    name: "sales_detail_product_options",
+    params: {
+      p_transno: "TR020001",
+      p_search: null,
+      p_current_prodcode: "P02001",
       p_limit: 100,
       p_offset: 0,
     },
@@ -197,4 +233,11 @@ test("Sales Detail API maps duplicate Products to a conflict", async () => {
   makeContext(["add_sale_detail"], { data: null, error: { code: "23505", message: "duplicate key" } });
   const response = await detailsRoute.POST(request("POST", { prodcode: "PR0001", quantity: "1" }), detailsContext);
   assert.equal(response.status, 409);
+});
+
+test("Sales Detail API maps invalid SQL parameters to a client error", async () => {
+  assert.ok(detailsRoute?.POST, "Sales Detail POST route is missing");
+  makeContext(["add_sale_detail"], { data: null, error: { code: "22023", message: "invalid parameter" } });
+  const response = await detailsRoute.POST(request("POST", { prodcode: "PR0001", quantity: "1" }), detailsContext);
+  assert.equal(response.status, 400);
 });
