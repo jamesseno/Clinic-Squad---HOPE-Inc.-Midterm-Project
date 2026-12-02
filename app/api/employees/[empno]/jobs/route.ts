@@ -76,13 +76,20 @@ export async function POST(request: Request, route: RouteContext) {
   if (employeeError) { const m = mapBusinessDatabaseError(employeeError, "employee lookup"); return fail(m.error, m.status); }
   if (!employee || employee.is_deleted) return fail("Active employee not found.", 404);
 
-  const { data, error } = await context.session
+  const insert = context.session
     .from("jobhistory")
-    .insert({ empno: employeeCode, jobcode, effdate, salary, deptcode })
+    .insert({ empno: employeeCode, jobcode, effdate, salary, deptcode });
+
+  if (!context.access.rights.has("view_job_history" as BusinessRight)) {
+    const { error } = await insert;
+    if (error) { const m = mapBusinessDatabaseError(error, "job history creation"); return fail(m.error, m.status); }
+    return NextResponse.json({ success: true }, { status: 201, headers: noStore });
+  }
+
+  const { data, error } = await insert
     .select("empno, jobcode, effdate, salary, deptcode, is_deleted, stamp")
     .single();
 
   if (error) { const m = mapBusinessDatabaseError(error, "job history creation"); return fail(m.error, m.status); }
-  const jobHistory = context.access.rights.has("view_job_history" as BusinessRight) ? data : { ...data, salary: null };
-  return NextResponse.json({ jobHistory }, { status: 201, headers: noStore });
+  return NextResponse.json({ jobHistory: data }, { status: 201, headers: noStore });
 }
