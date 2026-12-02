@@ -1,6 +1,6 @@
 # Sprint task registry
 
-Snapshot: 2026-12-02T17:48:41Z. Source: live GitHub issue and PR metadata for jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project, current worktree metadata, and observed validation results from this run.
+Last successful full-validator snapshot: 2026-12-02T17:48:41Z. The registry was subsequently refreshed for PRs #255, #256, and #257. A later full-validator rerun timed out while reading GitHub issue #1, so `traceability-validation.json` remains the last successful full snapshot.
 
 The registry contains 120 unique task issues (S1: 30, S2: 30, S3: 30, S4: 30). Sprint 1 is identified by its S1 task-code prefix; Sprint 2–4 also carry their sprint labels.
 
@@ -12,7 +12,7 @@ Run the focused validator tests with `PYTHONPATH=. python3 tests/test_issue_pr_t
 
 Supplemental snapshot: six additional issues are now tracked separately (#234, #235, #238, #240, #241, #246). The 120 original task issues remain unchanged. All six supplemental issues are open; their PR, validation, integration, review, and acceptance states are recorded independently in the supplemental CSV.
 
-Role-based author audit: the earlier 43 remote task/integration refs and 38 staging PR diffs were checked; this refresh checked 52 open role-coded PRs (69 commits) plus supplemental PR #236 (one commit), for 70 commit authors and zero mismatches. Updated heads #203 (UI/UX), #233/#254 (Scrum), #251 (Developer), #252/#253 (DBA), and the current registry work all match their task roles; committers are jamesseno. Closed, unmerged PRs #195, #226, and #227 retain the expected Scrum/DBA authors and their histories are preserved. The protected `main` history was not rewritten; its historical author fields remain as recorded. The Developer author name `princessbea` maps to GitHub login `princessbearoman`. A live assignment audit found 126/126 registered issues present and assigned to their expected task-role owner; the stale #21 registry assignee was corrected to `stfnviernes-afk`.
+Role-based author audit: the last full audit checked 52 open role-coded PRs (70 task commits) plus supplemental PR #236 (one commit), for 71 commit authors and zero mismatches. A current GraphQL audit then checked all 55 open role-coded PRs and 76 commits; it found zero author mismatches and zero committer mismatches. This includes the three #257 Developer commits by `princessbearoman`, the #256 DBA commit by `BATOTS2007`, and `jamesseno` as committer. Closed, unmerged PRs #195, #226, and #227 retain the expected Scrum/DBA authors and their histories are preserved. The protected `main` history was not rewritten; its historical author fields remain as recorded. The Developer author name `princessbea` maps to GitHub login `princessbearoman`. The last full issue-assignment audit found 126/126 expected assignments; a fresh direct check confirmed #54 is assigned to `princessbearoman` and #59 to `BATOTS2007`.
 
 Issue state, task-specific PRs, broader related PRs, local branch/worktree (including related review/correction worktrees), design artifacts, validation, review, integration, and acceptance are separate fields. A closed issue or existing PR does not establish acceptance. Broad PRs #191 and #192 are recorded separately where the inventory shows overlap; they are closed and unmerged, and are not treated as task-specific or integrated. Superseded drafts #195, #226, and #227 were closed unmerged after #254, #253, and #252 were verified; their original branches and histories are preserved. Open PRs targeting sprint34/merge-pr are not integrated into main.
 
@@ -24,6 +24,8 @@ Resolved requirement: issues #87 and #100 use the existing `view_job_history` ri
 
 The design_artifacts field tracks linked design resources and local artifacts. For S3-UIX-04, the owner waived Figma and selected the repository PNG wireframe and handoff as the deliverables.
 
-## Latest live traceability check
+## Last successful live traceability check
 
 At 2026-12-02T17:48:41Z, the validator checked 126 registry rows with 126 unique task identifiers and issue numbers, 96 mapped task PR references (44 merged, 52 open), and 148 issues including PR references. It found 0 errors and 30 warnings: 19 closed historical issues without a mapped merged task PR, and 11 unmerged PRs containing GitHub closing keywords. These findings are preserved; closed issues are not treated as accepted, and closing-keyword warnings remain visible until those PRs merge. Semantic acceptance is not evaluated. The full machine-readable report is [traceability-validation.json](traceability-validation.json).
+
+After that snapshot, the registry now maps the open draft PRs #255, #256, and #257. Direct GitHub checks confirmed those PR heads/bases and the role-author audit above. Full-validator reruns were attempted but timed out on `gh issue view` requests, so the JSON artifact is deliberately kept as the last successful full report rather than replaced with an incomplete result.
