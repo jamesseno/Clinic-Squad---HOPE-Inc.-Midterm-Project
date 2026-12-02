@@ -1,69 +1,71 @@
-# S4-UIX-03 — Reports and audit viewer wireframe handoff
+# S4-UIX-03 — Reports and audit PNG wireframes
 
-**Issue:** [#50](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/50)
-**Fidelity:** Proposed static SVG screen mockup with report and audit states.
+**Issue:** [#50 — Report screens and audit-viewer design](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/50)
 
-## Viewable mockup
+**Fidelity:** Static PNG proposals exported at 2× plus the SVG vector overview in Clinic Squad’s Hope visual direction. No Figma file, app implementation, live report query, PDF export, database access, or permission enforcement is claimed.
 
-[Open the Reports and Audit SVG mockup](./s4-issue-50-reports-audit-mockup.svg).
+## SVG overview and PNG screens
 
-![Reports catalog, report results, and audit viewer mockup](./s4-issue-50-reports-audit-mockup.svg)
+- [Reports and audit overview (SVG)](./s4-issue-50-reports-audit-mockup.svg)
+- [Product Master List](./s4-issue-50-product-master.png)
+- [Active Employees](./s4-issue-50-active-employees.png)
+- [All Employees](./s4-issue-50-all-employees.png)
+- [Employee Job History](./s4-issue-50-employee-job-history.png)
+- [Top Customers](./s4-issue-50-top-customers.png)
+- [Top Products](./s4-issue-50-top-products.png)
+- [Top Sales](./s4-issue-50-top-sales.png)
+- [Superadmin Audit Log](./s4-issue-50-audit-superadmin.png)
+- [Report and audit access/empty states](./s4-issue-50-report-access-and-empty-states.png)
 
-## Current UI versus proposed design
+## Source and integration boundary
 
-**Implemented now:** `/reports` fetches the user’s available report links and displays loading/error/no-access states. A report route provides some filters, result tables and Print / Save PDF. The current Employee Job History selector is a free-text employee code field, not a selector; the report table is generic. `/audit` presents date/action/table/actor filters and read-only old/new values with paging, and notes that it is Superadmin-only.
+- The assigned worktree is based on main at 79d4729b0f242b0b21d9fe3610a55c8eb4a956fb.
+- PR #210 is open, non-draft, unmerged, and targets `sprint34/merge-pr`. Its original handoff describes `/reports` and `/audit` behavior in that staging context; this task does not verify that implementation on main.
+- No report route, API response, database query, RLS rule, report permission, audit record, Print action, or Save as PDF action was exercised.
+- All people, products, dates, salaries, sales totals, actors, and identifiers in the PNGs are illustrative. Currency and numeric format are examples only.
 
-**Proposed design:** Provide titled report cards, each with a documented filter set and named result columns; Employee Job History uses an employee selector. The audit viewer gets a consistent filter bar, audit-data privacy treatment and explicit authorized-only entry. Do not claim PDF download or report rights beyond the current print action without implementation.
+## Report filters and read-only columns
 
-## Report catalog and filter wireframe
+| Report | Filters shown | Example result columns |
+|---|---|---|
+| Product Master List | As-of date, product search | Product No., Product, Category, Unit Price, Status |
+| Active Employees | As-of date, employee search | Employee No., Employee, Current Job, Department, Hire Date |
+| All Employees | As-of date, Status | Employee No., Employee, Current Job, Department, Status |
+| Employee Job History | Employee selector, From, To | Effective Date, Job, Department, Salary when authorized |
+| Top Customers | From, To, Top N | Rank, Customer, Sales Count, Sales Total |
+| Top Products | From, To, Top N | Rank (1 = most units), Product, Units Sold, Sales Total |
+| Top Sales | From, To, Top N | Rank, Transaction No., Date, Customer, Employee, Sale Total |
+| Superadmin Audit Log | From, To, Action, Table, Actor | When, Table/Action, Record, Actor, collapsed Change Details |
 
-```text
-Reports
-┌ Top Customers ────────────────┐  ┌ Product Master List ─────┐
-│ Date range · Top N · [Open]   │  │ As-of date · [Open]      │
-└───────────────────────────────┘  └───────────────────────────┘
-Top Products | Active Employees | All Employees |
-Employee Job History | Top Sales
+Top Products is ranked by Units Sold descending; Rank is the leading result column. The report-access state uses the ACCESS DENIED label, distinct from the separate No report results empty state.
 
-Report: [Title]   Filters [from] [to] [Top N / As-of / Employee ▾]
-[Apply] [Reset]                   [Print] [Save as PDF]*
-Read-only results table with applied-filter summary
-*Enable only for successful, non-empty results and authorized role.
-```
+All report results are read-only. Print and Save as PDF appear on the authorized result screens; hide or disable exports when access is denied or the result is empty. The common state sheet distinguishes no results from denied access and shows an audit-empty state separately from the non-Superadmin denial.
 
-| Report | Filters proposed |
-|---|---|
-| Top Customers | From, To, Top N |
-| Top Products | From, To, Top N |
-| Top Sales | From, To, Top N; Employee if supported by report/API |
-| Product Master | As-of date |
-| Active Employees | As-of date |
-| All Employees | As-of date; administrative right |
-| Employee Job History | Employee selector; From/To if supported; salary only with salary/report right |
+## Empty, denied, and sensitive-data states
 
-Use the exact report-title and filter naming agreed with the report API. Date ranges should be validated (`From` ≤ `To`); Top N should have an allowed range/step confirmed by API constraints.
+- Product Master List: No products match the as-of date and search.
+- Active Employees: No active employees match the as-of date and search.
+- All Employees: No employees match the selected as-of date and status.
+- Employee Job History: No history rows match the selected employee and date range. If no selectable employees are available, explain that; do not run an unfiltered history report.
+- Top Customers, Top Products, and Top Sales: No rows match the selected date range and Top N.
+- Employee Job History and saved salary values are returned and shown only when the applicable report/history access permits them. Without that access, return neither history rows nor salary values, including in print/PDF output.
+- Audit access is Superadmin-only. Other accounts receive no audit rows or export data. A permitted Superadmin with no matching events sees an empty state, not an access error.
+- Do not infer permission from a role label or one report right. Exact report-right names and server enforcement are outside this static design task.
 
-## Audit viewer wireframe and rights behavior
+## Aggregate and audit handling
 
-```text
-Superadmin / Audit history — read only
-Date [from]–[to]  Action [All ▾]  Table [____]  Actor [____]
-[Apply filters] [Reset]
-When | Table | Action | Record | Actor | Changed fields (expand)
-               [Previous] Page N [Next]
-```
+Top Customers, Top Products, and Top Sales must honor the approved S4-UIX-01 / issue #45 contract: if a sale aggregate is NULL/incomplete because an active line lacks an eligible sale-date price or has NULL quantity, do not replace it with a partial sum. The screenshots use complete illustrative totals; the API contract must decide whether incomplete rows are excluded or labeled.
 
-Reports are read-only; no row CRUD actions. Render a report only if its specific report right is assigned; no-right state says “No report access has been assigned.” Audit navigation and API are Superadmin-restricted; non-authorized users should receive no audit entries, not a disabled table. Show “Print” and “Save as PDF” only to authorized users; print layout omits navigation and unnecessary personal data. Old/new audit values may contain sensitive fields: collapse details by default, redact according to policy, and restrict access at API/RLS. Do not render raw JSON as the primary user experience.
+Audit changes are collapsed by default and must be policy-redacted before display or export. Keep the viewer read-only, do not use raw JSON as the primary presentation, and enforce Superadmin access in the trusted API/database layer.
 
-## States, privacy, accessibility and responsive
+## Accessibility and responsive behavior
 
-Loading report/list; empty results; no report rights; no employee options; invalid filters; request/access error; stale/restricted data; print/PDF unavailable are distinct states. Keep filter values on fetch errors; show active filter summary and a Reset action. Empty result is not an error. For audit, distinguish no matching entries from access denied.
+- Filter fields in the PNG sources are 56px high; actions are at least 48px high. Labels are visible and table columns are named.
+- Keep focus visible, filters keyboard-operable, results announced after loading, and empty/access-denied/error states distinct in implementation. Audit change details should use a keyboard-operable expandable control with an accessible name and expanded state.
+- These are desktop compositions. At narrow widths, stack filters and use labeled result cards or a contained horizontal-scroll table; do not create body-level horizontal overflow.
 
-Employee Job History and All Employees may disclose personal/salary details. Salary is hidden unless the explicit salary/report right allows it, including in generated print/PDF. Do not use client-only masking. Apply least-privilege rights at report API and database layer.
+## Implementation handoff
 
-Use a labeled filter form, semantic report headings, caption and headers for results, sortable headers only if genuinely supported, live loading/error feedback, visible focus and full keyboard operation. Audit old/new values are expandable buttons with `aria-expanded` and descriptive names. At narrow widths filters stack, results become labeled cards or a contained scroll area, and audit diffs wrap safely; print stylesheet uses legible black-on-white and repeats table headers where possible.
+Related implementation issues: [#58 — Reports module part 1](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/58), [#60 — Reports module part 2](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/60), and [#70 — Superadmin audit log viewer](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/70).
 
-## Developer handoff
-
-**Implementing issues:** [#58 — Reports module part 1](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/58), [#60 — Reports module part 2](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/60), [#70 — Superadmin audit log viewer](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/70).
-Confirm report rights, employee selector options, printable fields and salary visibility against API/RLS and the data owner’s report contract.
+Confirm report-right names, filter semantics, Top N limits, employee options, currency/precision, printable fields, salary redaction, and audit redaction with the API/data owner before implementation. No app code, commit, push, PR, merge, or Figma work was performed.
