@@ -173,15 +173,15 @@ The hi-fi uses the **merged Hope UI design system** in [`UI/UX/style.css`](../..
 
 ### 2.5 Rights Dialog — opened from `/users`
 
-**Hierarchy:** Sticky header with selected-user context → bulk actions → five permission fieldsets → guardrail notes → Cancel/Save. The user context and the module counts (`n/7`, `n/8`) make the target of every toggle unambiguous.
+**Hierarchy:** Sticky header with selected-user context → bulk actions → five permission fieldsets → guardrail notes → Cancel/Save. The user context and module counts (`n/3`, `n/6`, `n/13`, `n/11`, `n/7`) make the target of every toggle unambiguous.
 
 | Element | Behavior / notes |
 |---|---|
 | Header | Name · email · account status/role; close button. |
-| Select all / Clear all | Sets all 36 rights on/off; updates module header checkboxes and counts. |
+| Select all / Clear all | Sets all 40 rights on/off; updates module header checkboxes and counts. |
 | Reset | Returns the draft to the last saved values (not to the original open state after a save). |
 | Module checkbox | Selects/clears that module's rights; `indeterminate` for partial selection; `aria-label="Select all <module> rights"`. |
-| Per-action checkboxes | 36 rights: Customers 7, Products 7, Human Resources 7, Sales 7, Reports 8. Labels must be reconciled with the final `rights_catalog` seed before implementation. |
+| Per-action checkboxes | 40 rights: Customer 3, Product 6, Human Resources 13, Sales 11 (the 7 guide rights plus 4 Payment rights), Reports 7. Labels follow the `rights_catalog` seed. |
 | Guardrail notes | Admin scope, pending/blocked restriction, zero-rights validity, audit attribution. |
 | Validation region | `role="status"`; blocks save for ineligible accounts or failed writes. |
 | Cancel / × / Esc | Closes without saving; draft discarded. |
@@ -296,7 +296,7 @@ Enforcement follows `app_private.current_role_code()` and `can_manage_user()` pl
 | Phone number | Not present in the current schema; omit from the POST unless a column is added. |
 | Account status / blocked | `app_user.account_status` (`pending`/`active`) and `app_user.is_blocked`. |
 | Module rights | `rights_catalog` + `user_permission` with soft delete; module visibility from `module.display_order`. |
-| 36 action labels | Confirm exact wording/grouping against the seeded `rights_catalog` before wiring checkboxes. |
+| 40 action labels | Confirm exact wording/grouping against the seeded `rights_catalog` before wiring checkboxes. |
 | Sidebar vs top navigation | Hi-fi adopts the sidebar required by `S1-DEV-08`; the S1-UIX-03 wireframe's top bar is retained for user context only. Confirm with the developer before implementation. |
 
 ---
@@ -326,4 +326,4 @@ Enforcement follows `app_private.current_role_code()` and `can_manage_user()` pl
 
 ### Suggested issue comment
 
-> S1-UIX-04 handoff is up for review: [hi-fi preview](../../UI/UX/hi-fi/s1-uix-04.html) and [developer handoff notes](./s1-uix-04-hifi-handoff.md). All five required views are included, with state previews and responsive behavior. Please review the token mapping, the 36-rights labels, and the Full-name → first/last-name data mapping before implementation. Verification evidence is recorded in the handoff doc; teammate approval and merge are still pending.
+> S1-UIX-04 handoff is up for review: [hi-fi preview](../../UI/UX/hi-fi/s1-uix-04.html) and [developer handoff notes](./s1-uix-04-hifi-handoff.md). All five required views are included, with state previews and responsive behavior. Please review the token mapping, the 40-rights labels, and the Full-name → first/last-name data mapping before implementation. Verification evidence is recorded in the handoff doc; teammate approval and merge are still pending.

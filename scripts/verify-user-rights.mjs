@@ -130,8 +130,8 @@ try {
   );
   const counts = Object.fromEntries((catalogue.json.modules ?? []).map((module) => [module.name, module.rights.length]));
   assert(
-    counts.Customer === 3 && counts.Product === 6 && counts["Human Resources"] === 13 && counts.Sales === 7 && counts.Reports === 7,
-    "catalogue action counts are 3 / 6 / 13 / 7 / 7",
+    counts.Customer === 3 && counts.Product === 6 && counts["Human Resources"] === 13 && counts.Sales === 11 && counts.Reports === 7,
+    "catalogue action counts are 3 / 6 / 13 / 11 / 7",
   );
 
   const customerIds = (catalogue.json.modules.find((module) => module.name === "Customer")?.rights ?? []).map((right) => right.id);

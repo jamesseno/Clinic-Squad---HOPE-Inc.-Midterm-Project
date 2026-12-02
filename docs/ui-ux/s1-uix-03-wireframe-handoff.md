@@ -13,7 +13,7 @@ Open [the standalone wireframe](../../UI/UX/wireframes/s1-uix-03.html) in a brow
 | User Management List | Page title and Add User action; All/Pending/Active/Blocked tabs; name/email search; role filter; sort; user table; rights action; page size and pagination. Preview controls expose loading and empty states. |
 | Rights Dialog | Selected-user context; grouped module/action checkboxes; per-module select all; global Select all, Clear all, and Reset; role/status guardrails; Cancel and Save Rights actions. |
 
-The permission groups show 36 illustrative action labels across Customers, Products, Human Resources, Sales, and Reports (7/7/7/7/8). Confirm their final wording and grouping against the approved rights catalogue before implementation.
+The permission groups show 40 action labels across Customer, Product, Human Resources, Sales, and Reports (3/6/13/11/7). Sales includes four S4 Payment rights in addition to the seven guide rights; the seed catalogue is the source for labels and grouping.
 
 ## User flow
 
@@ -36,7 +36,7 @@ The permission groups show 36 illustrative action labels across Customers, Produ
 
 - [x] Deliverable files are linked above and provide all three requested views.
 - [x] Interaction preview covers navigation, filtering, search, sorting, pagination, list empty/loading states, no-module state, permission toggles, reset, cancel, and save feedback.
-- [x] Browser-checked: Admin preview contains only standard User rows; no-match search and loading previews render; Cancel preserves the saved rights; Select all checks all 36 rights and Save shows prototype-only feedback.
+- [x] Browser-checked: Admin preview contains only standard User rows; no-match search and loading previews render; Cancel preserves the saved rights; Select all checks all 40 rights and Save shows prototype-only feedback.
 - [x] `npm run typecheck`, `npm run lint` (one existing font warning), and `node --check UI/UX/wireframes/s1-uix-03.js` pass.
 - [ ] Teammate review and approval on the linked, non-trivial PR.
 - [ ] PR merged into `main` after approval.

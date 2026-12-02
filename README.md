@@ -81,14 +81,15 @@ Three roles ship by default:
 
 | Role | Default rights |
 | --- | --- |
-| `superadmin` | All 36 rights across all five modules |
+| `superadmin` | All 40 rights across all five modules |
 | `admin` | All 9 Customer, Product, and Price rights |
 | `user` | No module rights until an administrator grants them |
 
-Rights are stored in `rights_catalog` (36 codes across Customer, Product, Human Resources, Sales, and Reports), granted to roles through `role_permission`, and granted to individual users through `user_permission`. Effective access is the union of both, so an administrator can extend a user's access without changing their role. The Rights dialog at `/users` manages the per-user grants and records every change in `audit_log`.
+Rights are stored in `rights_catalog` (40 codes: the 36 guide rights plus four S4 Payment rights across Customer, Product, Human Resources, Sales, and Reports), granted to roles through `role_permission`, and granted to individual users through `user_permission`. Effective access is the union of both, so an administrator can extend a user's access without changing their role. The Rights dialog at `/users` manages the per-user grants and records every change in `audit_log`.
 
 Customer rights: `add_customer`, `edit_customer`, `delete_customer`.
 Product rights: `add_product`, `edit_product`, `delete_product`, `add_price`, `edit_price`, `delete_price`.
+Payment rights: `view_payment`, `add_payment`, `edit_payment`, `delete_payment`.
 
 ---
 
@@ -135,7 +136,7 @@ With the dev server running and `.env.local` configured:
 
 | Command | Verifies |
 | --- | --- |
-| `npm run verify:seed` | Roles, modules, and the 36-right catalogue (offline) |
+| `npm run verify:seed` | Roles, modules, and the 40-right catalogue (offline) |
 | `npm run verify:registration` | Registration and pending-account rules |
 | `npm run verify:auth` | Login, logout, session, blocked/pending denial, first password |
 | `npm run verify:reset` | Password reset request/verify/confirm, expiry, reuse |
