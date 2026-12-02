@@ -1,0 +1,402 @@
+{
+  "findings": [
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-SM-01"
+        ]
+      },
+      "issue_number": 1,
+      "message": "Issue #1 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-SM-01",
+      "row": 2,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-SM-02"
+        ]
+      },
+      "issue_number": 3,
+      "message": "Issue #3 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-SM-02",
+      "row": 3,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-SM-03"
+        ]
+      },
+      "issue_number": 4,
+      "message": "Issue #4 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-SM-03",
+      "row": 4,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-DBA-01"
+        ]
+      },
+      "issue_number": 5,
+      "message": "Issue #5 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-DBA-01",
+      "row": 5,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-UIX-01"
+        ]
+      },
+      "issue_number": 6,
+      "message": "Issue #6 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-UIX-01",
+      "row": 6,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-TST-01"
+        ]
+      },
+      "issue_number": 7,
+      "message": "Issue #7 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-TST-01",
+      "row": 7,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-DBA-02"
+        ]
+      },
+      "issue_number": 8,
+      "message": "Issue #8 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-DBA-02",
+      "row": 8,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-DEV-01"
+        ]
+      },
+      "issue_number": 9,
+      "message": "Issue #9 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-DEV-01",
+      "row": 9,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-SM-04"
+        ]
+      },
+      "issue_number": 10,
+      "message": "Issue #10 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-SM-04",
+      "row": 10,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-TST-06"
+        ]
+      },
+      "issue_number": 11,
+      "message": "Issue #11 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-TST-06",
+      "row": 11,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-DBA-03"
+        ]
+      },
+      "issue_number": 12,
+      "message": "Issue #12 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-DBA-03",
+      "row": 12,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-UIX-02"
+        ]
+      },
+      "issue_number": 13,
+      "message": "Issue #13 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-UIX-02",
+      "row": 13,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-DBA-04"
+        ]
+      },
+      "issue_number": 15,
+      "message": "Issue #15 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-DBA-04",
+      "row": 15,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-TST-02"
+        ]
+      },
+      "issue_number": 21,
+      "message": "Issue #21 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-TST-02",
+      "row": 21,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-TST-03"
+        ]
+      },
+      "issue_number": 25,
+      "message": "Issue #25 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-TST-03",
+      "row": 25,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-TST-04"
+        ]
+      },
+      "issue_number": 28,
+      "message": "Issue #28 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-TST-04",
+      "row": 28,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-TST-05"
+        ]
+      },
+      "issue_number": 29,
+      "message": "Issue #29 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-TST-05",
+      "row": 29,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-UIX-05"
+        ]
+      },
+      "issue_number": 30,
+      "message": "Issue #30 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-UIX-05",
+      "row": 30,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "closed_issue_without_merged_pr",
+      "details": {
+        "records": [
+          "S1-SM-05"
+        ]
+      },
+      "issue_number": 31,
+      "message": "Issue #31 is closed but the registry has no mapped merged PR; closure alone does not prove failure.",
+      "record_id": "S1-SM-05",
+      "row": 31,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
+      "issue_number": 44,
+      "message": "Unmerged PR #196 contains a GitHub closing keyword.",
+      "pr_number": 196,
+      "record_id": "S4-SM-01",
+      "row": 32,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
+      "issue_number": 45,
+      "message": "Unmerged PR #248 contains a GitHub closing keyword.",
+      "pr_number": 248,
+      "record_id": "S4-DBA-01",
+      "row": 33,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
+      "issue_number": 46,
+      "message": "Unmerged PR #208 contains a GitHub closing keyword.",
+      "pr_number": 208,
+      "record_id": "S4-UIX-01",
+      "row": 34,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
+      "issue_number": 47,
+      "message": "Unmerged PR #209 contains a GitHub closing keyword.",
+      "pr_number": 209,
+      "record_id": "S4-UIX-02",
+      "row": 35,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
+      "issue_number": 49,
+      "message": "Unmerged PR #249 contains a GitHub closing keyword.",
+      "pr_number": 249,
+      "record_id": "S4-DBA-02",
+      "row": 37,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
+      "issue_number": 50,
+      "message": "Unmerged PR #210 contains a GitHub closing keyword.",
+      "pr_number": 210,
+      "record_id": "S4-UIX-03",
+      "row": 38,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
+      "issue_number": 53,
+      "message": "Unmerged PR #211 contains a GitHub closing keyword.",
+      "pr_number": 211,
+      "record_id": "S4-UIX-04",
+      "row": 41,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
+      "issue_number": 74,
+      "message": "Unmerged PR #193 contains a GitHub closing keyword.",
+      "pr_number": 193,
+      "record_id": "S3-SM-01",
+      "row": 62,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
+      "issue_number": 76,
+      "message": "Unmerged PR #203 contains a GitHub closing keyword.",
+      "pr_number": 203,
+      "record_id": "S3-UIX-01",
+      "row": 64,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
+      "issue_number": 79,
+      "message": "Unmerged PR #204 contains a GitHub closing keyword.",
+      "pr_number": 204,
+      "record_id": "S3-UIX-02",
+      "row": 67,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
+      "issue_number": 87,
+      "message": "Unmerged PR #206 contains a GitHub closing keyword.",
+      "pr_number": 206,
+      "record_id": "S3-UIX-04",
+      "row": 75,
+      "severity": "warning",
+      "source": "registry"
+    }
+  ],
+  "repository": "jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project",
+  "snapshot_at_utc": "2026-12-02T14:21:10Z",
+  "summary": {
+    "errors": 0,
+    "issues_checked_including_pr_refs": 143,
+    "mapped_pr_references": 96,
+    "mapped_pr_states": {
+      "MERGED": 44,
+      "OPEN": 52
+    },
+    "registry_issue_states": {
+      "CLOSED": 60,
+      "OPEN": 66
+    },
+    "registry_rows": 126,
+    "semantic_acceptance": "not evaluated; review against requirements and deliverables",
+    "status": "warnings",
+    "unique_mapped_prs": 96,
+    "unique_registry_issues": 126,
+    "unique_task_ids": 126,
+    "warnings": 30
+  }
+}

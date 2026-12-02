@@ -1,6 +1,6 @@
 # Sprint task registry
 
-Snapshot: 2026-12-02T14:12:54Z. Source: live GitHub issue and PR metadata for jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project, plus current Orca worktree metadata and reports from this run.
+Snapshot: 2026-12-02T14:21:10Z. Source: live GitHub issue and PR metadata for jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project, plus current Orca worktree metadata and reports from this run.
 
 The registry contains 120 unique task issues (S1: 30, S2: 30, S3: 30, S4: 30). Sprint 1 is identified by its S1 task-code prefix; Sprint 2–4 also carry their sprint labels.
 
@@ -26,4 +26,4 @@ The design_artifacts field tracks linked design resources and local artifacts. F
 
 ## Latest live traceability check
 
-At 2026-12-02T14:12:54Z, the validator checked 126 registry rows with 126 unique task identifiers and issue numbers, and 95 mapped PR references (44 merged, 51 open). It found 0 errors and 30 warnings: 19 closed historical issues without a mapped merged task PR, and 11 unmerged PRs containing GitHub closing keywords. These findings are preserved; closed issues are not treated as accepted, and unmerged closing keywords may close issues only when merged. Semantic acceptance is not evaluated.
+At 2026-12-02T14:21:10Z, the validator checked 126 registry rows with 126 unique task identifiers and issue numbers, 96 mapped PR references (44 merged, 52 open), and 143 issues including PR issue references. It found 0 errors and 30 warnings: 19 closed historical issues without a mapped merged task PR, and 11 unmerged PRs containing GitHub closing keywords. These findings are preserved; closed issues are not treated as accepted, and closing-keyword warnings remain visible until those PRs merge. Semantic acceptance is not evaluated. The full machine-readable report is [traceability-validation.json](traceability-validation.json).
