@@ -60,8 +60,54 @@ SELECT pg_temp.check(
     'Expected 3 Customer rights and 6 Product/Price rights.'
 );
 
+SELECT pg_temp.check(
+    10,
+    'active views are invoker-secured and read-only for API roles',
+    (
+        (
+            SELECT count(*) = 3
+            FROM pg_class
+            WHERE oid IN (
+                'public.customer_active'::regclass,
+                'public.product_active'::regclass,
+                'public.pricehist_active'::regclass
+            )
+              AND reloptions @> ARRAY['security_invoker=true']
+        )
+        AND NOT has_table_privilege('anon', 'public.customer_active', 'SELECT')
+        AND NOT has_table_privilege('anon', 'public.product_active', 'SELECT')
+        AND NOT has_table_privilege('anon', 'public.pricehist_active', 'SELECT')
+        AND has_table_privilege('authenticated', 'public.customer_active', 'SELECT')
+        AND has_table_privilege('authenticated', 'public.product_active', 'SELECT')
+        AND has_table_privilege('authenticated', 'public.pricehist_active', 'SELECT')
+        AND has_table_privilege('service_role', 'public.customer_active', 'SELECT')
+        AND has_table_privilege('service_role', 'public.product_active', 'SELECT')
+        AND has_table_privilege('service_role', 'public.pricehist_active', 'SELECT')
+        AND NOT has_table_privilege('authenticated', 'public.customer_active', 'INSERT')
+        AND NOT has_table_privilege('authenticated', 'public.customer_active', 'UPDATE')
+        AND NOT has_table_privilege('authenticated', 'public.customer_active', 'DELETE')
+        AND NOT has_table_privilege('authenticated', 'public.product_active', 'INSERT')
+        AND NOT has_table_privilege('authenticated', 'public.product_active', 'UPDATE')
+        AND NOT has_table_privilege('authenticated', 'public.product_active', 'DELETE')
+        AND NOT has_table_privilege('authenticated', 'public.pricehist_active', 'INSERT')
+        AND NOT has_table_privilege('authenticated', 'public.pricehist_active', 'UPDATE')
+        AND NOT has_table_privilege('authenticated', 'public.pricehist_active', 'DELETE')
+        AND NOT has_table_privilege('service_role', 'public.customer_active', 'INSERT')
+        AND NOT has_table_privilege('service_role', 'public.customer_active', 'UPDATE')
+        AND NOT has_table_privilege('service_role', 'public.customer_active', 'DELETE')
+        AND NOT has_table_privilege('service_role', 'public.product_active', 'INSERT')
+        AND NOT has_table_privilege('service_role', 'public.product_active', 'UPDATE')
+        AND NOT has_table_privilege('service_role', 'public.product_active', 'DELETE')
+        AND NOT has_table_privilege('service_role', 'public.pricehist_active', 'INSERT')
+        AND NOT has_table_privilege('service_role', 'public.pricehist_active', 'UPDATE')
+        AND NOT has_table_privilege('service_role', 'public.pricehist_active', 'DELETE')
+    ),
+    'Views should enforce table RLS, deny anon, and expose authenticated SELECT only.'
+);
+
 SET LOCAL request.jwt.claims =
     '{"sub":"dddddddd-0000-4000-8000-000000000001","email":"s2-admin@hope.example","role":"authenticated"}';
+SET LOCAL app.username = 'spoofed.by.client';
 SET LOCAL ROLE authenticated;
 
 INSERT INTO public.customer (custno, custname, address, payterm)
@@ -138,7 +184,7 @@ BEGIN
         RAISE EXCEPTION 'Expected an active-price child guard to reject product deletion.';
     EXCEPTION
         WHEN raise_exception THEN
-            IF SQLERRM NOT LIKE 'Cannot delete product row:%' THEN
+            IF SQLERRM <> 'Cannot delete product row: active related records still exist.' THEN
                 RAISE;
             END IF;
     END;
@@ -146,6 +192,16 @@ END
 $$;
 
 RESET ROLE;
+SELECT pg_temp.check(
+    9,
+    'authenticated writes are audited with the JWT identity, not app.username',
+    (SELECT action_by FROM public.audit_log
+      WHERE table_name = 'customer' AND record_key = 'Z9901' AND action = 'ADD'
+      ORDER BY audit_id DESC LIMIT 1) = 's2-admin@hope.example',
+    format('action_by=%s',
+           (SELECT action_by FROM public.audit_log
+             WHERE table_name = 'customer' AND record_key = 'Z9901' AND action = 'ADD'
+             ORDER BY audit_id DESC LIMIT 1)));
 SELECT pg_temp.check(2, 'Admin can create Customer, Product, and Price records',
     current_setting('s2_test.admin_create') = 'true',
     'All three record types should be visible under the authenticated Admin role.');
@@ -171,6 +227,9 @@ SELECT set_config(
     (
         (SELECT count(*) FROM public.customer WHERE custno = 'Z9901') = 0
         AND (SELECT count(*) FROM public.product WHERE prodcode = 'ZZ9901') = 0
+        AND (SELECT count(*) FROM public.customer_active WHERE custno = 'Z9901') = 0
+        AND (SELECT count(*) FROM public.product_active WHERE prodcode = 'ZZ9901') = 0
+        AND (SELECT count(*) FROM public.pricehist_active WHERE prodcode = 'ZZ9901') = 0
     )::text,
     true
 );
