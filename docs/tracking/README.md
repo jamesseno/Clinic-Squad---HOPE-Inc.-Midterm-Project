@@ -1,6 +1,6 @@
 # Sprint task registry
 
-Snapshot: 2026-12-02T14:21:10Z. Source: live GitHub issue and PR metadata for jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project, plus current Orca worktree metadata and reports from this run.
+Snapshot: 2026-12-02T14:29:41Z. Source: live GitHub issue and PR metadata for jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project, plus current Orca worktree metadata and reports from this run.
 
 The registry contains 120 unique task issues (S1: 30, S2: 30, S3: 30, S4: 30). Sprint 1 is identified by its S1 task-code prefix; Sprint 2–4 also carry their sprint labels.
 
@@ -12,7 +12,7 @@ Run the focused validator tests with `PYTHONPATH=. python3 tests/test_issue_pr_t
 
 Supplemental snapshot: six additional issues are now tracked separately (#234, #235, #238, #240, #241, #246). The 120 original task issues remain unchanged. All six supplemental issues are open; their PR, validation, integration, review, and acceptance states are recorded independently in the supplemental CSV.
 
-Role-based author audit: on 2026-12-02, 43 remote task/integration refs were rewritten with role-owner Git authors while preserving their trees and task diffs; 38 existing staging PR diffs were verified unchanged. Two local DBA recovery refs were also corrected, with local backup refs retained. New worktree commits use the task-role author and `jamesseno` as committer. The protected `main` history was not rewritten; its existing historical author fields remain as previously recorded. The Developer author name `princessbea` maps to GitHub login `princessbearoman`.
+Role-based author audit: on 2026-12-02, 43 remote task/integration refs were rewritten with role-owner Git authors while preserving their trees and task diffs; 38 existing staging PR diffs were verified unchanged. Two local DBA recovery refs were also corrected, with local backup refs retained. New worktree commits use the task-role author and `jamesseno` as committer. The protected `main` history was not rewritten; its existing historical author fields remain as previously recorded. The Developer author name `princessbea` maps to GitHub login `princessbearoman`. Current follow-up heads were rechecked: #248/#249 are authored by BATOTS2007; UI/UX handoff follow-ups #206/#208/#209/#210 by nathaliejulialancado; registry PR #250 by jamesseno. Their committers are jamesseno.
 
 Issue state, task-specific PRs, broader related PRs, local branch/worktree (including related review/correction worktrees), design artifacts, validation, review, integration, and acceptance are separate fields. A closed issue or existing PR does not establish acceptance. Broad PRs #191 and #192 are recorded separately where the inventory shows overlap; they are closed and unmerged, and are not treated as task-specific or integrated. Open PRs targeting sprint34/merge-pr are not integrated into main.
 
@@ -26,4 +26,4 @@ The design_artifacts field tracks linked design resources and local artifacts. F
 
 ## Latest live traceability check
 
-At 2026-12-02T14:21:10Z, the validator checked 126 registry rows with 126 unique task identifiers and issue numbers, 96 mapped PR references (44 merged, 52 open), and 143 issues including PR issue references. It found 0 errors and 30 warnings: 19 closed historical issues without a mapped merged task PR, and 11 unmerged PRs containing GitHub closing keywords. These findings are preserved; closed issues are not treated as accepted, and closing-keyword warnings remain visible until those PRs merge. Semantic acceptance is not evaluated. The full machine-readable report is [traceability-validation.json](traceability-validation.json).
+At 2026-12-02T14:29:41Z, the validator checked 126 registry rows with 126 unique task identifiers and issue numbers, 96 mapped PR references (44 merged, 52 open), and 143 issues including PR issue references. It found 0 errors and 30 warnings: 19 closed historical issues without a mapped merged task PR, and 11 unmerged PRs containing GitHub closing keywords. These findings are preserved; closed issues are not treated as accepted, and closing-keyword warnings remain visible until those PRs merge. Semantic acceptance is not evaluated. The full machine-readable report is [traceability-validation.json](traceability-validation.json).
