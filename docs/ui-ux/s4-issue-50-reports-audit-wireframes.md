@@ -12,7 +12,8 @@
 - [All Employees](./s4-issue-50-all-employees.png)
 - [Employee Job History](./s4-issue-50-employee-job-history.png)
 - [Top Customers](./s4-issue-50-top-customers.png)
-- [Top Products](./s4-issue-50-top-products.png)
+- [Top Products (PNG)](./s4-issue-50-top-products.png)
+- [Top Products vector source (SVG)](./s4-issue-50-top-products.svg)
 - [Top Sales](./s4-issue-50-top-sales.png)
 - [Superadmin Audit Log](./s4-issue-50-audit-superadmin.png)
 - [Report and audit access/empty states](./s4-issue-50-report-access-and-empty-states.png)
@@ -33,11 +34,11 @@
 | All Employees | As-of date, Status | Employee No., Employee, Current Job, Department, Status |
 | Employee Job History | Employee selector, From, To | Effective Date, Job, Department, Salary when authorized |
 | Top Customers | From, To, Top N | Rank, Customer, Sales Count, Sales Total |
-| Top Products | From, To, Top N | Rank (1 = most units), Product, Units Sold, Sales Total |
+| Top Products | From, To, Top N | Rank (1 = highest sales amount), Product, Units Sold, Sales Amount |
 | Top Sales | From, To, Top N | Rank, Transaction No., Date, Customer, Employee, Sale Total |
 | Superadmin Audit Log | From, To, Action, Table, Actor | When, Table/Action, Record, Actor, collapsed Change Details |
 
-Top Products is ranked by Units Sold descending; Rank is the leading result column. The report-access state uses the ACCESS DENIED label, distinct from the separate No report results empty state.
+The Student Guide §3.7 Figure 30 labels this report “Top Products by Sales Amount”; its example ranks P-001 at $412.50/30 units above P-005 at $235/100 units. The original HOPE prototype also sorts by amount descending. Units Sold remains visible as a separate measure. The report-access state uses the ACCESS DENIED label, distinct from the separate No report results empty state.
 
 All report results are read-only. Print and Save as PDF appear on the authorized result screens; hide or disable exports when access is denied or the result is empty. The common state sheet distinguishes no results from denied access and shows an audit-empty state separately from the non-Superadmin denial.
 
