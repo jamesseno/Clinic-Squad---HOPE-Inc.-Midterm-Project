@@ -1,0 +1,162 @@
+.filters {
+  display: flex;
+  gap: 6px;
+}
+
+.filterButton {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #e2dee8;
+  border-radius: 8px;
+  background: #fff;
+  color: #5e596a;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.filterButton[aria-pressed="true"] {
+  border-color: #5b4bd8;
+  background: #5b4bd8;
+  color: #fff;
+}
+
+.filterButton:focus-visible,
+.tableRegion:focus-visible {
+  outline: 3px solid rgb(91 75 216 / 28%);
+  outline-offset: 2px;
+}
+
+.tableRegion {
+  margin-bottom: 4px;
+}
+
+.search {
+  min-height: 46px;
+}
+
+.formFields :global(input) {
+  min-height: 46px;
+}
+
+.actionButton {
+  min-height: 44px;
+}
+
+.table th,
+.table td {
+  white-space: nowrap;
+}
+
+.inactiveRow {
+  background: #fff8e9;
+}
+
+.activeStatus,
+.inactiveStatus {
+  display: inline-block;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.activeStatus {
+  background: #edf7f1;
+  color: #246c49;
+}
+
+.inactiveStatus {
+  background: #fff0d1;
+  color: #805500;
+}
+
+.actionCell {
+  white-space: normal !important;
+}
+
+.actionCell button + button {
+  margin-left: 6px;
+}
+
+.fieldError {
+  color: #a62c35;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+@media (max-width: 700px) {
+  .filters {
+    width: 100%;
+  }
+
+  .filterButton {
+    flex: 1;
+  }
+
+  .table {
+    display: block;
+    border-collapse: separate;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .table tbody {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .table tr {
+    display: block;
+    overflow: hidden;
+    border: 1px solid #e5e7ec;
+    border-radius: 12px;
+    background: #fff;
+  }
+
+  .table tr.inactiveRow {
+    background: #fff8e9;
+  }
+
+  .table td {
+    display: grid;
+    grid-template-columns: minmax(84px, 0.35fr) minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px 12px;
+    white-space: normal;
+  }
+
+  .table td::before {
+    content: attr(data-label);
+    color: #777283;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+
+  .table td.actionCell {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .table td.actionCell::before {
+    margin-right: auto;
+    align-self: center;
+  }
+
+  .actionCell button + button {
+    margin-left: 0;
+  }
+}
