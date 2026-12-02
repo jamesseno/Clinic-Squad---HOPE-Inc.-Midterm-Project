@@ -4,7 +4,7 @@ Issue: [#63](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Proje
 
 Role: Scrum Master · Owner: `jamesseno` · Target: Sprint 4, day 8
 
-Snapshot: 2026-12-02T17:11:18Z · Main baseline: `79d4729b0f242b0b21d9fe3610a55c8eb4a956fb`
+Snapshot: 2026-12-02T17:15:09Z · Main baseline: `79d4729b0f242b0b21d9fe3610a55c8eb4a956fb`
 
 **Status: planning artifact, not release sign-off.** Add an evidence link, date, and reviewer beside each completed gate. Leave a gate unchecked until the evidence exists.
 
@@ -12,7 +12,7 @@ Snapshot: 2026-12-02T17:11:18Z · Main baseline: `79d4729b0f242b0b21d9fe3610a55c
 
 The verified `main` baseline is `79d4729b0f242b0b21d9fe3610a55c8eb4a956fb`. It contains Customer, Product, and Administration screens, but no Sales, Payment, Reports, or Audit app pages and no Sprint 4 migration files. Route hints below are provisional; confirm them against implementation merged to `main` before using them in a live demo. This checklist does not establish that any route or screen works.
 
-At 2026-12-02T17:11:18Z, GitHub lists 53 open PRs: 39 target `sprint34/merge-pr`, 9 target `main`, and 5 are dependency-stacked. None has merged to `main`; PR #195 remains a staging draft and does not prove release readiness.
+At 2026-12-02T17:15:09Z, GitHub lists 53 open PRs: 38 target `sprint34/merge-pr`, 10 target `main`, and 5 are dependency-stacked. None has merged to `main`. Staging PR #195 was closed unmerged after main-based checklist draft #254 was verified; its broader staging base was not promoted.
 
 The following open drafts target `main`; the list includes planning, database, security, CI, and recovery work. These are task PRs, not evidence that the described application behavior is integrated.
 
@@ -27,10 +27,11 @@ The following open drafts target `main`; the list includes planning, database, s
 | [#248](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/pull/248) | S4-DBA-01 Sales totals | `main` | Open draft |
 | [#250](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/pull/250) | S4-SM-06 traceability registry | `main` | Open draft |
 | [#253](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/pull/253) | S3-DBA-02 Job History uniqueness recovery | `main` | Open draft |
+| [#254](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/pull/254) | S4-SM-03 release checklist and demo plan | `main` | Open draft |
 
 Sprint 4 application and migration work remains local or in unmerged PRs. Hosted database behavior, SMTP delivery, backup/restore, and independent Tester acceptance are unverified. All release and demo gates below remain unchecked. Do not present unmerged routes or screens as working on `main`.
 
-| Demo area | Issues | Related open PRs (snapshot 2026-12-02T17:11:18Z) |
+| Demo area | Issues | Related open PRs (snapshot 2026-12-02T17:15:09Z) |
 |---|---|---|
 | Sales entry, lines, lifecycle | [#48](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/48), [#54](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/54), [#64](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/64) | [#251 Sales list/header](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/pull/251) is an open draft stacked on #248 and covers #48 list/create only; [#248 totals](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/pull/248), [#208 wireframes](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/pull/208), [#219 tests](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/pull/219). Line-item and lifecycle behavior is not merged. |
 | Payment and balances | [#57](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/57), [#61](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/61) | [#249 payment balances](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/pull/249) is an open database draft stacked on #248; [#209 wireframes](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/pull/209), [#220 tests](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/pull/220). Payment application routes remain unverified on `main`. |
