@@ -27,6 +27,10 @@ export type BusinessRight =
   | "add_sale"
   | "edit_sale"
   | "delete_sale"
+  | "view_sale_detail"
+  | "add_sale_detail"
+  | "edit_sale_detail"
+  | "delete_sale_detail"
   | "view_payment"
   | "add_payment"
   | "edit_payment"
@@ -37,7 +41,6 @@ export type BusinessRight =
   | "add_job_history"
   | "edit_job_history"
   | "delete_job_history";
->>>>>>> s3/issue-86-user-employee-link
 
 export interface BusinessAccess {
   userId: string;
@@ -141,6 +144,13 @@ export async function getBusinessAccess(
       "add_price",
       "edit_price",
       "delete_price",
+      "add_sale",
+      "edit_sale",
+      "delete_sale",
+      "view_sale_detail",
+      "add_sale_detail",
+      "edit_sale_detail",
+      "delete_sale_detail",
     ]);
     rights = new Set(
       (rightRows ?? []).flatMap((row) =>
