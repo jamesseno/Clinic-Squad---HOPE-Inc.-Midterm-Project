@@ -2,7 +2,7 @@
 
 **Issue:** [#76](https://github.com/jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project/issues/76)
 
-**Fidelity:** Proposed static SVG screen mockup; not an implemented app screen.
+**Fidelity:** Editable SVG overview plus 2× PNG previews for the list and form states; design proposal only, not implemented app screens.
 **Scope:** Department and Job catalogs, Admin/User visibility, active/inactive filtering, create/edit, soft-delete, restore.
 
 ## Viewable mockup
@@ -11,11 +11,20 @@
 
 ![Department and Job catalog screen mockup](./s3-issue-76-department-job-mockup.svg)
 
+### Detailed list and form previews
+
+- [Department Admin/User list variants](./s3-issue-76-department-list-variants.png)
+- [Job Admin/User list variants](./s3-issue-76-job-list-variants.png)
+- [Department Add/Edit forms](./s3-issue-76-department-add-edit.png)
+- [Job Add/Edit forms](./s3-issue-76-job-add-edit.png)
+
+The SVG remains the editable overview. The PNGs make the Admin and Standard User visibility differences, Active/Inactive/All controls, and Add/Edit form states explicit. Example rows are illustrative, not live data.
+
 ## Current UI versus proposed design
 
-**Implemented now:** `/departments` and `/jobs` already render searchable tables, permitted add/edit/delete/restore controls, a “Show deleted” toggle when allowed, and compact inline forms. Their rows expose a Deleted status and dim deleted records. The current controls do not offer the requested explicit Active / Inactive / All filter, and their tables/forms are unstyled native layouts.
+**Main baseline:** `79d4729b0f242b0b21d9fe3610a55c8eb4a956fb` contains no `/departments` or `/jobs` routes. The Department implementation is in open PR #243, stacked on #242; it is not merged. PR #243 defers summary lookup security to issue #240. These designs are not screenshots of an implemented screen.
 
-**Proposed handoff:** Replace the single deleted toggle with a status filter and clear list/form hierarchy below. These are design requirements, not claims that current screens already follow them. The Student Guide sections cited by the issue were not found in this checkout; validate the labels and exact right names against the team’s approved guide/catalog before implementation.
+**Design handoff:** Use the active-status filter and separate list/form hierarchy shown below. Validate exact labels, field limits, and right names against the approved guide and database schema before implementation; this handoff adds no rights or authorization behavior.
 
 ## Readable wireframe
 
