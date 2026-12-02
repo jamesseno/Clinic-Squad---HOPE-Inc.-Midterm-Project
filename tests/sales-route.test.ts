@@ -268,7 +268,7 @@ test("sales search is passed as data and invalid or high offsets are rejected", 
   assert.deepEqual(calls.from, []);
 });
 
-test("POST creates through create_sale and returns only the transaction number", async () => {
+test("POST creates through create_sale and reports whether the caller can open Sale Detail", async () => {
   const { context, calls } = makeContext(["add_sale"], {
     create_sale: { data: [{ transno: "TR000123" }], error: null },
   });
@@ -282,12 +282,32 @@ test("POST creates through create_sale and returns only the transaction number",
   const body = await response.json();
 
   assert.equal(response.status, 201);
-  assert.deepEqual(body, { sale: { transno: "TR000123" } });
+  assert.deepEqual(body, {
+    sale: { transno: "TR000123" },
+    permissions: { canOpenDetail: false },
+  });
   assert.deepEqual(calls.rpc, [{
     name: "create_sale",
     params: { p_salesdate: "2026-12-01", p_custno: "C0001", p_empno: "00005" },
   }]);
   assert.deepEqual(calls.from, []);
+});
+
+test("POST exposes a Sale Detail continuation only to callers with view or add detail rights", async () => {
+  const { context } = makeContext(["add_sale", "add_sale_detail"], {
+    create_sale: { data: [{ transno: "TR000124" }], error: null },
+  });
+  setApiContext(context);
+
+  const response = await POST(postRequest({
+    salesdate: "2026-12-01",
+    custno: "C0001",
+    empno: "00005",
+  }));
+  assert.deepEqual(await response.json(), {
+    sale: { transno: "TR000124" },
+    permissions: { canOpenDetail: true },
+  });
 });
 
 test("POST enforces add_sale and input validation before calling the RPC", async () => {

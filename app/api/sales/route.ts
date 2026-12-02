@@ -219,5 +219,13 @@ export async function POST(request: Request) {
   const transno = (data as { transno?: string }[] | null)?.[0]?.transno;
   if (!transno) return fail("The database did not return a transaction number.", 503);
 
-  return NextResponse.json({ sale: { transno } }, { status: 201, headers: noStore });
+  return NextResponse.json(
+    {
+      sale: { transno },
+      permissions: {
+        canOpenDetail: hasRight(context, "view_sale_detail") || hasRight(context, "add_sale_detail"),
+      },
+    },
+    { status: 201, headers: noStore },
+  );
 }

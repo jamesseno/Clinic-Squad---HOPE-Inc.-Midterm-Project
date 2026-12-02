@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import styles from "@/components/ModuleWorkspace.module.css";
 import { formatSaleTotal } from "@/lib/sales-display";
+import detailStyles from "./[transno]/SalesDetail.module.css";
 
 interface Sale {
   transno: string;
@@ -220,7 +221,15 @@ export default function SalesPage() {
                 <tbody>
                   {sales.map((sale) => (
                     <tr key={sale.transno}>
-                      <td><strong>{sale.transno}</strong></td>
+                      <td>
+                        <Link
+                          className={detailStyles.transactionLink}
+                          href={`/sales/${encodeURIComponent(sale.transno)}`}
+                          aria-label={`Open Sale Detail for ${sale.transno}`}
+                        >
+                          <strong>{sale.transno}</strong>
+                        </Link>
+                      </td>
                       <td>{sale.salesdate ?? "—"}</td>
                       <td>{sale.custno ?? "—"}</td>
                       <td>{sale.empno ?? "—"}</td>

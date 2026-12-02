@@ -1,0 +1,259 @@
+.pageStack {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.summaryGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0;
+  padding: 0 22px 22px;
+}
+
+.summaryItem {
+  min-width: 0;
+}
+
+.summaryItem dt {
+  color: #777283;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.summaryItem dd {
+  overflow-wrap: anywhere;
+  margin: 7px 0 0;
+  color: #25232d;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.lineForm {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.5fr) minmax(140px, 0.7fr) minmax(150px, 0.8fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 0 22px 20px;
+}
+
+.withoutPrice {
+  grid-template-columns: minmax(220px, 1.5fr) minmax(140px, 0.7fr) auto;
+}
+
+.productField,
+.quantityField {
+  min-width: 0;
+}
+
+.pricePreview {
+  display: grid;
+  min-height: 62px;
+  align-content: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid #e2dee8;
+  border-radius: 8px;
+  color: #626a78;
+  font-size: 12px;
+}
+
+.pricePreview strong {
+  color: #25232d;
+  font-size: 14px;
+}
+
+.addButton {
+  min-height: 44px;
+}
+
+.linesWrap {
+  width: 100%;
+  overflow-x: auto;
+  padding: 0 22px 16px;
+}
+
+.linesTable {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.linesTable th,
+.linesTable td {
+  padding: 12px 10px;
+  border-top: 1px solid #eceef2;
+  vertical-align: middle;
+}
+
+.linesTable th {
+  background: #fafafd;
+  color: #777283;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.linesTable td:first-child,
+.linesTable th:first-child {
+  padding-left: 0;
+}
+
+.linesTable td:last-child,
+.linesTable th:last-child {
+  padding-right: 0;
+}
+
+.productDescription {
+  display: block;
+  margin-top: 3px;
+  color: #777283;
+  font-size: 12px;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rowActions button {
+  min-height: 40px;
+}
+
+.inlineEdit {
+  width: 100%;
+}
+
+.inlineProduct,
+.inlineQuantity {
+  min-width: 0;
+}
+
+.inlineProduct select,
+.inlineQuantity input {
+  min-height: 40px;
+}
+
+.totalRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 22px 20px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: #efedfb;
+  color: #25232d;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.totalRow strong {
+  color: #5b4bd8;
+  font-size: 16px;
+}
+
+.transactionLink {
+  color: #5b4bd8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .lineForm {
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 0.5fr);
+  }
+
+  .pricePreview {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 760px) {
+  .summaryGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lineForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .linesWrap {
+    overflow: visible;
+  }
+
+  .linesTable,
+  .linesTable tbody {
+    display: block;
+  }
+
+  .linesTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .linesTable tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border: 1px solid #e5e7ec;
+    border-radius: 10px;
+    background: #fff;
+  }
+
+  .linesTable tbody td,
+  .linesTable tbody td:first-child,
+  .linesTable tbody td:last-child {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 9px 0;
+    border-top: 0;
+  }
+
+  .linesTable tbody td::before {
+    content: attr(data-label);
+    color: #777283;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .linesTable tbody td[data-label="Product"] {
+    grid-column: 1 / -1;
+  }
+
+  .linesTable .rowActions {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .linesTable tbody td[data-label="Actions"]::before {
+    width: 100%;
+  }
+
+  .totalRow {
+    margin-inline: 16px;
+  }
+}
