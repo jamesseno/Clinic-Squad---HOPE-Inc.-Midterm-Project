@@ -43,7 +43,14 @@ function fail(error: string, status: number, fieldErrors?: Record<string, string
 }
 
 function permissions(context: Sprint2ApiContext) {
-  return { add: hasRight(context, "add_sale") };
+  return {
+    add: hasRight(context, "add_sale"),
+    canOpenDetail:
+      hasRight(context, "view_sale_detail")
+      || hasRight(context, "add_sale_detail")
+      || hasRight(context, "edit_sale_detail")
+      || hasRight(context, "delete_sale_detail"),
+  };
 }
 
 function mapError(error: { code?: string; message?: string }, operation: string) {
@@ -135,7 +142,7 @@ export async function GET(request: Request) {
   const canView = hasRight(context, "view_sale_detail");
   const salePermissions = permissions(context);
   if (!canView) {
-    if (salePermissions.add) {
+    if (salePermissions.add || salePermissions.canOpenDetail) {
       return NextResponse.json(
         {
           sales: [],
@@ -223,7 +230,11 @@ export async function POST(request: Request) {
     {
       sale: { transno },
       permissions: {
-        canOpenDetail: hasRight(context, "view_sale_detail") || hasRight(context, "add_sale_detail"),
+        canOpenDetail:
+          hasRight(context, "view_sale_detail")
+          || hasRight(context, "add_sale_detail")
+          || hasRight(context, "edit_sale_detail")
+          || hasRight(context, "delete_sale_detail"),
       },
     },
     { status: 201, headers: noStore },

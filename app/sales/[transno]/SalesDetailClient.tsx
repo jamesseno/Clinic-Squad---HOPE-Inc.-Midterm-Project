@@ -437,9 +437,12 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
                           inputMode="decimal"
                           value={editQuantity}
                           onChange={(event) => setEditQuantity(event.target.value)}
-                          required
+                          aria-describedby="hidden-edit-quantity-help"
                           disabled={saving}
                         />
+                        <span id="hidden-edit-quantity-help" className={shared.muted}>
+                          Leave blank to save a NULL quantity and mark the line incomplete.
+                        </span>
                       </label>
                       <button className={shared.primary} type="submit" disabled={saving || editOptionsLoading}>
                         {saving ? "Saving…" : "Save edit"}

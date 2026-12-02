@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import styles from "@/components/ModuleWorkspace.module.css";
@@ -18,6 +18,7 @@ interface Sale {
 
 interface SalesPermissions {
   add: boolean;
+  canOpenDetail: boolean;
 }
 
 interface SalesResponse {
@@ -35,6 +36,7 @@ export default function SalesPage() {
   const [permissions, setPermissions] = useState<SalesPermissions | null>(null);
   const [canViewList, setCanViewList] = useState(true);
   const [query, setQuery] = useState("");
+  const [knownTransactionNo, setKnownTransactionNo] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -159,6 +161,13 @@ export default function SalesPage() {
     setError(null);
   }
 
+  function openKnownSale(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const transno = knownTransactionNo.trim().toUpperCase();
+    if (!transno) return;
+    router.push("/sales/" + encodeURIComponent(transno));
+  }
+
   return (
     <ModuleWorkspace section="Sales">
       <div className={styles.heading}>
@@ -199,7 +208,30 @@ export default function SalesPage() {
 
         {error && <p className={styles.error} role="alert">{error}</p>}
         {!loading && !canViewList && (
-          <p className={styles.empty}>You can create sales, but do not have Sale Detail access to view existing transactions.</p>
+          <p className={styles.empty}>
+            {permissions?.canOpenDetail
+              ? "Sale and line details are hidden. Enter a transaction number you already know to open the actions allowed for this account."
+              : "You can create sales, but do not have Sale Detail access to view existing transactions."}
+          </p>
+        )}
+        {!loading && !canViewList && permissions?.canOpenDetail && (
+          <form className={styles.toolbar} onSubmit={openKnownSale}>
+            <label className={styles.field} htmlFor="known-sale-number">
+              Known transaction number
+              <input
+                className={styles.search}
+                id="known-sale-number"
+                type="text"
+                value={knownTransactionNo}
+                onChange={(event) => setKnownTransactionNo(event.target.value)}
+                placeholder="TR000123"
+                maxLength={8}
+                pattern="[A-Za-z0-9_-]{1,8}"
+                required
+              />
+            </label>
+            <button className={styles.secondary} type="submit">Open Sale Detail</button>
+          </form>
         )}
         {loading ? (
           <p className={styles.empty} role="status">Loading sales...</p>

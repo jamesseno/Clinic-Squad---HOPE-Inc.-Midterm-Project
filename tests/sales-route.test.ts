@@ -230,12 +230,26 @@ test("sale-only users get an empty list and cannot request inactive sales", asyn
   };
   assert.deepEqual(hiddenBody, {
     sales: [],
-    permissions: { add: true },
+    permissions: { add: true, canOpenDetail: false },
     canViewList: false,
     hasMore: false,
     nextOffset: null,
   });
   assert.deepEqual(creator.calls.from, []);
+
+  const detailOperator = makeContext(["edit_sale_detail", "delete_sale_detail"]);
+  setApiContext(detailOperator.context);
+  const actionOnlyList = await GET(new Request("http://localhost/api/sales"));
+  assert.equal(actionOnlyList.status, 200);
+  assert.deepEqual(await actionOnlyList.json(), {
+    sales: [],
+    permissions: { add: false, canOpenDetail: true },
+    canViewList: false,
+    hasMore: false,
+    nextOffset: null,
+  });
+  assert.deepEqual(detailOperator.calls.rpc, []);
+  assert.deepEqual(detailOperator.calls.from, []);
 
   const administrator = makeContext(["view_sale_detail", "delete_sale"]);
   setApiContext(administrator.context);
@@ -293,8 +307,8 @@ test("POST creates through create_sale and reports whether the caller can open S
   assert.deepEqual(calls.from, []);
 });
 
-test("POST exposes a Sale Detail continuation only to callers with view or add detail rights", async () => {
-  const { context } = makeContext(["add_sale", "add_sale_detail"], {
+test("POST exposes a Sale Detail continuation to callers with any Sale Detail action right", async () => {
+  const { context } = makeContext(["add_sale", "delete_sale_detail"], {
     create_sale: { data: [{ transno: "TR000124" }], error: null },
   });
   setApiContext(context);
