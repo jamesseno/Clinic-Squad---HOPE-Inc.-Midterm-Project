@@ -408,14 +408,14 @@
     }
   ],
   "repository": "jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project",
-  "snapshot_at_utc": "2026-12-03T12:02:51Z",
+  "snapshot_at_utc": "2026-12-03T12:49:05Z",
   "summary": {
     "errors": 0,
-    "issues_checked_including_pr_refs": 155,
-    "mapped_pr_references": 102,
+    "issues_checked_including_pr_refs": 156,
+    "mapped_pr_references": 103,
     "mapped_pr_states": {
       "MERGED": 44,
-      "OPEN": 58
+      "OPEN": 59
     },
     "registry_issue_states": {
       "CLOSED": 60,
@@ -424,7 +424,7 @@
     "registry_rows": 126,
     "semantic_acceptance": "not evaluated; review against requirements and deliverables",
     "status": "warnings",
-    "unique_mapped_prs": 102,
+    "unique_mapped_prs": 103,
     "unique_registry_issues": 126,
     "unique_task_ids": 126,
     "warnings": 33
