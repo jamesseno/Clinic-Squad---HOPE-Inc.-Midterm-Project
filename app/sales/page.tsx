@@ -14,11 +14,14 @@ interface Sale {
   custno: string | null;
   empno: string | null;
   transaction_total: number | null;
+  is_deleted?: boolean;
+  stamp?: string | null;
 }
 
 interface SalesPermissions {
   add: boolean;
   canOpenDetail: boolean;
+  canManageLifecycle: boolean;
 }
 
 interface SalesResponse {
@@ -36,12 +39,16 @@ export default function SalesPage() {
   const [permissions, setPermissions] = useState<SalesPermissions | null>(null);
   const [canViewList, setCanViewList] = useState(true);
   const [query, setQuery] = useState("");
+  const [includeDeleted, setIncludeDeleted] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [knownTransactionNo, setKnownTransactionNo] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [paginationAnnouncement, setPaginationAnnouncement] = useState("");
+  const [lifecycleNotice, setLifecycleNotice] = useState("");
+  const [busyTransno, setBusyTransno] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const salesRequest = useRef<AbortController | null>(null);
   const loadingMoreRequest = useRef(false);
@@ -52,6 +59,7 @@ export default function SalesPage() {
     salesRequest.current = controller;
     const params = new URLSearchParams({ offset: "0" });
     if (query.trim()) params.set("q", query.trim());
+    if (includeDeleted) params.set("includeDeleted", "true");
 
     void fetch("/api/sales?" + params.toString(), {
       cache: "no-store",
@@ -89,7 +97,7 @@ export default function SalesPage() {
       salesRequest.current?.abort();
       salesRequest.current = null;
     };
-  }, [query, router]);
+  }, [includeDeleted, query, refreshKey, router]);
 
   async function loadMoreSales() {
     if (loading || loadingMoreRequest.current || nextOffset === null) return;
@@ -103,6 +111,7 @@ export default function SalesPage() {
     setError(null);
     const params = new URLSearchParams({ offset: String(nextOffset) });
     if (query.trim()) params.set("q", query.trim());
+    if (includeDeleted) params.set("includeDeleted", "true");
 
     try {
       const response = await fetch("/api/sales?" + params.toString(), {
@@ -168,6 +177,43 @@ export default function SalesPage() {
     router.push("/sales/" + encodeURIComponent(transno));
   }
 
+  async function changeSaleStatus(sale: Sale, restore: boolean) {
+    if (!permissions?.canManageLifecycle || busyTransno !== null) return;
+    if (!restore && !window.confirm(`Delete Sale ${sale.transno}? Active detail lines or payments will block deletion.`)) {
+      return;
+    }
+
+    setBusyTransno(sale.transno);
+    setLifecycleNotice(`${restore ? "Restoring" : "Deleting"} Sale ${sale.transno}.`);
+    setError(null);
+    try {
+      const response = await fetch(
+        `/api/sales/${encodeURIComponent(sale.transno)}${restore ? "/restore" : ""}`,
+        { method: restore ? "POST" : "DELETE", cache: "no-store" },
+      );
+      const body = (await response.json()) as { error?: string };
+      if (response.status === 401) {
+        setLifecycleNotice("");
+        router.replace("/");
+        return;
+      }
+      if (!response.ok) {
+        setLifecycleNotice("");
+        setError(body.error ?? `Could not ${restore ? "restore" : "delete"} this Sale.`);
+        return;
+      }
+
+      setLifecycleNotice(`Sale ${sale.transno} ${restore ? "restored" : "deleted"}.`);
+      resetSalesPage();
+      setRefreshKey((current) => current + 1);
+    } catch {
+      setLifecycleNotice("");
+      setError(`Could not reach the service to ${restore ? "restore" : "delete"} this Sale.`);
+    } finally {
+      setBusyTransno(null);
+    }
+  }
+
   return (
     <ModuleWorkspace section="Sales">
       <div className={styles.heading}>
@@ -204,8 +250,22 @@ export default function SalesPage() {
               maxLength={100}
             />
           </label>
+          {permissions?.canManageLifecycle && (
+            <label className={styles.checkLabel}>
+              <input
+                type="checkbox"
+                checked={includeDeleted}
+                onChange={(event) => {
+                  setIncludeDeleted(event.target.checked);
+                  resetSalesPage();
+                }}
+              />
+              Include inactive sales
+            </label>
+          )}
         </div>
 
+        {lifecycleNotice && <p className={styles.empty} role="status">{lifecycleNotice}</p>}
         {error && <p className={styles.error} role="alert">{error}</p>}
         {!loading && !canViewList && (
           <p className={styles.empty}>
@@ -248,24 +308,66 @@ export default function SalesPage() {
                     <th scope="col">Customer</th>
                     <th scope="col">Employee</th>
                     <th scope="col">Total</th>
+                    {permissions?.canManageLifecycle && (
+                      <>
+                        <th scope="col">Status</th>
+                        <th scope="col">Stamp</th>
+                        <th scope="col">Actions</th>
+                      </>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
                   {sales.map((sale) => (
                     <tr key={sale.transno}>
                       <td>
-                        <Link
-                          className={detailStyles.transactionLink}
-                          href={`/sales/${encodeURIComponent(sale.transno)}`}
-                          aria-label={`Open Sale Detail for ${sale.transno}`}
-                        >
+                        {sale.is_deleted ? (
                           <strong>{sale.transno}</strong>
-                        </Link>
+                        ) : (
+                          <Link
+                            className={detailStyles.transactionLink}
+                            href={`/sales/${encodeURIComponent(sale.transno)}`}
+                            aria-label={`Open Sale Detail for ${sale.transno}`}
+                          >
+                            <strong>{sale.transno}</strong>
+                          </Link>
+                        )}
                       </td>
                       <td>{sale.salesdate ?? "—"}</td>
                       <td>{sale.custno ?? "—"}</td>
                       <td>{sale.empno ?? "—"}</td>
-                      <td>{formatSaleTotal(sale.transaction_total)}</td>
+                      <td>{sale.is_deleted ? "—" : formatSaleTotal(sale.transaction_total)}</td>
+                      {permissions?.canManageLifecycle && (
+                        <>
+                          <td>{sale.is_deleted ? "Inactive" : "Active"}</td>
+                          <td>{sale.stamp ?? "—"}</td>
+                          <td>
+                            {sale.is_deleted ? (
+                              <button
+                                className={`${styles.smallButton} ${styles.lifecycleButton}`}
+                                type="button"
+                                disabled={busyTransno !== null}
+                                aria-busy={busyTransno === sale.transno}
+                                aria-label={`${busyTransno === sale.transno ? "Restoring" : "Restore"} Sale ${sale.transno}`}
+                                onClick={() => void changeSaleStatus(sale, true)}
+                              >
+                                {busyTransno === sale.transno ? "Restoring…" : "Restore"}
+                              </button>
+                            ) : (
+                              <button
+                                className={`${styles.danger} ${styles.lifecycleButton}`}
+                                type="button"
+                                disabled={busyTransno !== null}
+                                aria-busy={busyTransno === sale.transno}
+                                aria-label={`${busyTransno === sale.transno ? "Deleting" : "Delete"} Sale ${sale.transno}`}
+                                onClick={() => void changeSaleStatus(sale, false)}
+                              >
+                                {busyTransno === sale.transno ? "Deleting…" : "Delete"}
+                              </button>
+                            )}
+                          </td>
+                        </>
+                      )}
                     </tr>
                   ))}
                 </tbody>

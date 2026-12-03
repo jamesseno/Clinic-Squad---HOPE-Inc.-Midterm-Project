@@ -65,6 +65,7 @@ function makeContext(
   rights: string[],
   rpcResults: Record<string, QueryResult> = {},
   tableResults: Record<string, QueryResult> = {},
+  roleCode: "superadmin" | "admin" | "user" = "user",
 ) {
   const calls = {
     rpc: [] as Array<{ name: string; params: unknown }>,
@@ -73,7 +74,7 @@ function makeContext(
   };
   const context = {
     ok: true,
-    access: { rights: new Set(rights) },
+    access: { rights: new Set(rights), roleCode },
     session: {
       rpc: async (name: string, params: unknown) => {
         calls.rpc.push({ name, params });
@@ -230,7 +231,7 @@ test("sale-only users get an empty list and cannot request inactive sales", asyn
   };
   assert.deepEqual(hiddenBody, {
     sales: [],
-    permissions: { add: true, canOpenDetail: false },
+    permissions: { add: true, canOpenDetail: false, canManageLifecycle: false },
     canViewList: false,
     hasMore: false,
     nextOffset: null,
@@ -243,7 +244,7 @@ test("sale-only users get an empty list and cannot request inactive sales", asyn
   assert.equal(actionOnlyList.status, 200);
   assert.deepEqual(await actionOnlyList.json(), {
     sales: [],
-    permissions: { add: false, canOpenDetail: true },
+    permissions: { add: false, canOpenDetail: true, canManageLifecycle: false },
     canViewList: false,
     hasMore: false,
     nextOffset: null,
@@ -257,6 +258,56 @@ test("sale-only users get an empty list and cannot request inactive sales", asyn
   assert.equal(deniedInactive.status, 403);
   assert.deepEqual(administrator.calls.from, []);
   assert.deepEqual(administrator.calls.rpc, []);
+
+  const adminWithoutDetail = makeContext(["delete_sale"], {}, {}, "admin");
+  setApiContext(adminWithoutDetail.context);
+  const noDetailView = await GET(new Request("http://localhost/api/sales?includeDeleted=true"));
+  assert.equal(noDetailView.status, 403);
+  assert.deepEqual(adminWithoutDetail.calls.rpc, []);
+});
+
+test("authorized Admins get status/stamp and may include inactive Sales", async () => {
+  const { context, calls } = makeContext(
+    ["view_sale_detail", "delete_sale"],
+    {
+      sales_admin_list_page: {
+        data: [{
+          transno: "TR000001",
+          salesdate: "2026-12-01",
+          custno: "C0001",
+          empno: "00001",
+          transaction_total: null,
+          is_deleted: true,
+          stamp: "DELETE princessbea 2026-12-03 07:10 PM",
+        }],
+        error: null,
+      },
+    },
+    {},
+    "admin",
+  );
+  setApiContext(context);
+
+  const response = await GET(new Request("http://localhost/api/sales?includeDeleted=true"));
+  const body = await response.json() as {
+    sales: Array<{ is_deleted: boolean; stamp: string; transaction_total: number | null }>;
+    permissions: { canManageLifecycle: boolean };
+  };
+  assert.equal(response.status, 200);
+  assert.equal(body.permissions.canManageLifecycle, true);
+  assert.deepEqual(body.sales[0], {
+    transno: "TR000001",
+    salesdate: "2026-12-01",
+    custno: "C0001",
+    empno: "00001",
+    transaction_total: null,
+    is_deleted: true,
+    stamp: "DELETE princessbea 2026-12-03 07:10 PM",
+  });
+  assert.deepEqual(calls.rpc, [{
+    name: "sales_admin_list_page",
+    params: { p_search: null, p_limit: 51, p_offset: 0, p_include_deleted: true },
+  }]);
 });
 
 test("sales search is passed as data and invalid or high offsets are rejected", async () => {
