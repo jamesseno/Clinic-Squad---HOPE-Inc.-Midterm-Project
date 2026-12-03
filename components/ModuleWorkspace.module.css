@@ -459,6 +459,35 @@
   border: 0;
 }
 
+@media print {
+  .printable {
+    display: block;
+    min-height: 0;
+    background: #fff;
+    color: #000;
+  }
+
+  .printable .sidebar,
+  .printable .topbar {
+    display: none;
+  }
+
+  .printable .body {
+    min-width: 0;
+  }
+
+  .printable .content {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .printable .card {
+    border: 0;
+    box-shadow: none;
+  }
+}
+
 @media (max-width: 760px) {
   .page {
     grid-template-columns: 1fr;

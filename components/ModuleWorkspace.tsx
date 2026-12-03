@@ -14,6 +14,7 @@ interface WorkspaceData {
 interface ModuleWorkspaceProps {
   section: string;
   children: ReactNode;
+  printable?: boolean;
 }
 
 function initials(name: string) {
@@ -29,7 +30,7 @@ function moduleInitials(code: string) {
   return code.split("_").map((part) => part[0]?.toUpperCase()).join("").slice(0, 2);
 }
 
-export default function ModuleWorkspace({ section, children }: ModuleWorkspaceProps) {
+export default function ModuleWorkspace({ section, children, printable = false }: ModuleWorkspaceProps) {
   const router = useRouter();
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +71,7 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
   const isManager = data.role === "admin" || data.role === "superadmin";
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${printable ? styles.printable : ""}`}>
       <aside className={styles.sidebar} aria-label="Workspace sidebar">
         <Link className={styles.brand} href="/dashboard" aria-label="Hope dashboard">
           <span className={styles.brandMark} aria-hidden="true">H</span>
@@ -87,7 +88,9 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
               ? "/customers"
               : module.code === "product"
                 ? "/products"
-                : null;
+                : module.code === "reports"
+                  ? "/reports"
+                  : null;
             return href ? (
               <Link
                 className={`${styles.navLink} ${section === module.name ? styles.navLinkActive : ""}`}
