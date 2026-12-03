@@ -1,4 +1,4 @@
--- S4-DEV-02: run on a disposable PostgreSQL database after base, DB06, #45, #48 and seed.
+-- S4-DEV-02: run on a disposable PostgreSQL database after base, DB06, #45, #48, #54 and seed.
 BEGIN;
 
 DO $$
@@ -7,6 +7,7 @@ BEGIN
        OR pg_catalog.to_regprocedure('public.edit_sale_detail(character varying,character varying,character varying,numeric)') IS NULL
        OR pg_catalog.to_regprocedure('public.delete_sale_detail(character varying,character varying)') IS NULL
        OR pg_catalog.to_regprocedure('public.sales_detail_page(character varying)') IS NULL
+       OR pg_catalog.to_regprocedure('public.sales_detail_page_with_amounts(character varying)') IS NULL
        OR pg_catalog.to_regprocedure('public.sales_detail_product_options(character varying,text,character varying,integer,integer)') IS NULL THEN
         RAISE EXCEPTION 'Sales detail RPC regression: required read or mutation RPC is missing.';
     END IF;
@@ -114,10 +115,13 @@ SELECT pg_temp.check_sale_detail(
     AND has_function_privilege('authenticated', 'public.edit_sale_detail(character varying,character varying,character varying,numeric)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.delete_sale_detail(character varying,character varying)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.sales_detail_page(character varying)', 'EXECUTE')
+    AND has_function_privilege('authenticated', 'public.sales_detail_page_with_amounts(character varying)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.sales_detail_product_options(character varying,text,character varying,integer,integer)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.add_sale_detail(character varying,character varying,numeric)', 'EXECUTE')
     AND NOT has_function_privilege('service_role', 'public.add_sale_detail(character varying,character varying,numeric)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.sales_detail_page(character varying)', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.sales_detail_page_with_amounts(character varying)', 'EXECUTE')
+    AND NOT has_function_privilege('service_role', 'public.sales_detail_page_with_amounts(character varying)', 'EXECUTE')
     AND NOT has_function_privilege('service_role', 'public.sales_detail_product_options(character varying,text,character varying,integer,integer)', 'EXECUTE')
     AND NOT EXISTS (
         SELECT 1 FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS roles(role_name)
@@ -148,6 +152,7 @@ SELECT pg_temp.check_sale_detail(
             'public.edit_sale_detail(character varying,character varying,character varying,numeric)'::regprocedure,
             'public.delete_sale_detail(character varying,character varying)'::regprocedure,
             'public.sales_detail_page(character varying)'::regprocedure,
+            'public.sales_detail_page_with_amounts(character varying)'::regprocedure,
             'public.sales_detail_product_options(character varying,text,character varying,integer,integer)'::regprocedure
         )
           AND (NOT p.prosecdef OR NOT COALESCE(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[])
@@ -254,6 +259,23 @@ SELECT pg_temp.check_sale_detail(
     'Only active line identities and quantities are returned by the right-gated reader.'
 );
 
+SELECT pg_temp.check_sale_detail(
+    21,
+    'view_sale_detail exposes sale-date prices and line totals without a payment right',
+    (SELECT count(*) = 4 FROM public.sales_detail_page_with_amounts('TR020001'))
+    AND (SELECT unit_price = 10.25 AND line_amount = 20.50
+         FROM public.sales_detail_page_with_amounts('TR020001') WHERE prodcode = 'P02001')
+    AND (SELECT unit_price IS NULL AND line_amount IS NULL
+         FROM public.sales_detail_page_with_amounts('TR020001') WHERE prodcode = 'P02002')
+    AND (SELECT unit_price = 2.50 AND line_amount IS NULL
+         FROM public.sales_detail_page_with_amounts('TR020001') WHERE prodcode = 'P02003')
+    AND (SELECT unit_price = 1.00 AND line_amount = 0.00
+         FROM public.sales_detail_page_with_amounts('TR020001') WHERE prodcode = 'P02004')
+    AND (SELECT transaction_total IS NULL
+         FROM public.sales_detail_page_with_amounts('TR020001') LIMIT 1),
+    'User-view amounts follow Guide §3.6; incomplete active lines still suppress the transaction total.'
+);
+
 SET LOCAL request.jwt.claims =
     '{"sub":"55555555-0000-4000-8000-000000000931","email":"s4-detail-add@hope.example","role":"authenticated"}';
 SELECT pg_temp.check_sale_detail(
@@ -280,6 +302,7 @@ SELECT pg_temp.check_sale_detail(
 DO $$
 DECLARE
     v_denied boolean := false;
+    v_amount_denied boolean := false;
     v_current_denied boolean := false;
 BEGIN
     PERFORM pg_catalog.set_config(
@@ -293,6 +316,13 @@ BEGIN
         v_denied := true;
     END;
     PERFORM pg_temp.check_sale_detail(16, 'View requires view_sale_detail', v_denied, 'Product, quantity, and customer/employee fields do not leak without the view right.');
+
+    BEGIN
+        PERFORM 1 FROM public.sales_detail_page_with_amounts('TR020001');
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_amount_denied := true;
+    END;
+    PERFORM pg_temp.check_sale_detail(22, 'sale amounts require view_sale_detail', v_amount_denied, 'The financial RPC denies callers without the Sale Detail view right.');
 
     PERFORM pg_catalog.set_config(
         'request.jwt.claims',
@@ -479,7 +509,7 @@ SELECT id, test_name, ok, detail FROM pg_temp._s4_dev_02_results ORDER BY id;
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_temp._s4_dev_02_results WHERE NOT ok)
-       OR (SELECT count(*) FROM pg_temp._s4_dev_02_results) <> 20 THEN
+       OR (SELECT count(*) FROM pg_temp._s4_dev_02_results) <> 22 THEN
         RAISE EXCEPTION 'S4-DEV-02 Sales Detail regression tests failed.';
     END IF;
 END

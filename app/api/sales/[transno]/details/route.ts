@@ -20,6 +20,9 @@ interface SaleDetailPageRow {
   prodcode: string | null;
   proddesc: string | null;
   quantity: number | null;
+  unit_price: number | string | null;
+  line_amount: number | string | null;
+  transaction_total: number | string | null;
 }
 
 interface SaleProductOption {
@@ -45,7 +48,7 @@ function currentPermissions(context: Awaited<ReturnType<typeof getSprint2ApiCont
     add: hasRight(context, "add_sale_detail"),
     edit: hasRight(context, "edit_sale_detail"),
     delete: hasRight(context, "delete_sale_detail"),
-    viewAmounts: false,
+    viewAmounts: hasRight(context, "view_sale_detail"),
   };
 }
 
@@ -108,7 +111,7 @@ export async function GET(
     return NextResponse.json({ sale: null, lines: [], permissions }, { headers: noStore });
   }
 
-  const { data, error } = await apiContext.session.rpc("sales_detail_page", {
+  const { data, error } = await apiContext.session.rpc("sales_detail_page_with_amounts", {
     p_transno: transno,
   });
   if (error) {
@@ -123,6 +126,8 @@ export async function GET(
     prodcode: row.prodcode,
     proddesc: row.proddesc,
     quantity: row.quantity,
+    unit_price: row.unit_price,
+    line_amount: row.line_amount,
   }] : []);
   return NextResponse.json(
     {
@@ -136,6 +141,7 @@ export async function GET(
         lastname: first.lastname,
       },
       lines,
+      transactionTotal: first.transaction_total,
       permissions,
     },
     { headers: noStore },

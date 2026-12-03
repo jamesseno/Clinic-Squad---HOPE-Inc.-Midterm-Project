@@ -81,6 +81,9 @@ test("Sales Detail GET returns a narrow header and active lines only with view_s
       prodcode: "P02001",
       proddesc: "Active product",
       quantity: 2,
+      unit_price: 10.25,
+      line_amount: 20.5,
+      transaction_total: 20.5,
     }],
     error: null,
   };
@@ -97,10 +100,17 @@ test("Sales Detail GET returns a narrow header and active lines only with view_s
       firstname: "Employee",
       lastname: "Five",
     },
-    lines: [{ prodcode: "P02001", proddesc: "Active product", quantity: 2 }],
-    permissions: { view: true, add: false, edit: false, delete: false, viewAmounts: false },
+    lines: [{
+      prodcode: "P02001",
+      proddesc: "Active product",
+      quantity: 2,
+      unit_price: 10.25,
+      line_amount: 20.5,
+    }],
+    transactionTotal: 20.5,
+    permissions: { view: true, add: false, edit: false, delete: false, viewAmounts: true },
   });
-  assert.deepEqual(calls, [{ name: "sales_detail_page", params: { p_transno: "TR020001" } }]);
+  assert.deepEqual(calls, [{ name: "sales_detail_page_with_amounts", params: { p_transno: "TR020001" } }]);
 });
 
 test("users without the view right receive no Sale or line data but can still use add options", async () => {
