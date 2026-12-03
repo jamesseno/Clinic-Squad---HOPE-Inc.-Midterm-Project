@@ -338,6 +338,36 @@
     },
     {
       "code": "unmerged_closing_keyword",
+      "issue_number": 54,
+      "message": "Unmerged PR #257 contains a GitHub closing keyword.",
+      "pr_number": 257,
+      "record_id": "S4-DEV-02",
+      "row": 42,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
+      "issue_number": 56,
+      "message": "Unmerged PR #258 contains a GitHub closing keyword.",
+      "pr_number": 258,
+      "record_id": "S4-DBA-04",
+      "row": 44,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
+      "issue_number": 70,
+      "message": "Unmerged PR #259 contains a GitHub closing keyword.",
+      "pr_number": 259,
+      "record_id": "S4-DEV-08",
+      "row": 58,
+      "severity": "warning",
+      "source": "registry"
+    },
+    {
+      "code": "unmerged_closing_keyword",
       "issue_number": 74,
       "message": "Unmerged PR #193 contains a GitHub closing keyword.",
       "pr_number": 193,
@@ -378,14 +408,14 @@
     }
   ],
   "repository": "jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project",
-  "snapshot_at_utc": "2026-12-02T17:48:41Z",
+  "snapshot_at_utc": "2026-12-03T10:48:05Z",
   "summary": {
     "errors": 0,
-    "issues_checked_including_pr_refs": 148,
-    "mapped_pr_references": 96,
+    "issues_checked_including_pr_refs": 156,
+    "mapped_pr_references": 100,
     "mapped_pr_states": {
       "MERGED": 44,
-      "OPEN": 52
+      "OPEN": 56
     },
     "registry_issue_states": {
       "CLOSED": 60,
@@ -394,9 +424,9 @@
     "registry_rows": 126,
     "semantic_acceptance": "not evaluated; review against requirements and deliverables",
     "status": "warnings",
-    "unique_mapped_prs": 96,
+    "unique_mapped_prs": 100,
     "unique_registry_issues": 126,
     "unique_task_ids": 126,
-    "warnings": 30
+    "warnings": 33
   }
 }
