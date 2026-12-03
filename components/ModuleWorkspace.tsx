@@ -70,8 +70,8 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
   const isManager = data.role === "admin" || data.role === "superadmin";
 
   return (
-    <div className={styles.page}>
-      <aside className={styles.sidebar} aria-label="Workspace sidebar">
+      <div className={styles.page} data-workspace-shell>
+        <aside className={styles.sidebar} aria-label="Workspace sidebar" data-workspace-sidebar>
         <Link className={styles.brand} href="/dashboard" aria-label="Hope dashboard">
           <span className={styles.brandMark} aria-hidden="true">H</span>
           <span>hope.</span>
@@ -100,6 +100,19 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
               </Link>
             ) : null;
           })}
+          {data.role === "superadmin" && (
+            <>
+              <p className={styles.navLabel}>SECURITY</p>
+              <Link
+                className={`${styles.navLink} ${section === "Audit" ? styles.navLinkActive : ""}`}
+                href="/audit"
+                aria-current={section === "Audit" ? "page" : undefined}
+              >
+                <span className={styles.navIcon} aria-hidden="true">AU</span>
+                Audit history
+              </Link>
+            </>
+          )}
           {isManager && (
             <>
               <p className={styles.navLabel}>ADMINISTRATION</p>
@@ -119,7 +132,7 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
         </div>
       </aside>
       <div className={styles.body}>
-        <header className={styles.topbar}>
+          <header className={styles.topbar} data-workspace-topbar>
           <p className={styles.breadcrumb}>Workspace <span aria-hidden="true">/</span> <strong>{section}</strong></p>
           <span>{name}</span>
         </header>
