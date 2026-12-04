@@ -239,6 +239,18 @@ BEGIN
  END LOOP;
  RESET ROLE;
 END $test$;
+SELECT pg_temp.rights('edit_employee','delete_employee');
+SELECT pg_temp.expect('inactive Employee content change rejected even with delete right',
+ $$UPDATE public.employee SET lastname='Archived edit' WHERE empno='Z0266'$$,NULL,'55000');
+SELECT pg_temp.expect('Employee restore cannot also change content',
+ $$UPDATE public.employee SET is_deleted=false,lastname='Restore edit' WHERE empno='Z0266'$$,NULL,'55000');
+SELECT pg_temp.expect('standalone Employee restore remains available',
+ $$WITH changed AS (UPDATE public.employee SET is_deleted=false WHERE empno='Z0266' RETURNING 1)
+ SELECT count(*)::text FROM changed$$,'1');
+SELECT pg_temp.expect('active Employee content edit works after restore',
+ $$WITH changed AS (UPDATE public.employee SET lastname='Restored edit' WHERE empno='Z0266' RETURNING 1)
+ SELECT count(*)::text FROM changed$$,'1');
+RESET ROLE;
 SELECT pg_temp.expect('all three direct-write HR tables retain audit stamps',
  $$SELECT count(DISTINCT table_name)::text FROM public.audit_log
    WHERE record_key LIKE 'Z%' AND table_name IN ('department','job','employee','jobhistory')
@@ -260,6 +272,13 @@ SELECT pg_temp.expect('inactive job guard has no client execution grant',
 SELECT pg_temp.expect('inactive job guard is invoker with fixed search path',
  $$SELECT (NOT prosecdef AND proconfig = ARRAY['search_path=""'])::text FROM pg_proc
  WHERE oid='app_private.guard_inactive_job_content()'::regprocedure$$,'true');
+
+SELECT pg_temp.expect('inactive Employee guard has no client execution grant',
+ $$SELECT bool_and(NOT has_function_privilege(r,'app_private.guard_inactive_employee_content()','EXECUTE'))::text
+ FROM unnest(ARRAY['anon','authenticated','service_role']) AS r$$,'true');
+SELECT pg_temp.expect('inactive Employee guard is invoker with fixed search path',
+ $$SELECT (NOT prosecdef AND proconfig = ARRAY['search_path=""'])::text FROM pg_proc
+ WHERE oid='app_private.guard_inactive_employee_content()'::regprocedure$$,'true');
 
 SELECT pg_temp.rights('edit_job');
 RESET ROLE;
