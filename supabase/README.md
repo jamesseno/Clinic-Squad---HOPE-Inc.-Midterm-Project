@@ -37,7 +37,7 @@ rerun, running the bundle twice is safe for the catalogue, but the base
 migration is not idempotent, so do not run it against a database that already
 has the business tables.
 
-`seed.sql` is configured as the Supabase seed file. It converges on rerun: it upserts the five core modules, three default roles, and the exact 36-right catalogue, then prunes stale default-role grants. Individual `user_permission` rows are never modified by the seed.
+`seed.sql` is configured as the Supabase seed file. It converges on rerun: it upserts the five core modules, three default roles, and the exact 36-right catalogue, prunes stale default-role grants, and inserts the fictional `D92*` HR demo fixtures. Birth dates are omitted and salary values are synthetic. Individual `user_permission` rows are never modified by the seed.
 
 The action names come from the *HOPE Sprint 1 From-Scratch Guide*, section 3.8 (printed pages 12-13): Customer 3, Product 6, Human Resources 13, Sales 7, Reports 7. Sprint 2 grants Admin all 9 Customer, Product, and Price rights as approved for this work; Superadmin retains all 36 rights, and User has no module rights by default. Other module rights can be assigned per user through the Rights dialog.
 
@@ -89,7 +89,7 @@ Run the read-only database verifier against that same authorized database:
 psql "$env:SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/verify-seed.sql
 ```
 
-It raises an exception if the roles, modules, 36 module/action pairs, or default role matrix differ from `seed.sql`, then prints profile counts so the Superadmin roster can be compared with the approved team list. The verifier does not modify data or send emails.
+It raises an exception if the roles, modules, 36 module/action pairs, default role matrix, or synthetic HR demo fixtures/current-position result are incorrect, then prints profile counts so the Superadmin roster can be compared with the approved team list. The verifier does not modify data or send emails.
 
 You can also inspect the seeded records in the SQL Editor:
 
@@ -125,7 +125,7 @@ npm run verify:seed
 npm run typecheck
 ```
 
-`verify:seed` parses `supabase/seed.sql` and confirms the three roles, five modules, 36 rights, Sprint 2 role defaults, absence of roster/credential material, and the presence of stale-grant cleanup. It prints `Sprint 2 seed verification: PASS` when all checks succeed. The S1 verification record captures the earlier seed state.
+`verify:seed` parses `supabase/seed.sql` and confirms the three roles, five modules, 36 rights, Sprint 2 role defaults, absence of roster/credential material, and the presence of stale-grant cleanup. It prints `Sprint 2 seed verification: PASS` when all checks succeed. The database verifier above additionally checks the synthetic HR rows and current-position query. The S1 verification record captures the earlier seed state.
 
 ## First-time setup
 
