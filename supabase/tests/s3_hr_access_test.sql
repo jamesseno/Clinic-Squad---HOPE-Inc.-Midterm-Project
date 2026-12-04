@@ -115,6 +115,25 @@ RESET ROLE;
 SELECT pg_temp.expect('authorized birthdate change persisted',
  $$SELECT birthdate::text FROM public.employee WHERE empno='Z0266'$$,'1991-01-01');
 
+-- No active history exists yet: model the archive winning before PATCH's UPDATE.
+SELECT pg_temp.rights('edit_job','delete_job');
+SELECT pg_temp.expect('combined-rights actor can archive job',
+ $$WITH changed AS (UPDATE public.job SET is_deleted=true WHERE jobcode='Z266' RETURNING 1)
+ SELECT count(*)::text FROM changed$$,'1');
+SELECT pg_temp.expect('inactive job content update rejected after archive',
+ $$UPDATE public.job SET jobdesc='Archived edit' WHERE jobcode='Z266'$$,NULL,'55000');
+SELECT pg_temp.expect('restore cannot also change inactive job content',
+ $$UPDATE public.job SET is_deleted=false,jobdesc='Restore edit' WHERE jobcode='Z266'$$,NULL,'55000');
+SELECT pg_temp.expect('combined-rights actor can restore job',
+ $$WITH changed AS (UPDATE public.job SET is_deleted=false WHERE jobcode='Z266' RETURNING 1)
+ SELECT count(*)::text FROM changed$$,'1');
+SELECT pg_temp.expect('active job content update still works',
+ $$WITH changed AS (UPDATE public.job SET jobdesc='Active edit' WHERE jobcode='Z266' RETURNING 1)
+ SELECT count(*)::text FROM changed$$,'1');
+SELECT pg_temp.expect('only the active job edit persisted',
+ $$SELECT jobdesc FROM public.job WHERE jobcode='Z266'$$,'Active edit');
+RESET ROLE;
+
 -- Owner-only fixture setup; this does not emulate or verify the future #241 RPC.
 SELECT pg_temp.rights('add_job_history');
 RESET ROLE;
@@ -198,6 +217,13 @@ SELECT pg_temp.expect('child trigger has no client execution grant',
 SELECT pg_temp.expect('child trigger uses fixed search path',
  $$SELECT (prosecdef AND proconfig = ARRAY['search_path=""'])::text FROM pg_proc
  WHERE oid='app_private.check_hr_children()'::regprocedure$$,'true');
+
+SELECT pg_temp.expect('inactive job guard has no client execution grant',
+ $$SELECT bool_and(NOT has_function_privilege(r,'app_private.guard_inactive_job_content()','EXECUTE'))::text
+ FROM unnest(ARRAY['anon','authenticated','service_role']) AS r$$,'true');
+SELECT pg_temp.expect('inactive job guard is invoker with fixed search path',
+ $$SELECT (NOT prosecdef AND proconfig = ARRAY['search_path=""'])::text FROM pg_proc
+ WHERE oid='app_private.guard_inactive_job_content()'::regprocedure$$,'true');
 
 SELECT pg_temp.rights('edit_job');
 RESET ROLE;
