@@ -215,6 +215,9 @@ queries, and grants no direct execution to API/service roles. Existing audit,
 stamp, hard-delete and non-HR child-trigger behavior is retained. Shared audit-log
 access is outside #266 and remains owned by #56/#68/#244.
 
+See [S3-DBA-04 HR child-record delete checks](../docs/dba/s3-dba-04-hr-child-delete-checks.md)
+for the parent/dependency matrix, restore behavior, and regression evidence.
+
 ## How the audit trail identifies the user
 
 `audit_user()` is the single place that decides who gets written to
