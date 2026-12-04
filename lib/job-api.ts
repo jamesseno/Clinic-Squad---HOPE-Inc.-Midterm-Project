@@ -16,6 +16,7 @@ export function fail(error: string, status: number, fieldErrors?: Record<string,
 }
 
 export function jobDatabaseFailure(error: { code?: string; message?: string }, operation: string) {
+  if (error.code === "55000") return fail("This job is inactive. Reload the list before editing.", 409);
   if (error.code === "23503") return fail("This job is referenced by related records.", 409);
   const mapped = mapBusinessDatabaseError(error, operation);
   return fail(mapped.error, mapped.status);

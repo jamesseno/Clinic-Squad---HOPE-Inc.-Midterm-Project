@@ -26,7 +26,6 @@ async function updateJob(request: Request, route: RouteContext, action: "edit" |
     value = { is_deleted: action === "delete" };
   }
 
-  // shortcut: state checks precede the write; use a guarded RPC if concurrent archive/edit needs atomic rejection.
   const { data: current, error: lookupError } = await context.admin.from("job").select("jobcode, is_deleted").eq("jobcode", jobcode).maybeSingle();
   if (lookupError) return jobDatabaseFailure(lookupError, "job lookup");
   if (!current || (action === "edit" && current.is_deleted) || (action === "delete" && current.is_deleted && !isManager(context.access))) {

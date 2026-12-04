@@ -7,7 +7,7 @@ import ts from "typescript";
 import { createRequire } from "node:module";
 
 // Execute the real TypeScript handlers; replace only the external Supabase boundary.
-function setup({ rights = [], role = 'user', signedIn = true, blocked = false, active = true, dbError = null } = {}) {
+function setup({ rights = [], role = 'user', signedIn = true, blocked = false, active = true, dbError = null, updateError = null } = {}) {
   const rows = [
     { jobcode: 'MGR', jobdesc: 'Manager', is_deleted: false, stamp: 'CREATED manager' },
     { jobcode: 'CLK1', jobdesc: 'Clerk 1', is_deleted: false, stamp: 'EDITED manager' },
@@ -49,6 +49,7 @@ function setup({ rights = [], role = 'user', signedIn = true, blocked = false, a
             return Promise.resolve().then(() => {
               let result = tables[table].filter((row) => filters.every((f) => f(row)));
               if (table === 'job' && dbError) return { data: null, error: dbError };
+              if (mode === 'update' && updateError) return { data: null, error: updateError };
               if (mode) {
                 assert.ok(isSession, 'all Job mutations must use the authenticated session');
                 if (mode === 'insert') {
@@ -218,4 +219,16 @@ test('database permission, duplicate and deployment failures use safe status res
     assert.equal(result.status, status);
     assert.ok(!JSON.stringify(result.body).includes('private DB details'));
   }
+});
+
+test('PATCH maps the locked-row inactive guard to a safe conflict after an active lookup', async () => {
+  const fixture = setup({
+    role: 'admin', rights: ['edit_job', 'delete_job'],
+    updateError: { code: '55000', message: 'private inactive row details' },
+  });
+  const result = await call(fixture, 'PATCH', { code: 'CLK1', body: { jobdesc: 'Changed' } });
+  assert.equal(result.status, 409);
+  assert.ok(!JSON.stringify(result.body).includes('private inactive row details'));
+  assert.equal(fixture.rows.find((row) => row.jobcode === 'CLK1').jobdesc, 'Clerk 1');
+  assert.equal(fixture.mutations.length, 0);
 });
