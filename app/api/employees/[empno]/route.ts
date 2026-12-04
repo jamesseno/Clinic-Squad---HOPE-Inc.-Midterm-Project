@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSprint2ApiContext, hasRight, mapBusinessDatabaseError } from "@/lib/sprint2-api";
+import { getSprint2ApiContext, hasRight, isManager, mapBusinessDatabaseError } from "@/lib/sprint2-api";
 import { isEmployeeNo, validateEmployeeInput } from "@/lib/employee-validation";
 
 export const runtime = "nodejs";
@@ -81,4 +81,62 @@ export async function PATCH(request: Request, route: RouteContext) {
   if (!data) return fail("Employee not found.", 404);
 
   return NextResponse.json({ employee: data }, { headers: noStore });
+}
+
+export async function DELETE(_request: Request, route: RouteContext) {
+  const context = await getSprint2ApiContext();
+  if (!context.ok) return fail(context.error, context.status);
+  if (!hasRight(context, "delete_employee")) return fail("You cannot archive Employees.", 403);
+  const empno = await employeeNumber(route);
+  if (!empno) return fail("Enter a valid Employee No. (up to 5 characters).", 400);
+
+  const { data: current, error: lookupError } = await context.admin
+    .from("employee")
+    .select("empno, is_deleted")
+    .eq("empno", empno)
+    .maybeSingle();
+  if (lookupError) return databaseFailure(lookupError, "employee archive lookup");
+  if (!current) return fail("Employee not found.", 404);
+  if (current.is_deleted) return fail("Employee could not be archived. Reload the list and try again.", 409);
+
+  const { data, error } = await context.session
+    .from("employee")
+    .update({ is_deleted: true })
+    .eq("empno", empno)
+    .select("empno")
+    .maybeSingle();
+  if (error) return databaseFailure(error, "employee archive");
+  if (!data) return fail("Employee could not be archived. Reload the list and try again.", 409);
+
+  return NextResponse.json({ employee: { empno: data.empno } }, { headers: noStore });
+}
+
+export async function POST(_request: Request, route: RouteContext) {
+  const context = await getSprint2ApiContext();
+  if (!context.ok) return fail(context.error, context.status);
+  if (!isManager(context.access) || !hasRight(context, "delete_employee")) {
+    return fail("You cannot restore Employees.", 403);
+  }
+  const empno = await employeeNumber(route);
+  if (!empno) return fail("Enter a valid Employee No. (up to 5 characters).", 400);
+
+  const { data: current, error: lookupError } = await context.admin
+    .from("employee")
+    .select("empno, is_deleted")
+    .eq("empno", empno)
+    .maybeSingle();
+  if (lookupError) return databaseFailure(lookupError, "employee restore lookup");
+  if (!current) return fail("Employee not found.", 404);
+  if (!current.is_deleted) return fail("Employee could not be restored. Reload the list and try again.", 409);
+
+  const { data, error } = await context.session
+    .from("employee")
+    .update({ is_deleted: false })
+    .eq("empno", empno)
+    .select("empno")
+    .maybeSingle();
+  if (error) return databaseFailure(error, "employee restore");
+  if (!data) return fail("Employee could not be restored. Reload the list and try again.", 409);
+
+  return NextResponse.json({ employee: { empno: data.empno } }, { headers: noStore });
 }

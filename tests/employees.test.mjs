@@ -14,12 +14,16 @@ const employeeValidationPath = path.join(process.cwd(), "lib/employee-validation
 function setup({ rights = [], role = "user", signedIn = true, blocked = false, active = true, employeeError = null, writeError = null } = {}) {
   const employees = [
     { empno: "E001", firstname: "Alice", lastname: "Example", gender: "F", birthdate: "1990-01-01", hiredate: "2020-01-01", sepdate: null, is_deleted: false, stamp: "ADD Alice 2026-01-01", salary: 80000 },
-    { empno: "E002", firstname: "Bob", lastname: "Archive", gender: "M", birthdate: "1985-02-02", hiredate: "2018-02-01", sepdate: null, is_deleted: true, stamp: "DELETE Admin 2026-01-02", salary: 90000 },
+    { empno: "E002", firstname: "Bob", lastname: "Archive", gender: "M", birthdate: "1985-02-02", hiredate: "2018-02-01", sepdate: "2024-06-30", is_deleted: true, stamp: "DELETE Admin 2026-01-02", salary: 90000 },
     { empno: "E003", firstname: null, lastname: "History", gender: "F", birthdate: "1995-03-03", hiredate: "2022-03-01", sepdate: null, is_deleted: false, stamp: "ADD Admin 2026-01-03", salary: 70000 },
   ];
   const positions = [
     { empno: "E001", jobcode: "DEV", jobdesc: "Developer", deptcode: "IT", deptname: "Information Tech" },
     { empno: "E002", jobcode: "OLD", jobdesc: "Former Job", deptcode: "HR", deptname: "Human Resources" },
+  ];
+  const jobhistory = [
+    { empno: "E001", jobcode: "DEV", effdate: "2020-01-01", is_deleted: false },
+    { empno: "E002", jobcode: "OLD", effdate: "2018-02-01", is_deleted: true },
   ];
   const rightRows = rights.map((right_code, index) => ({ right_id: index + 1, right_code, is_active: true }));
   const tables = {
@@ -57,7 +61,11 @@ function setup({ rights = [], role = "user", signedIn = true, blocked = false, a
             }
             return query;
           },
-          eq(key, value) { filters.push((row) => row[key] === value); return query; },
+          eq(key, value) {
+            assert.ok(!(table === "employee" && mode && key === "is_deleted"), "Employee writes cannot filter on hidden Status/Stamp columns.");
+            filters.push((row) => row[key] === value);
+            return query;
+          },
           in(key, values) { filters.push((row) => values.includes(row[key])); return query; },
           order(key, { ascending = true } = {}) {
             query.sort = (left, right) => (left[key] < right[key] ? -1 : left[key] > right[key] ? 1 : 0) * (ascending ? 1 : -1);
@@ -81,7 +89,9 @@ function setup({ rights = [], role = "user", signedIn = true, blocked = false, a
                 rows = [{ ...change, is_deleted: false, stamp: "ADD test" }];
                 employees.push(rows[0]);
               } else {
-                rows.forEach((row) => Object.assign(row, change, { stamp: "EDIT test" }));
+                rows.forEach((row) => Object.assign(row, change, {
+                  stamp: change.is_deleted === true ? "DELETE test" : change.is_deleted === false ? "RESTORE test" : "EDIT test",
+                }));
               }
               mutations.push({ mode, change: { ...change }, isSession });
             }
@@ -116,7 +126,7 @@ function setup({ rights = [], role = "user", signedIn = true, blocked = false, a
     return loadedModule.exports;
   }
 
-  return { load, queries, employees, mutations };
+  return { load, queries, employees, jobhistory, mutations };
 }
 
 async function get(fixture, query = "") {
@@ -127,16 +137,17 @@ async function get(fixture, query = "") {
 }
 
 async function employeeCall(fixture, method, { empno, body, raw } = {}) {
-  const pathName = method === "POST" ? routePath : employeeDetailRoutePath;
-  assert.ok(fs.existsSync(pathName), method === "POST" ? "Employee create route is not implemented yet." : "Employee detail/edit route is not implemented yet.");
+  const collectionPost = method === "POST" && empno === undefined;
+  const pathName = collectionPost ? routePath : employeeDetailRoutePath;
+  assert.ok(fs.existsSync(pathName), collectionPost ? "Employee create route is not implemented yet." : "Employee detail/edit route is not implemented yet.");
   const handler = fixture.load(pathName)[method];
   assert.equal(typeof handler, "function", `Employee ${method} handler is not implemented yet.`);
-  const suffix = method === "POST" ? "" : `/${encodeURIComponent(empno ?? "")}`;
+  const suffix = collectionPost ? "" : `/${encodeURIComponent(empno ?? "")}`;
   const request = new Request(`http://localhost/api/employees${suffix}`, {
     method,
     ...(body !== undefined || raw !== undefined ? { body: raw ?? JSON.stringify(body), headers: { "Content-Type": "application/json" } } : {}),
   });
-  const response = method === "POST"
+  const response = collectionPost
     ? await handler(request)
     : await handler(request, { params: Promise.resolve({ empno }) });
   assert.equal(response.headers.get("cache-control"), "no-store");
@@ -151,7 +162,7 @@ test("active Employee access requires one of the HR record rights and omits sens
     { empno: "E001", firstname: "Alice", lastname: "Example", currentJob: "Developer", department: "Information Tech" },
     { empno: "E003", firstname: null, lastname: "History", currentJob: null, department: null },
   ]);
-  assert.deepEqual(result.body.permissions, { add: true, edit: false, canViewMetadata: false, canViewDeleted: false });
+  assert.deepEqual(result.body.permissions, { add: true, edit: false, delete: false, canRestore: false, canViewMetadata: false, canViewDeleted: false });
   assert.deepEqual(fixture.queries[0].fields, ["empno", "firstname", "lastname"]);
   assert.ok(!JSON.stringify(result.body).match(/birthdate|salary|stamp|is_deleted/i));
 });
@@ -186,14 +197,14 @@ test("inactive rows and Status/Stamp require an Admin or Superadmin with delete_
     assert.equal(result.body.employees[1].is_deleted, true);
     assert.equal(result.body.employees[1].stamp, "DELETE Admin 2026-01-02");
     assert.ok(!JSON.stringify(result.body).match(/birthdate|salary/i));
-    assert.deepEqual(result.body.permissions, { add: false, edit: false, canViewMetadata: true, canViewDeleted: true });
+    assert.deepEqual(result.body.permissions, { add: false, edit: false, delete: true, canRestore: true, canViewMetadata: true, canViewDeleted: true });
   }
   for (const options of [{ role: "user", rights: ["delete_employee"] }, { role: "admin", rights: ["add_employee"] }]) {
     for (const status of ["inactive", "all"]) assert.equal((await get(setup(options), `?status=${status}`)).status, 403);
   }
   const limitedManager = await get(setup({ role: "admin", rights: ["add_employee"] }));
   assert.equal(limitedManager.status, 200);
-  assert.deepEqual(limitedManager.body.permissions, { add: true, edit: false, canViewMetadata: false, canViewDeleted: false });
+  assert.deepEqual(limitedManager.body.permissions, { add: true, edit: false, delete: false, canRestore: false, canViewMetadata: false, canViewDeleted: false });
   assert.ok(limitedManager.body.employees.every((row) => !("stamp" in row) && !("is_deleted" in row)));
 });
 
@@ -252,6 +263,20 @@ test("Employee table hides Status and Stamp unless the server grants metadata ac
     onEdit: () => {},
   }));
   assert.match(activeEditor, /aria-label="Edit E001"/);
+  const archiver = renderToStaticMarkup(React.createElement(EmployeeTable, {
+    employees: [{ ...employees[0], is_deleted: false }],
+    canViewMetadata: false,
+    canDelete: true,
+    onArchive: () => {},
+  }));
+  assert.match(archiver, /aria-label="Archive E001"/);
+  const restorer = renderToStaticMarkup(React.createElement(EmployeeTable, {
+    employees,
+    canViewMetadata: true,
+    canRestore: true,
+    onRestore: () => {},
+  }));
+  assert.match(restorer, /aria-label="Restore E001"/);
 });
 
 test("Employee validator applies field lengths, nullable dates, and separation ordering", () => {
@@ -422,5 +447,78 @@ test("Employee edit race returns a neutral conflict without exposing inactive st
   assert.equal(result.status, 409);
   assert.equal(result.body.error, "Employee changed before it could be saved. Reload and try again.");
   assert.doesNotMatch(JSON.stringify(result.body), /inactive|is_deleted|stamp|private/i);
+  assert.equal(fixture.mutations.length, 0);
+});
+
+test("Employee archive requires delete_employee and changes only the soft-delete flag", async () => {
+  const denied = setup({ rights: ["edit_employee"] });
+  assert.equal((await employeeCall(denied, "DELETE", { empno: "E003" })).status, 403);
+  assert.equal(denied.mutations.length, 0);
+
+  const fixture = setup({ rights: ["delete_employee"] });
+  const result = await employeeCall(fixture, "DELETE", { empno: "E003" });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body.employee, { empno: "E003" });
+  assert.equal(fixture.employees.find((row) => row.empno === "E003").is_deleted, true);
+  assert.equal(fixture.employees.find((row) => row.empno === "E003").sepdate, null);
+  assert.deepEqual(fixture.jobhistory, [
+    { empno: "E001", jobcode: "DEV", effdate: "2020-01-01", is_deleted: false },
+    { empno: "E002", jobcode: "OLD", effdate: "2018-02-01", is_deleted: true },
+  ]);
+  assert.deepEqual(fixture.mutations, [{ mode: "update", change: { is_deleted: true }, isSession: true }]);
+  assert.doesNotMatch(JSON.stringify(result.body), /status|stamp|is_deleted|salary/i);
+  assert.ok(!(await get(fixture)).body.employees.some((row) => row.empno === "E003"));
+
+  const admin = setup({ role: "admin", rights: ["delete_employee"] });
+  assert.equal((await employeeCall(admin, "DELETE", { empno: "E003" })).status, 200);
+  const archived = (await get(admin, "?status=all")).body.employees.find((row) => row.empno === "E003");
+  assert.equal(archived.is_deleted, true);
+  assert.equal(archived.stamp, "DELETE test");
+});
+
+test("Employee archive maps active-child conflicts to a generic 409", async () => {
+  const fixture = setup({
+    rights: ["delete_employee"],
+    writeError: { code: "P0001", message: "Cannot delete employee row: active related records still exist." },
+  });
+  const result = await employeeCall(fixture, "DELETE", { empno: "E001" });
+  assert.equal(result.status, 409);
+  assert.equal(result.body.error, "This record cannot be deleted while active related records exist.");
+  assert.doesNotMatch(JSON.stringify(result.body), /Z0266|jobhistory|salary|employee row/i);
+  assert.equal(fixture.mutations.length, 0);
+});
+
+test("only Admin/Superadmin with delete_employee can restore and it preserves separation/history", async () => {
+  for (const role of ["user", "admin"]) {
+    const rights = role === "user" ? ["delete_employee"] : ["edit_employee"];
+    const denied = setup({ role, rights });
+    assert.equal((await employeeCall(denied, "POST", { empno: "E002" })).status, 403);
+    assert.equal(denied.mutations.length, 0);
+  }
+
+  const fixture = setup({ role: "admin", rights: ["delete_employee"] });
+  const historyBefore = structuredClone(fixture.jobhistory);
+  const result = await employeeCall(fixture, "POST", { empno: "E002" });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body.employee, { empno: "E002" });
+  assert.equal(fixture.employees.find((row) => row.empno === "E002").is_deleted, false);
+  assert.equal(fixture.employees.find((row) => row.empno === "E002").sepdate, "2024-06-30");
+  assert.deepEqual(fixture.jobhistory, historyBefore);
+  assert.deepEqual(fixture.mutations, [{ mode: "update", change: { is_deleted: false }, isSession: true }]);
+  assert.doesNotMatch(JSON.stringify(result.body), /status|stamp|is_deleted|salary/i);
+
+  const refreshed = await get(fixture);
+  const restored = refreshed.body.employees.find((row) => row.empno === "E002");
+  assert.ok(restored);
+  assert.equal(restored.is_deleted, false);
+  assert.equal(restored.stamp, "RESTORE test");
+});
+
+test("restoring an already active Employee returns a neutral conflict", async () => {
+  const fixture = setup({ role: "admin", rights: ["delete_employee"] });
+  const result = await employeeCall(fixture, "POST", { empno: "E001" });
+  assert.equal(result.status, 409);
+  assert.equal(result.body.error, "Employee could not be restored. Reload the list and try again.");
+  assert.doesNotMatch(JSON.stringify(result.body), /inactive|status|is_deleted|stamp|private/i);
   assert.equal(fixture.mutations.length, 0);
 });
