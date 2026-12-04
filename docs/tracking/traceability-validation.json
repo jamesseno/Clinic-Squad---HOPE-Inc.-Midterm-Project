@@ -265,168 +265,29 @@
       "row": 31,
       "severity": "warning",
       "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 44,
-      "message": "Unmerged PR #196 contains a GitHub closing keyword.",
-      "pr_number": 196,
-      "record_id": "S4-SM-01",
-      "row": 32,
-      "severity": "warning",
-      "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 45,
-      "message": "Unmerged PR #248 contains a GitHub closing keyword.",
-      "pr_number": 248,
-      "record_id": "S4-DBA-01",
-      "row": 33,
-      "severity": "warning",
-      "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 46,
-      "message": "Unmerged PR #208 contains a GitHub closing keyword.",
-      "pr_number": 208,
-      "record_id": "S4-UIX-01",
-      "row": 34,
-      "severity": "warning",
-      "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 47,
-      "message": "Unmerged PR #209 contains a GitHub closing keyword.",
-      "pr_number": 209,
-      "record_id": "S4-UIX-02",
-      "row": 35,
-      "severity": "warning",
-      "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 49,
-      "message": "Unmerged PR #249 contains a GitHub closing keyword.",
-      "pr_number": 249,
-      "record_id": "S4-DBA-02",
-      "row": 37,
-      "severity": "warning",
-      "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 50,
-      "message": "Unmerged PR #210 contains a GitHub closing keyword.",
-      "pr_number": 210,
-      "record_id": "S4-UIX-03",
-      "row": 38,
-      "severity": "warning",
-      "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 53,
-      "message": "Unmerged PR #211 contains a GitHub closing keyword.",
-      "pr_number": 211,
-      "record_id": "S4-UIX-04",
-      "row": 41,
-      "severity": "warning",
-      "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 54,
-      "message": "Unmerged PR #257 contains a GitHub closing keyword.",
-      "pr_number": 257,
-      "record_id": "S4-DEV-02",
-      "row": 42,
-      "severity": "warning",
-      "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 56,
-      "message": "Unmerged PR #258 contains a GitHub closing keyword.",
-      "pr_number": 258,
-      "record_id": "S4-DBA-04",
-      "row": 44,
-      "severity": "warning",
-      "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 70,
-      "message": "Unmerged PR #259 contains a GitHub closing keyword.",
-      "pr_number": 259,
-      "record_id": "S4-DEV-08",
-      "row": 58,
-      "severity": "warning",
-      "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 74,
-      "message": "Unmerged PR #193 contains a GitHub closing keyword.",
-      "pr_number": 193,
-      "record_id": "S3-SM-01",
-      "row": 62,
-      "severity": "warning",
-      "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 76,
-      "message": "Unmerged PR #203 contains a GitHub closing keyword.",
-      "pr_number": 203,
-      "record_id": "S3-UIX-01",
-      "row": 64,
-      "severity": "warning",
-      "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 79,
-      "message": "Unmerged PR #204 contains a GitHub closing keyword.",
-      "pr_number": 204,
-      "record_id": "S3-UIX-02",
-      "row": 67,
-      "severity": "warning",
-      "source": "registry"
-    },
-    {
-      "code": "unmerged_closing_keyword",
-      "issue_number": 87,
-      "message": "Unmerged PR #206 contains a GitHub closing keyword.",
-      "pr_number": 206,
-      "record_id": "S3-UIX-04",
-      "row": 75,
-      "severity": "warning",
-      "source": "registry"
     }
   ],
   "repository": "jamesseno/Clinic-Squad---HOPE-Inc.-Midterm-Project",
-  "snapshot_at_utc": "2026-12-03T12:49:05Z",
+  "snapshot_at_utc": "2026-12-04T12:03:25Z",
   "summary": {
     "errors": 0,
-    "issues_checked_including_pr_refs": 156,
-    "mapped_pr_references": 103,
+    "issues_checked_including_pr_refs": 157,
+    "mapped_pr_references": 98,
     "mapped_pr_states": {
-      "MERGED": 44,
-      "OPEN": 59
+      "CLOSED": 10,
+      "MERGED": 41,
+      "OPEN": 57
     },
     "registry_issue_states": {
       "CLOSED": 60,
-      "OPEN": 66
+      "OPEN": 67
     },
-    "registry_rows": 126,
+    "registry_rows": 127,
     "semantic_acceptance": "not evaluated; review against requirements and deliverables",
     "status": "warnings",
-    "unique_mapped_prs": 103,
-    "unique_registry_issues": 126,
-    "unique_task_ids": 126,
-    "warnings": 33
+    "unique_mapped_prs": 108,
+    "unique_registry_issues": 127,
+    "unique_task_ids": 127,
+    "warnings": 19
   }
 }

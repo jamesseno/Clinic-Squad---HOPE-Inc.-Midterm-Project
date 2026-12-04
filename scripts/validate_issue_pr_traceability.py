@@ -54,6 +54,7 @@ class RegistryRecord:
     issue_number: int | None
     pr_numbers: tuple[int, ...]
     expected_bases: tuple[tuple[int, str], ...]
+    task_branches: tuple[str, ...]
 
 
 class GitHubReader(Protocol):
@@ -87,6 +88,17 @@ def _parse_pr_bases(value: str) -> tuple[tuple[int, str], ...]:
     ))
 
 
+def _parse_task_branches(value: str) -> tuple[str, ...]:
+    """Read canonical branch slugs, ignoring explanatory text after a slug."""
+    branches = set()
+    for entry in value.split(";"):
+        text = entry.strip()
+        if not text or text.lower() in {"none", "none recorded", "not recorded"}:
+            continue
+        branches.add(text.split()[0])
+    return tuple(sorted(branches))
+
+
 def _read_csv(
     path: Path,
     *,
@@ -94,6 +106,7 @@ def _read_csv(
     id_field: str,
     pr_fields: tuple[str, ...],
     base_field: str,
+    branch_field: str,
 ) -> list[RegistryRecord]:
     try:
         stream = path.open("r", encoding="utf-8-sig", newline="")
@@ -104,7 +117,7 @@ def _read_csv(
         reader = csv.DictReader(stream)
         if reader.fieldnames is None:
             raise RegistryError(f"{source} CSV has no header row.")
-        required = {id_field, "issue_number", base_field, *pr_fields}
+        required = {id_field, "issue_number", base_field, branch_field, *pr_fields}
         missing = sorted(required.difference(reader.fieldnames))
         if missing:
             raise RegistryError(f"{source} CSV is missing required columns: {', '.join(missing)}.")
@@ -124,7 +137,8 @@ def _read_csv(
                 )
             }))
             expected_bases = _parse_pr_bases(row.get(base_field) or "")
-            records.append(RegistryRecord(source, row_number, record_id, issue_number, pr_numbers, expected_bases))
+            task_branches = _parse_task_branches(row.get(branch_field) or "")
+            records.append(RegistryRecord(source, row_number, record_id, issue_number, pr_numbers, expected_bases, task_branches))
     return records
 
 
@@ -136,6 +150,7 @@ def read_registries(registry_path: Path, supplemental_path: Path) -> list[Regist
         id_field="task_code",
         pr_fields=("task_specific_prs",),
         base_field="candidate_pr_bases",
+        branch_field="task_branch",
     )
     supplemental = _read_csv(
         supplemental_path,
@@ -143,39 +158,26 @@ def read_registries(registry_path: Path, supplemental_path: Path) -> list[Regist
         id_field="supplemental_id",
         pr_fields=("commit_pr_status",),
         base_field="expected_pr_bases",
+        branch_field="branch",
     )
     return original + supplemental
 
 
-def _is_not_found(stderr: str) -> bool:
-    message = stderr.lower()
-    if any(marker in message for marker in (
-        "not logged in",
-        "authentication required",
-        "requires authentication",
-        "bad credentials",
-        "could not resolve to a repository",
-        "repository not found",
-    )):
-        return False
-    return any(marker in message for marker in (
-        "could not resolve to an issue",
-        "could not resolve to a pullrequest",
-        "http 404",
-    ))
-
-
 class GitHubCli:
-    """Fetch metadata using only read-only `gh issue view` and `gh pr view`."""
+    """Fetch one read-only issue and PR inventory from GitHub CLI."""
 
     def __init__(self, repository: str, timeout_seconds: int = 30):
         self.repository = repository
         self.timeout_seconds = timeout_seconds
-        self._issues: dict[int, dict[str, Any] | None] = {}
-        self._prs: dict[int, dict[str, Any] | None] = {}
+        self._issues: dict[int, dict[str, Any]] | None = None
+        self._prs: dict[int, dict[str, Any]] | None = None
 
-    def _view(self, kind: str, number: int, fields: str) -> dict[str, Any] | None:
-        command = ["gh", kind, "view", str(number), "--repo", self.repository, "--json", fields]
+    def _list(self, kind: str, fields: str) -> dict[int, dict[str, Any]]:
+        # The project is well below this cap; paginate if its issue or PR inventory grows.
+        command = [
+            "gh", kind, "list", "--repo", self.repository, "--state", "all",
+            "--limit", "300", "--json", fields,
+        ]
         try:
             result = subprocess.run(
                 command,
@@ -187,36 +189,47 @@ class GitHubCli:
         except FileNotFoundError as error:
             raise GitHubUnavailable("GitHub CLI `gh` is not installed or is unavailable.") from error
         except subprocess.TimeoutExpired as error:
-            raise GitHubUnavailable(f"GitHub read timed out while viewing {kind} #{number}.") from error
+            raise GitHubUnavailable(f"GitHub read timed out while listing {kind}s.") from error
 
         if result.returncode != 0:
-            if _is_not_found(result.stderr):
-                return None
             raise GitHubUnavailable(
-                f"`gh {kind} view` failed for #{number} (exit {result.returncode}); "
+                f"`gh {kind} list` failed (exit {result.returncode}); "
                 "check GitHub authentication, repository access, and network availability."
             )
 
         try:
             data = json.loads(result.stdout)
         except json.JSONDecodeError as error:
-            raise GitHubUnavailable(f"`gh {kind} view` returned invalid JSON for #{number}.") from error
-        if not isinstance(data, dict) or data.get("number") != number:
-            raise GitHubUnavailable(f"`gh {kind} view` returned incomplete data for #{number}.")
-        return data
+            raise GitHubUnavailable(f"`gh {kind} list` returned invalid JSON.") from error
+        if not isinstance(data, list):
+            raise GitHubUnavailable(f"`gh {kind} list` returned an invalid inventory.")
+        records: dict[int, dict[str, Any]] = {}
+        for item in data:
+            if not isinstance(item, dict) or not isinstance(item.get("number"), int):
+                raise GitHubUnavailable(f"`gh {kind} list` returned incomplete inventory data.")
+            records[item["number"]] = item
+        return records
+
+    def _load(self) -> None:
+        if self._issues is not None and self._prs is not None:
+            return
+        issues = self._list("issue", ISSUE_FIELDS)
+        prs = self._list("pr", PR_FIELDS)
+        self._issues = issues
+        self._prs = prs
 
     def view_issue(self, number: int) -> dict[str, Any]:
-        if number not in self._issues:
-            self._issues[number] = self._view("issue", number, ISSUE_FIELDS)
-        issue = self._issues[number]
+        self._load()
+        assert self._issues is not None
+        issue = self._issues.get(number)
         if issue is None:
             raise GitHubEntityNotFound(f"Issue #{number} does not exist.")
         return issue
 
     def view_pr(self, number: int) -> dict[str, Any]:
-        if number not in self._prs:
-            self._prs[number] = self._view("pr", number, PR_FIELDS)
-        pr = self._prs[number]
+        self._load()
+        assert self._prs is not None
+        pr = self._prs.get(number)
         if pr is None:
             raise GitHubEntityNotFound(f"Pull request #{number} does not exist.")
         return pr
@@ -316,6 +329,35 @@ def analyze(
                 details={"records": [row.record_id for row in duplicates]},
             ))
 
+    by_branch: dict[str, list[RegistryRecord]] = {}
+    for record in records:
+        if len(record.task_branches) > 1:
+            findings.append(_finding(
+                "error", "multiple_task_branches",
+                f"Task {record.record_id} maps to multiple canonical branches.",
+                record=record, issue_number=record.issue_number,
+                details={"branches": list(record.task_branches)},
+            ))
+        for branch in record.task_branches:
+            by_branch.setdefault(branch, []).append(record)
+    for branch, mapped_records in by_branch.items():
+        if len(mapped_records) > 1:
+            findings.append(_finding(
+                "error", "task_branch_reused",
+                f"Canonical branch {branch} is mapped to multiple tasks.",
+                record=mapped_records[0], issue_number=mapped_records[0].issue_number,
+                details={"records": [row.record_id for row in mapped_records]},
+            ))
+
+    for record in records:
+        if len(record.pr_numbers) > 1:
+            findings.append(_finding(
+                "error", "multiple_task_prs",
+                f"Task {record.record_id} maps to multiple task-specific pull requests.",
+                record=record, issue_number=record.issue_number,
+                details={"pull_requests": list(record.pr_numbers)},
+            ))
+
     for number, mapped_records in by_issue.items():
         if issue(number) is None:
             for record in mapped_records:
@@ -338,6 +380,21 @@ def analyze(
             prs_by_record[(record.source, record.row_number)] = data
             expected_base = dict(record.expected_bases).get(number)
             base = data.get("baseRefName")
+            head = data.get("headRefName")
+            if not record.task_branches:
+                findings.append(_finding(
+                    "error", "task_branch_unrecorded",
+                    f"PR #{number} has no canonical task branch recorded.",
+                    record=record, issue_number=record.issue_number, pr_number=number,
+                    details={"github_head_branch": head},
+                ))
+            elif len(record.task_branches) == 1 and head != record.task_branches[0]:
+                findings.append(_finding(
+                    "error", "task_branch_mismatch",
+                    f"PR #{number} head branch does not match the task's canonical branch.",
+                    record=record, issue_number=record.issue_number, pr_number=number,
+                    details={"registry_branch": record.task_branches[0], "github_head_branch": head},
+                ))
             if expected_base is None:
                 findings.append(_finding(
                     "warning", "pr_expected_base_unrecorded",
@@ -366,7 +423,7 @@ def analyze(
                 ))
 
             for ref_number in sorted(refs):
-                if issue(ref_number) is None:
+                if issue(ref_number) is None and pr(ref_number) is None:
                     findings.append(_finding(
                         "error", "pr_issue_ref_missing", f"PR #{number} references missing issue #{ref_number}.",
                         record=record, issue_number=ref_number, pr_number=number,
