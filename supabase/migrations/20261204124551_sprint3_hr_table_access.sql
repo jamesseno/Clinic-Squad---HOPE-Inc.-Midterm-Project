@@ -50,6 +50,17 @@ CREATE FUNCTION app_private.guard_hr_action()
 RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE right_suffix text;
 BEGIN
+    -- Migrations and seed.sql run as the table owner without an app_user.
+    -- Require the direct owner session so SET ROLE and API security-definer
+    -- calls still pass through the application-right checks below.
+    IF session_user = current_user
+       AND current_setting('role', true) = 'none'
+       AND current_user = pg_catalog.pg_get_userbyid(
+           (SELECT relowner FROM pg_catalog.pg_class WHERE oid = TG_RELID)
+       ) THEN
+        RETURN NEW;
+    END IF;
+
     CASE TG_TABLE_NAME
         WHEN 'department' THEN right_suffix := 'department';
         WHEN 'job' THEN right_suffix := 'job';

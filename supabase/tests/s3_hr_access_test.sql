@@ -28,6 +28,42 @@ SELECT pg_temp.expect('all four HR tables have RLS',
       ('public.department'::regclass,'public.job'::regclass,
        'public.employee'::regclass,'public.jobhistory'::regclass) AND relrowsecurity$$, '4');
 
+-- Trusted SQL-owner sessions run migrations and seed.sql without an app_user.
+SELECT pg_temp.expect('database owner can seed a Department',
+ $$INSERT INTO public.department(deptcode,deptname) VALUES ('Z9','Synthetic Seed')$$,NULL);
+SELECT pg_temp.expect('database owner can seed a Job',
+ $$INSERT INTO public.job(jobcode,jobdesc) VALUES ('Z999','Synthetic Seed')$$,NULL);
+SELECT pg_temp.expect('database owner can seed an Employee',
+ $$INSERT INTO public.employee(empno,lastname,firstname,gender,birthdate,hiredate)
+   VALUES ('Z9999','Seed','Owner','F','1990-01-01','2020-01-01')$$,NULL);
+SELECT pg_temp.expect('database owner can seed Job History',
+ $$INSERT INTO public.jobhistory(empno,jobcode,effdate,salary,deptcode)
+   VALUES ('Z9999','Z999','2020-01-01',50000,'Z9')$$,NULL);
+
+CREATE FUNCTION public.s3_hr_owner_security_definer_probe()
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE error_code text;
+BEGIN
+    UPDATE public.employee SET lastname='Should Not Save' WHERE empno='Z9999';
+    RETURN 'updated';
+EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS error_code = RETURNED_SQLSTATE;
+    RETURN error_code;
+END $$;
+GRANT EXECUTE ON FUNCTION public.s3_hr_owner_security_definer_probe() TO authenticated;
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.expect('security-definer writes still require HR rights',
+ $$SELECT public.s3_hr_owner_security_definer_probe()$$,'42501');
+RESET ROLE;
+DROP FUNCTION public.s3_hr_owner_security_definer_probe();
+
+GRANT INSERT ON public.employee TO service_role;
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect('service_role still cannot bypass HR action rights',
+ $$INSERT INTO public.employee(empno,lastname) VALUES ('Z9998','No Service Role')$$,NULL,'42501');
+RESET ROLE;
+REVOKE INSERT ON public.employee FROM service_role;
+
 INSERT INTO auth.users(id,email) VALUES
  ('eeeeeeee-0266-4000-8000-000000000001','hr-access-test@hope.example');
 INSERT INTO public.app_user(id,email,first_name,last_name,role_id,account_status)
