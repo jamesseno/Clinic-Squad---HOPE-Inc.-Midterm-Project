@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hasAnyBusinessRight } from "@/lib/business-access";
 import { getSprint2ApiContext, hasRight, isManager, mapBusinessDatabaseError } from "@/lib/sprint2-api";
+import { validateEmployeeInput } from "@/lib/employee-validation";
 import { employeeListRights } from "@/lib/workspace-navigation";
 
 export const runtime = "nodejs";
@@ -23,8 +24,8 @@ type PositionRow = {
   deptname: string | null;
 };
 
-function fail(error: string, status: number) {
-  return NextResponse.json({ error }, { status, headers: noStore });
+function fail(error: string, status: number, fieldErrors?: Record<string, string>) {
+  return NextResponse.json(fieldErrors ? { error, fieldErrors } : { error }, { status, headers: noStore });
 }
 
 function databaseFailure(error: { code?: string; message?: string }, operation: string) {
@@ -102,6 +103,30 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     employees,
-    permissions: { canViewMetadata, canViewDeleted },
+    permissions: {
+      add: hasRight(context, "add_employee"),
+      edit: hasRight(context, "edit_employee"),
+      canViewMetadata,
+      canViewDeleted,
+    },
   }, { headers: noStore });
+}
+
+export async function POST(request: Request) {
+  const context = await getSprint2ApiContext();
+  if (!context.ok) return fail(context.error, context.status);
+  if (!hasRight(context, "add_employee")) return fail("You cannot add Employees.", 403);
+
+  let payload: unknown;
+  try { payload = await request.json(); } catch { return fail("Request body must be valid JSON.", 400); }
+  const validation = validateEmployeeInput(payload);
+  if (!validation.ok) return fail(validation.error, 400, validation.fieldErrors);
+
+  const { data, error } = await context.session
+    .from("employee")
+    .insert(validation.value)
+    .select("empno, firstname, lastname")
+    .single();
+  if (error) return databaseFailure(error, "employee creation");
+  return NextResponse.json({ employee: data }, { status: 201, headers: noStore });
 }

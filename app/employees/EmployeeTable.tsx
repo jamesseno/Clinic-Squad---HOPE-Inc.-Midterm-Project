@@ -14,9 +14,11 @@ export interface EmployeeListItem {
 interface EmployeeTableProps {
   employees: EmployeeListItem[];
   canViewMetadata: boolean;
+  canEdit?: boolean;
+  onEdit?: (employee: EmployeeListItem, trigger: HTMLButtonElement) => void;
 }
 
-export default function EmployeeTable({ employees, canViewMetadata }: EmployeeTableProps) {
+export default function EmployeeTable({ employees, canViewMetadata, canEdit = false, onEdit }: EmployeeTableProps) {
   return (
     <div className={styles.tableWrap} role="region" aria-label="Employee records" tabIndex={0}>
       <table className={`${styles.table} ${tableStyles.employeeTable}`}>
@@ -28,6 +30,7 @@ export default function EmployeeTable({ employees, canViewMetadata }: EmployeeTa
             <th scope="col">Current Job</th>
             <th scope="col">Department</th>
             {canViewMetadata && <><th scope="col">Status</th><th scope="col">Stamp</th></>}
+            {canEdit && <th scope="col"><span className={styles.srOnly}>Actions</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -41,6 +44,9 @@ export default function EmployeeTable({ employees, canViewMetadata }: EmployeeTa
                 <td data-label="Status" className={employee.is_deleted ? styles.deleted : undefined}>{employee.is_deleted ? "Inactive" : "Active"}</td>
                 <td data-label="Stamp" className={styles.muted}>{employee.stamp ?? "—"}</td>
               </>}
+              {canEdit && <td data-label="Actions">{!employee.is_deleted && onEdit && (
+                <button type="button" className={styles.smallButton} aria-label={`Edit ${employee.empno}`} onClick={(event) => onEdit(employee, event.currentTarget)}>Edit</button>
+              )}</td>}
             </tr>
           ))}
         </tbody>
