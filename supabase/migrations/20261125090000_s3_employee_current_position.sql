@@ -23,8 +23,7 @@ LEFT JOIN public.job AS j
    AND NOT j.is_deleted
 LEFT JOIN public.department AS d
     ON d.deptcode = current_history.deptcode
-   AND NOT d.is_deleted
-WHERE NOT e.is_deleted;
+   AND NOT d.is_deleted;
 
 REVOKE ALL ON TABLE public.employee_current_position FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.employee_current_position TO service_role;
