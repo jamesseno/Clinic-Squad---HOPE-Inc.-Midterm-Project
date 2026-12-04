@@ -1,7 +1,7 @@
 -- TST-02 payment/balance integration checks.
--- DISPOSABLE-ONLY: use PostgreSQL 17.11 on a Unix socket with TCP disabled.
+-- DISPOSABLE-ONLY: run on PostgreSQL 17.11 over a Unix socket with TCP disabled.
 -- Requires main + seed, HR/DB06, S4-DBA-01 (#45), and S4-DBA-02 (#49).
--- The fixture transaction rolls back; never run on a hosted project.
+-- The transaction rolls back; never run on a hosted project.
 
 DO $$
 BEGIN
