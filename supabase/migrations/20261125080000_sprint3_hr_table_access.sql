@@ -76,6 +76,22 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION app_private.guard_hr_action() FROM PUBLIC, anon, authenticated, service_role;
 
+-- Check the named column, not value equality: otherwise delete-only users can
+-- guess birthdates by comparing successful no-op updates with rejected changes.
+CREATE FUNCTION app_private.guard_employee_birthdate()
+RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+    IF NOT app_private.has_right('edit_employee') THEN
+        RAISE EXCEPTION 'You do not have permission to edit this record.' USING ERRCODE='42501';
+    END IF;
+    RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION app_private.guard_employee_birthdate() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER employee_aa_birthdate_guard
+    BEFORE UPDATE OF birthdate ON public.employee
+    FOR EACH ROW EXECUTE FUNCTION app_private.guard_employee_birthdate();
+
 -- RLS must not hide active children from a delete-only caller. This trigger is
 -- the only elevated HR operation: no arguments, no row output, fixed queries.
 CREATE FUNCTION app_private.check_hr_children()

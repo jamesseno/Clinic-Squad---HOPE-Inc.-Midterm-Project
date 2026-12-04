@@ -99,6 +99,22 @@ BEGIN
  RESET ROLE;
 END $test$;
 
+SELECT pg_temp.rights('delete_employee');
+SELECT pg_temp.expect('delete-only cannot probe a nonmatching birthdate',
+ $$UPDATE public.employee SET birthdate='1991-01-01' WHERE empno='Z0266'$$,NULL,'42501');
+SELECT pg_temp.expect('delete-only cannot probe a matching birthdate',
+ $$UPDATE public.employee SET birthdate='1990-01-01' WHERE empno='Z0266'$$,NULL,'42501');
+SELECT pg_temp.rights('edit_employee');
+SELECT pg_temp.expect('editor can assign the unchanged birthdate',
+ $$WITH changed AS (UPDATE public.employee SET birthdate='1990-01-01' WHERE empno='Z0266' RETURNING 1)
+ SELECT count(*)::text FROM changed$$,'1');
+SELECT pg_temp.expect('editor can change the birthdate',
+ $$WITH changed AS (UPDATE public.employee SET birthdate='1991-01-01' WHERE empno='Z0266' RETURNING 1)
+ SELECT count(*)::text FROM changed$$,'1');
+RESET ROLE;
+SELECT pg_temp.expect('authorized birthdate change persisted',
+ $$SELECT birthdate::text FROM public.employee WHERE empno='Z0266'$$,'1991-01-01');
+
 -- Owner-only fixture setup; this does not emulate or verify the future #241 RPC.
 SELECT pg_temp.rights('add_job_history');
 RESET ROLE;
