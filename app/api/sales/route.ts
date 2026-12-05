@@ -18,6 +18,8 @@ interface SalesListRow {
   custno: string | null;
   empno: string | null;
   transaction_total: number | null;
+  is_deleted?: boolean;
+  stamp?: string | null;
 }
 
 interface CustomerOption {
@@ -43,7 +45,18 @@ function fail(error: string, status: number, fieldErrors?: Record<string, string
 }
 
 function permissions(context: Sprint2ApiContext) {
-  return { add: hasRight(context, "add_sale") };
+  const canManageLifecycle = ["admin", "superadmin"].includes(context.access.roleCode)
+    && hasRight(context, "delete_sale")
+    && hasRight(context, "view_sale_detail");
+  return {
+    add: hasRight(context, "add_sale"),
+    canOpenDetail:
+      hasRight(context, "view_sale_detail")
+      || hasRight(context, "add_sale_detail")
+      || hasRight(context, "edit_sale_detail")
+      || hasRight(context, "delete_sale_detail"),
+    canManageLifecycle,
+  };
 }
 
 function mapError(error: { code?: string; message?: string }, operation: string) {
@@ -128,14 +141,19 @@ export async function GET(request: Request) {
   if (mode === "header") return getHeaderOptions(context, url.searchParams);
   if (mode !== null) return fail("Unsupported sales query.", 400);
 
-  if (url.searchParams.get("includeDeleted") === "true") {
-    return fail("Inactive sales are not available in this view.", 403);
+  const includeDeletedParam = url.searchParams.get("includeDeleted");
+  if (includeDeletedParam !== null && !["true", "false"].includes(includeDeletedParam)) {
+    return fail("Use true or false for includeDeleted.", 400);
   }
+  const includeDeleted = includeDeletedParam === "true";
 
   const canView = hasRight(context, "view_sale_detail");
   const salePermissions = permissions(context);
+  if (includeDeleted && !salePermissions.canManageLifecycle) {
+    return fail("You cannot view inactive sales.", 403);
+  }
   if (!canView) {
-    if (salePermissions.add) {
+    if (salePermissions.add || salePermissions.canOpenDetail) {
       return NextResponse.json(
         {
           sales: [],
@@ -155,11 +173,19 @@ export async function GET(request: Request) {
   const offset = parseOffset(url.searchParams.get("offset"), maximumOptionOffset);
   if (offset === null) return fail("Sales offset must be a non-negative integer no greater than 10000.", 400);
 
-  const { data, error } = await context.session.rpc("sales_list_page", {
-    p_search: search || null,
-    p_limit: optionPageLimit,
-    p_offset: offset,
-  });
+  const listResult = salePermissions.canManageLifecycle
+    ? await context.session.rpc("sales_admin_list_page", {
+        p_search: search || null,
+        p_limit: optionPageLimit,
+        p_offset: offset,
+        p_include_deleted: includeDeleted,
+      })
+    : await context.session.rpc("sales_list_page", {
+        p_search: search || null,
+        p_limit: optionPageLimit,
+        p_offset: offset,
+      });
+  const { data, error } = listResult;
   if (error) {
     const mapped = mapError(error, "sales list");
     return fail(mapped.error, mapped.status);
@@ -219,5 +245,17 @@ export async function POST(request: Request) {
   const transno = (data as { transno?: string }[] | null)?.[0]?.transno;
   if (!transno) return fail("The database did not return a transaction number.", 503);
 
-  return NextResponse.json({ sale: { transno } }, { status: 201, headers: noStore });
+  return NextResponse.json(
+    {
+      sale: { transno },
+      permissions: {
+        canOpenDetail:
+          hasRight(context, "view_sale_detail")
+          || hasRight(context, "add_sale_detail")
+          || hasRight(context, "edit_sale_detail")
+          || hasRight(context, "delete_sale_detail"),
+      },
+    },
+    { status: 201, headers: noStore },
+  );
 }
