@@ -86,6 +86,16 @@ SELECT pg_temp.check(
     format('audit_user()=%s', audit_user()));
 SET LOCAL request.jwt.claim.email = '';
 
+-- HR writes now require an active actor with the matching action rights (#266).
+INSERT INTO auth.users(id,email) VALUES
+ ('33333333-3333-4333-8333-333333333333','qa.trigger@hope.example');
+INSERT INTO public.app_user(id,email,first_name,last_name,role_id,account_status)
+SELECT '33333333-3333-4333-8333-333333333333','qa.trigger@hope.example',
+ 'Audit','Test',role_id,'active' FROM public.app_role WHERE role_code='user';
+INSERT INTO public.user_permission(user_id,right_id)
+SELECT '33333333-3333-4333-8333-333333333333',right_id FROM public.rights_catalog
+WHERE right_code IN ('add_department','edit_department');
+
 -- 6. Real write path: INSERT ------------------------------------------
 SET LOCAL request.jwt.claims =
     '{"sub":"33333333-3333-4333-8333-333333333333","email":"qa.trigger@hope.example","role":"authenticated"}';
@@ -112,7 +122,7 @@ SELECT pg_temp.check(
 
 -- 8. Long email: truncated to 50 and the UPDATE still succeeds --------
 SET LOCAL request.jwt.claims =
-    '{"email":"very.long.audit.identity.address.for.testing@hope.example.com","role":"authenticated"}';
+    '{"sub":"33333333-3333-4333-8333-333333333333","email":"very.long.audit.identity.address.for.testing@hope.example.com","role":"authenticated"}';
 UPDATE department SET deptname = 'QA Audit Trail 2' WHERE deptcode = 'QA9';
 
 SELECT pg_temp.check(
