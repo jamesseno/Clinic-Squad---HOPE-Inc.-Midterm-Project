@@ -10,7 +10,10 @@ type ReportCode =
   | "product_master_list"
   | "active_employees"
   | "all_employees"
-  | "employee_job_history";
+  | "employee_job_history"
+  | "top_customers"
+  | "top_products"
+  | "top_sales";
 
 type ReportRow = Record<string, string | number | boolean | null | undefined>;
 type ResultState = "idle" | "loading" | "ready" | "empty" | "denied" | "error";
@@ -35,6 +38,9 @@ const reports: Array<{ code: ReportCode; label: string }> = [
   { code: "active_employees", label: "Active Employees" },
   { code: "all_employees", label: "All Employees" },
   { code: "employee_job_history", label: "Employee Job History" },
+  { code: "top_customers", label: "Top Customers" },
+  { code: "top_products", label: "Top Products" },
+  { code: "top_sales", label: "Top Sales" },
 ];
 
 function today() {
@@ -72,6 +78,7 @@ export default function ReportsPage() {
   const [employeeNo, setEmployeeNo] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [topN, setTopN] = useState("10");
   const [appliedFilters, setAppliedFilters] = useState("");
   const [canViewInactive, setCanViewInactive] = useState(false);
   const [canViewJobHistory, setCanViewJobHistory] = useState(false);
@@ -80,6 +87,7 @@ export default function ReportsPage() {
   const [optionState, setOptionState] = useState<OptionState>("idle");
   const [message, setMessage] = useState("");
   const [optionMessage, setOptionMessage] = useState("");
+  const isTopReport = report === "top_customers" || report === "top_products" || report === "top_sales";
 
   useEffect(() => {
     if (report !== "employee_job_history") return;
@@ -134,11 +142,17 @@ export default function ReportsPage() {
   async function runReport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const params = new URLSearchParams({ report });
-    const appliedSummary = report === "employee_job_history"
-      ? `${employeeNo} · ${from} to ${to}`
-      : `As of ${asOf}${report === "all_employees" ? ` · ${status} statuses` : ""}${search.trim() ? ` · Search: ${search.trim()}` : ""}`;
+    const appliedSummary = isTopReport
+      ? `${from} to ${to} · Top ${topN}`
+      : report === "employee_job_history"
+        ? `${employeeNo} · ${from} to ${to}`
+        : `As of ${asOf}${report === "all_employees" ? ` · ${status} statuses` : ""}${search.trim() ? ` · Search: ${search.trim()}` : ""}`;
     setAppliedFilters(appliedSummary);
-    if (report === "product_master_list" || report === "active_employees" || report === "all_employees") {
+    if (isTopReport) {
+      params.set("from", from);
+      params.set("to", to);
+      params.set("topN", topN);
+    } else if (report === "product_master_list" || report === "active_employees" || report === "all_employees") {
       params.set("asOf", asOf);
       if (search.trim()) params.set("q", search.trim());
       if (report === "all_employees") params.set("status", status);
@@ -186,7 +200,31 @@ export default function ReportsPage() {
         { key: "unitprice", label: "Unit price" },
         { key: "productStatus", label: "Status" },
       ]
-    : report === "active_employees"
+      : report === "top_customers"
+        ? [
+            { key: "rank", label: "Rank" },
+            { key: "custno", label: "Customer No." },
+            { key: "custname", label: "Customer" },
+            { key: "total_sales", label: "Total sales" },
+          ]
+        : report === "top_products"
+          ? [
+              { key: "rank", label: "Rank" },
+              { key: "prodcode", label: "Product No." },
+              { key: "description", label: "Product" },
+              { key: "total_qty", label: "Units sold" },
+              { key: "total_amount", label: "Sales amount" },
+            ]
+          : report === "top_sales"
+            ? [
+                { key: "rank", label: "Rank" },
+                { key: "transno", label: "Transaction No." },
+                { key: "salesdate", label: "Date" },
+                { key: "customerName", label: "Customer" },
+                { key: "employeeName", label: "Employee" },
+                { key: "total_amount", label: "Sale total" },
+              ]
+            : report === "active_employees"
       ? [
           { key: "empno", label: "Employee No." },
           { key: "employee", label: "Employee" },
@@ -215,8 +253,10 @@ export default function ReportsPage() {
     if (key === "status") return getEmployeeStatus(row, asOf);
     if (key === "historyStatus") return row.is_deleted === true ? "Inactive" : "Active";
     if (key === "employee") return employeeName(row);
+    if (key === "customerName") return row.customerName ?? row.custno ?? "—";
+    if (key === "employeeName") return row.employeeName ?? row.empno ?? "—";
     if ((key === "jobdesc" || key === "deptname") && !canViewJobHistory) return "Restricted";
-    if (key === "unitprice" || key === "salary") return formatAmount(row[key]);
+    if (["unitprice", "salary", "total_sales", "total_amount"].includes(key)) return formatAmount(row[key]);
     const value = row[key];
     return value === null || value === undefined || value === "" ? "—" : String(value);
   }
@@ -263,7 +303,22 @@ export default function ReportsPage() {
               </select>
             </label>
 
-            {report === "product_master_list" || report === "active_employees" || report === "all_employees" ? (
+            {isTopReport ? (
+              <>
+                <label className={`${workspaceStyles.field} ${styles.reportField}`} htmlFor="report-from">
+                  From
+                  <input id="report-from" type="date" required value={from} onChange={(event) => setFrom(event.target.value)} />
+                </label>
+                <label className={`${workspaceStyles.field} ${styles.reportField}`} htmlFor="report-to">
+                  To
+                  <input id="report-to" type="date" required value={to} onChange={(event) => setTo(event.target.value)} />
+                </label>
+                <label className={`${workspaceStyles.field} ${styles.reportField}`} htmlFor="report-top-n">
+                  Top N
+                  <input id="report-top-n" type="number" min={1} max={100} step={1} required value={topN} onChange={(event) => setTopN(event.target.value)} />
+                </label>
+              </>
+            ) : report !== "employee_job_history" ? (
               <>
                 <label className={`${workspaceStyles.field} ${styles.reportField}`} htmlFor="report-as-of">
                   As-of date
@@ -345,6 +400,7 @@ export default function ReportsPage() {
                   setAsOf(today());
                   setSearch("");
                   setStatus("all");
+                  setTopN("10");
                   if (report === "employee_job_history" && employeeSearch !== "") {
                     setOptionState("loading");
                     setOptionMessage("");

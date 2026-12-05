@@ -16,7 +16,10 @@ export type BusinessRight =
   | "product_master_list"
   | "active_employees"
   | "all_employees"
-  | "employee_job_history";
+  | "employee_job_history"
+  | "top_customers"
+  | "top_products"
+  | "top_sales";
 
 export interface BusinessAccess {
   userId: string;
@@ -126,6 +129,9 @@ export async function getBusinessAccess(
       "active_employees",
       "all_employees",
       "employee_job_history",
+      "top_customers",
+      "top_products",
+      "top_sales",
     ]);
     rights = new Set(
       (rightRows ?? []).flatMap((row) =>

@@ -14,6 +14,9 @@ const reportRights = {
   active_employees: "active_employees",
   all_employees: "all_employees",
   employee_job_history: "employee_job_history",
+  top_customers: "top_customers",
+  top_products: "top_products",
+  top_sales: "top_sales",
 } as const;
 
 type ReportCode = keyof typeof reportRights;
@@ -96,6 +99,81 @@ export async function GET(request: Request) {
     }, { headers: noStore });
   }
   if (mode !== null) return fail("Unsupported report query.", 400);
+
+  if (report === "top_customers" || report === "top_products" || report === "top_sales") {
+    const from = params.get("from") ?? "";
+    const to = params.get("to") ?? "";
+    const topN = Number(params.get("topN"));
+    if (!isIsoDate(from) || !isIsoDate(to)) return fail("Enter valid start and end dates.", 400);
+    if (from > to) return fail("The start date must be on or before the end date.", 400);
+    if (!Number.isInteger(topN) || topN < 1 || topN > 100) return fail("Choose Top N from 1 to 100.", 400);
+
+    const rpcName = report === "top_customers"
+      ? "report_top_customers"
+      : report === "top_products"
+        ? "report_top_products"
+        : "report_top_sales";
+    const { data, error } = await context.session.rpc(rpcName, {
+      p_from: from,
+      p_to: to,
+      p_top_n: topN,
+      p_empno: null,
+    });
+    if (error) {
+      const mapped = mapError(error, `${report.replaceAll("_", " ")} report`);
+      return fail(mapped.error, mapped.status);
+    }
+
+    let rows = (data ?? []) as Array<Record<string, unknown> & {
+      custno: string | null;
+      empno: string | null;
+    }>;
+    if (report === "top_sales" && rows.length) {
+      const customerNos = [...new Set(rows.flatMap((row) => row.custno ? [row.custno] : []))];
+      const employeeNos = [...new Set(rows.flatMap((row) => row.empno ? [row.empno] : []))];
+      const customerNames = new Map<string, string>();
+      const employeeNames = new Map<string, string>();
+
+      if (customerNos.length) {
+        const { data: customers, error: customerError } = await context.admin
+          .from("customer")
+          .select("custno, custname")
+          .eq("is_deleted", false)
+          .in("custno", customerNos);
+        if (customerError) {
+          const mapped = mapError(customerError, "Top Sales customer names");
+          return fail(mapped.error, mapped.status);
+        }
+        for (const customer of customers ?? []) {
+          if (customer.custname) customerNames.set(customer.custno, customer.custname);
+        }
+      }
+
+      if (employeeNos.length) {
+        const { data: employees, error: employeeError } = await context.admin
+          .from("employee")
+          .select("empno, firstname, lastname")
+          .eq("is_deleted", false)
+          .in("empno", employeeNos);
+        if (employeeError) {
+          const mapped = mapError(employeeError, "Top Sales employee names");
+          return fail(mapped.error, mapped.status);
+        }
+        for (const employee of employees ?? []) {
+          const name = [employee.firstname, employee.lastname].filter(Boolean).join(" ");
+          if (name) employeeNames.set(employee.empno, name);
+        }
+      }
+
+      rows = rows.map((row) => ({
+        ...row,
+        customerName: row.custno ? customerNames.get(row.custno) ?? null : null,
+        employeeName: row.empno ? employeeNames.get(row.empno) ?? null : null,
+      }));
+    }
+
+    return NextResponse.json({ report, from, to, topN, rows }, { headers: noStore });
+  }
 
   const query = (params.get("q") ?? "").trim();
   if (query.length > 100) return fail("Search text is too long.", 400);
