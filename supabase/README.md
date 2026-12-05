@@ -185,6 +185,9 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/s1_dba_06_audit_user_t
 | `s1_dev_07_user_rights_audit_test.sql` | Per-user rights grants, revocations, restores, and their audit rows (S1-DEV-07) |
 | `s2_customer_product_access_test.sql` | Customer/Product/Price rights, RLS denial, soft delete and restore, price-as-of (Sprint 2) |
 | `s3_employee_current_position_test.sql` | Latest eligible job/department, deleted/future history exclusion, soft-deleted employees, employees without history, browser-role denial, and service-role access (Sprint 3) |
+| `s3_dba_06_hr_index_test.sql` | HR Job History active Job Code partial index definition (S3-DBA-06) |
+
+For the disposable PostgreSQL backup/restore proof, run `bash supabase/tests/run-backup-restore-local.sh`. See [S3-DBA-06 HR index and backup/restore notes](../docs/dba/s3-dba-06-hr-indexes-and-backup-restore.md) for the index rationale and approved non-production procedure.
 
 ## How the audit trail identifies the user
 
