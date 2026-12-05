@@ -38,6 +38,12 @@ export interface PaymentInput {
   transno: string;
 }
 
+export interface SaleHeaderInput {
+  salesdate: string;
+  custno: string;
+  empno: string;
+}
+
 function getRecord(payload: unknown): Record<string, unknown> | null {
   return typeof payload === "object" && payload !== null && !Array.isArray(payload)
     ? (payload as Record<string, unknown>)
@@ -240,4 +246,41 @@ export function validatePaymentInput(payload: unknown): ValidationResult<Payment
     ok: true,
     value: { orno, paydate, amount: `${whole}.${fraction.padEnd(2, "0")}`, transno },
   };
+}
+
+export function validateSaleHeaderInput(payload: unknown): ValidationResult<SaleHeaderInput> {
+  const record = getRecord(payload);
+  if (!record) return failure({ form: "Invalid sale header data." });
+
+  if (!hasOnlyKeys(record, ["salesdate", "custno", "empno"])) {
+    return failure(
+      Object.prototype.hasOwnProperty.call(record, "transno")
+        ? { transno: "Transaction number is assigned by the system." }
+        : { form: "Invalid sale header data." },
+    );
+  }
+
+  const fieldErrors: Record<string, string> = {};
+  const salesdate = readText(record, "salesdate", 10, fieldErrors);
+  const custno = readText(record, "custno", 5, fieldErrors).toUpperCase();
+  const empno = readText(record, "empno", 5, fieldErrors).toUpperCase();
+
+  const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(salesdate);
+  if (!dateParts || Number(dateParts[1]) === 0) {
+    fieldErrors.salesdate = "Enter a valid sale date.";
+  } else {
+    const parsedDate = new Date(`${salesdate}T00:00:00.000Z`);
+    if (Number.isNaN(parsedDate.valueOf()) || parsedDate.toISOString().slice(0, 10) !== salesdate) {
+      fieldErrors.salesdate = "Enter a valid sale date.";
+    }
+  }
+  if (custno && !/^[A-Z0-9_-]{1,5}$/.test(custno)) {
+    fieldErrors.custno = "Use up to 5 letters, numbers, hyphens, or underscores.";
+  }
+  if (empno && !/^[A-Z0-9_-]{1,5}$/.test(empno)) {
+    fieldErrors.empno = "Use up to 5 letters, numbers, hyphens, or underscores.";
+  }
+  if (Object.keys(fieldErrors).length > 0) return failure(fieldErrors);
+
+  return { ok: true, value: { salesdate, custno, empno } };
 }

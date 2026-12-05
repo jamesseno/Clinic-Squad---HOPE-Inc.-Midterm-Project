@@ -1,0 +1,258 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import ModuleWorkspace from "@/components/ModuleWorkspace";
+import styles from "@/components/ModuleWorkspace.module.css";
+import { formatSaleTotal } from "@/lib/sales-display";
+
+interface Sale {
+  transno: string;
+  salesdate: string | null;
+  custno: string | null;
+  empno: string | null;
+  transaction_total: number | null;
+}
+
+interface SalesPermissions {
+  add: boolean;
+}
+
+interface SalesResponse {
+  sales?: Sale[];
+  permissions?: SalesPermissions;
+  canViewList?: boolean;
+  hasMore?: boolean;
+  nextOffset?: number | null;
+  error?: string;
+}
+
+export default function SalesPage() {
+  const router = useRouter();
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [permissions, setPermissions] = useState<SalesPermissions | null>(null);
+  const [canViewList, setCanViewList] = useState(true);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [paginationAnnouncement, setPaginationAnnouncement] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const salesRequest = useRef<AbortController | null>(null);
+  const loadingMoreRequest = useRef(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    salesRequest.current?.abort();
+    salesRequest.current = controller;
+    const params = new URLSearchParams({ offset: "0" });
+    if (query.trim()) params.set("q", query.trim());
+
+    void fetch("/api/sales?" + params.toString(), {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const body = (await response.json()) as SalesResponse;
+        if (controller.signal.aborted) return;
+        if (!response.ok) {
+          if (response.status === 401) {
+            router.replace("/");
+            return;
+          }
+          setError(body.error ?? "Could not load sales.");
+          return;
+        }
+
+        setSales(body.sales ?? []);
+        setPermissions(body.permissions ?? null);
+        setCanViewList(body.canViewList ?? true);
+        setHasMore(body.hasMore ?? false);
+        setNextOffset(body.nextOffset ?? null);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError("Could not reach the sales service.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          if (salesRequest.current === controller) salesRequest.current = null;
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      salesRequest.current?.abort();
+      salesRequest.current = null;
+    };
+  }, [query, router]);
+
+  async function loadMoreSales() {
+    if (loading || loadingMoreRequest.current || nextOffset === null) return;
+
+    const controller = new AbortController();
+    salesRequest.current?.abort();
+    salesRequest.current = controller;
+    loadingMoreRequest.current = true;
+    setLoadingMore(true);
+    setPaginationAnnouncement("Loading more sales.");
+    setError(null);
+    const params = new URLSearchParams({ offset: String(nextOffset) });
+    if (query.trim()) params.set("q", query.trim());
+
+    try {
+      const response = await fetch("/api/sales?" + params.toString(), {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      const body = (await response.json()) as SalesResponse;
+      if (controller.signal.aborted) return;
+      if (!response.ok) {
+        if (response.status === 401) {
+          setPaginationAnnouncement("");
+          router.replace("/");
+          return;
+        }
+        setPaginationAnnouncement("");
+        setError(body.error ?? "Could not load more sales.");
+        return;
+      }
+
+      const appendedSales = body.sales ?? [];
+      const shownCount = sales.length + appendedSales.length;
+      setSales((current) => [...current, ...appendedSales]);
+      setPermissions(body.permissions ?? null);
+      setCanViewList(body.canViewList ?? true);
+      setHasMore(body.hasMore ?? false);
+      setNextOffset(body.nextOffset ?? null);
+      setPaginationAnnouncement(
+        appendedSales.length
+          ? "Loaded " + appendedSales.length + " more sales. " + shownCount + " shown."
+          : "No additional sales were returned. " + shownCount + " shown.",
+      );
+    } catch {
+      if (!controller.signal.aborted) {
+        setPaginationAnnouncement("");
+        setError("Could not reach the sales service.");
+      }
+    } finally {
+      if (salesRequest.current === controller) {
+        salesRequest.current = null;
+        loadingMoreRequest.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }
+
+  function resetSalesPage() {
+    salesRequest.current?.abort();
+    salesRequest.current = null;
+    loadingMoreRequest.current = false;
+    setSales([]);
+    setHasMore(false);
+    setNextOffset(null);
+    setLoading(true);
+    setLoadingMore(false);
+    setPaginationAnnouncement("");
+    setError(null);
+  }
+
+  return (
+    <ModuleWorkspace section="Sales">
+      <div className={styles.heading}>
+        <div>
+          <h1>Sales management</h1>
+          <p>Search transactions and create new sale headers.</p>
+        </div>
+        {permissions?.add && (
+          <Link className={styles.primary} href="/sales/new">New Sale</Link>
+        )}
+      </div>
+
+      <section className={styles.card} aria-labelledby="sales-title">
+        <div className={styles.cardHeading}>
+          <div>
+            <h2 id="sales-title">Sales</h2>
+            <p>{sales.length} record{sales.length === 1 ? "" : "s"} shown</p>
+          </div>
+        </div>
+
+        <div className={styles.toolbar}>
+          <label className={styles.field} htmlFor="sales-search">
+            Search sales
+            <input
+              className={styles.search}
+              id="sales-search"
+              type="search"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                resetSalesPage();
+              }}
+              placeholder="Transaction, customer, or employee code"
+              maxLength={100}
+            />
+          </label>
+        </div>
+
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        {!loading && !canViewList && (
+          <p className={styles.empty}>You can create sales, but do not have Sale Detail access to view existing transactions.</p>
+        )}
+        {loading ? (
+          <p className={styles.empty} role="status">Loading sales...</p>
+        ) : !canViewList ? null : sales.length === 0 ? (
+          error ? null : <p className={styles.empty} role="status">No sales match your search.</p>
+        ) : (
+          <>
+            <div className={styles.tableWrap} role="region" aria-label="Sales results" tabIndex={0}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Transaction</th>
+                    <th scope="col">Sales date</th>
+                    <th scope="col">Customer</th>
+                    <th scope="col">Employee</th>
+                    <th scope="col">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sales.map((sale) => (
+                    <tr key={sale.transno}>
+                      <td><strong>{sale.transno}</strong></td>
+                      <td>{sale.salesdate ?? "—"}</td>
+                      <td>{sale.custno ?? "—"}</td>
+                      <td>{sale.empno ?? "—"}</td>
+                      <td>{formatSaleTotal(sale.transaction_total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p
+              className={paginationAnnouncement ? styles.empty : styles.srOnly}
+              role="status"
+              aria-live="polite"
+            >
+              {paginationAnnouncement}
+            </p>
+            {hasMore && nextOffset !== null && (
+              <div className={styles.toolbar}>
+                <button
+                  className={styles.secondary}
+                  type="button"
+                  onClick={() => void loadMoreSales()}
+                  aria-disabled={loadingMore}
+                  aria-busy={loadingMore}
+                >
+                  Load more sales
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </ModuleWorkspace>
+  );
+}

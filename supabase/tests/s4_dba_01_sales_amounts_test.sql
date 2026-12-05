@@ -89,7 +89,6 @@ UPDATE public.pricehist
 SET is_deleted = true
 WHERE prodcode IN ('P00005', 'P00006')
   AND (prodcode = 'P00006' OR effdate = '2026-03-10');
-UPDATE public.product SET is_deleted = true WHERE prodcode = 'P00006';
 
 INSERT INTO public.sales (transno, salesdate) VALUES
     ('T0000001', '2026-03-15'),
@@ -135,9 +134,12 @@ INSERT INTO public.salesdetail (transno, prodcode, quantity) VALUES
 
 UPDATE public.salesdetail
 SET is_deleted = true
-WHERE (transno = 'T0000013' AND prodcode = 'P00015')
+WHERE transno = 'T0000006'
+   OR (transno = 'T0000013' AND prodcode = 'P00015')
    OR transno = 'T0000014';
 UPDATE public.sales SET is_deleted = true WHERE transno = 'T0000014';
+-- DB06 refuses to delete a Product while it has an active Sale Detail.
+UPDATE public.product SET is_deleted = true WHERE prodcode = 'P00006';
 
 SELECT pg_temp.check(1, 'uses an eligible price effective before the sale date',
     (SELECT unit_price = 10.10 AND line_amount = 20.20
@@ -169,11 +171,8 @@ SELECT pg_temp.check(5, 'returns NULL when there is no eligible historical price
      WHERE transno = 'T0000008' AND prodcode = 'P00008')
     AND (SELECT unit_price IS NULL AND line_amount IS NULL
          FROM public.sales_line_amounts_active
-         WHERE transno = 'T0000006' AND prodcode = 'P00006')
-    AND (SELECT unit_price IS NULL AND line_amount IS NULL
-         FROM public.sales_line_amounts_active
          WHERE transno = 'T0000007' AND prodcode = 'P00007'),
-    'No history, a soft-deleted product, and NULL sale date have no eligible price.');
+    'No history and a NULL sale date have no eligible price.');
 
 SELECT pg_temp.check(6, 'ignores a deleted price and uses the prior active price',
     (SELECT unit_price = 2.00
@@ -218,8 +217,12 @@ SELECT pg_temp.check(11, 'excludes a soft-deleted line from rows and totals',
     AND (SELECT transaction_total = 2.50
          FROM public.sales_transaction_totals_active WHERE transno = 'T0000013')
     AND NOT EXISTS (SELECT 1 FROM public.sales_line_amounts_active WHERE transno = 'T0000014')
-    AND NOT EXISTS (SELECT 1 FROM public.sales_transaction_totals_active WHERE transno = 'T0000014'),
-    'Only the active 2.00 × 1.25 line contributes; a deleted sale is absent.');
+    AND NOT EXISTS (SELECT 1 FROM public.sales_transaction_totals_active WHERE transno = 'T0000014')
+    AND NOT EXISTS (SELECT 1 FROM public.sales_line_amounts_active WHERE transno = 'T0000006')
+    AND (SELECT transaction_total = 0.00
+         FROM public.sales_transaction_totals_active WHERE transno = 'T0000006')
+    AND (SELECT is_deleted FROM public.product WHERE prodcode = 'P00006'),
+    'Only the active 2.00 × 1.25 line contributes; deleted details and sales are absent, and the deleted Product has no active detail.');
 
 SELECT pg_temp.check(12, 'treats zero quantity with an eligible price as a valid zero amount',
     (SELECT unit_price = 6.25 AND line_amount = 0.00

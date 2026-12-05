@@ -12,7 +12,14 @@ export type BusinessRight =
   | "edit_price"
   | "delete_price"
   | "view_payment"
-  | "add_payment";
+  | "add_payment"
+  | "add_sale"
+  | "edit_sale"
+  | "delete_sale"
+  | "view_sale_detail"
+  | "add_sale_detail"
+  | "edit_sale_detail"
+  | "delete_sale_detail";
 
 export interface BusinessAccess {
   userId: string;
@@ -118,6 +125,13 @@ export async function getBusinessAccess(
       "delete_price",
       "view_payment",
       "add_payment",
+      "add_sale",
+      "edit_sale",
+      "delete_sale",
+      "view_sale_detail",
+      "add_sale_detail",
+      "edit_sale_detail",
+      "delete_sale_detail",
     ]);
     rights = new Set(
       (rightRows ?? []).flatMap((row) =>

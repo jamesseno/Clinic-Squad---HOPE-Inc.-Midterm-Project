@@ -12,6 +12,7 @@ The **HOPE Inc. ERP web application**, built by Clinic Squad for our midterm pro
 | Overview | `/dashboard` | See your profile, role, module list, and live user counts |
 | Customer | `/customers` | Search, filter, add, edit, soft-delete, and restore customers |
 | Product | `/products` | Search, filter, add, edit, soft-delete, and restore products; view and manage dated price history and the price as of any date |
+| Sales | `/sales`, `/sales/new` | Search transactions, view calculated totals, and create a sale header with active customer and employee choices |
 | Administration | `/users` | Approve pending accounts, block/unblock users, assign per-user rights |
 
 Every customer, product, and price action is checked against the signed-in user's effective rights (role grants plus per-user grants) on the server **and** enforced again by Postgres Row Level Security.
@@ -90,6 +91,9 @@ Rights are stored in `rights_catalog` (40 codes: the 36 guide rights plus four S
 Customer rights: `add_customer`, `edit_customer`, `delete_customer`.
 Product rights: `add_product`, `edit_product`, `delete_product`, `add_price`, `edit_price`, `delete_price`.
 Payment rights: `view_payment`, `add_payment`, `edit_payment`, `delete_payment`.
+Sales rights: `add_sale`, `edit_sale`, `delete_sale`, `view_sale_detail`, `add_sale_detail`, `edit_sale_detail`, `delete_sale_detail`.
+
+The Sales routes use the signed-in session. `GET /api/sales` calls the database `sales_list_page` RPC, which checks `view_sale_detail`; header options and creation check `add_sale`. Direct Sales table reads and writes remain revoked. The migration chain requires the employee schema, S4-DBA-01 transaction-total view, S4-DBA-06 audit/parent guards, and database-generated transaction numbers before use. Inactive-sale lifecycle controls remain in the separate S4-DEV-07 task.
 
 ---
 
@@ -109,6 +113,7 @@ Payment rights: `view_payment`, `add_payment`, `edit_payment`, `delete_payment`.
 | `GET/PATCH/DELETE/POST /api/products/[prodcode]` | Read, edit, soft-delete, and restore a product |
 | `GET/POST /api/products/[prodcode]/prices` | Price history; add a price |
 | `PATCH/DELETE/POST /api/products/[prodcode]/prices/[effdate]` | Edit, soft-delete, and restore a price entry |
+| `GET/POST /api/sales` | List/search sales, load eligible header options, and create a sale header |
 | `GET/POST /api/users`, `GET/PATCH /api/users/[id]` | User administration |
 | `POST /api/users/[id]/approve`, `/status`, `/rights` | Approval, block/unblock, and per-user rights |
 
@@ -156,6 +161,7 @@ app/                 App Router pages and API routes
   api/               Auth, dashboard, customers, products, users endpoints
   customers/         Customer workspace
   products/          Product workspace
+  sales/             Sales list and new-header workspace
   users/             User administration
 components/          Shared client components (workspace shell, modals)
 lib/                 Supabase clients, access checks, validation, helpers
