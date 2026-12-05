@@ -87,6 +87,8 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
               ? "/customers"
               : module.code === "product"
                 ? "/products"
+                : module.code === "sales"
+                  ? "/sales"
                 : null;
             return href ? (
               <Link
