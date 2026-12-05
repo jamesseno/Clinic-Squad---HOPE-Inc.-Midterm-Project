@@ -13,6 +13,7 @@ interface EmployeePermissions {
   canRestore: boolean;
   canViewMetadata: boolean;
   canViewDeleted: boolean;
+  canAccessJobHistory: boolean;
 }
 
 interface EmployeeResponse {
@@ -317,6 +318,7 @@ export default function EmployeesPage() {
           canEdit={permissions?.edit ?? false}
           canDelete={permissions?.delete ?? false}
           canRestore={permissions?.canRestore ?? false}
+          canAccessJobHistory={permissions?.canAccessJobHistory ?? false}
           busy={saving || formLoading}
           onEdit={(employee, trigger) => void startEdit(employee, trigger)}
           onArchive={(employee) => void changeStatus(employee, false)}

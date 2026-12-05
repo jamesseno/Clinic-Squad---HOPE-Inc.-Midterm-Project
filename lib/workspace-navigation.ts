@@ -12,7 +12,15 @@ export interface WorkspaceModule {
   routes?: WorkspaceModuleRoute[];
 }
 
-export const employeeListRights = ["add_employee", "edit_employee", "delete_employee"] as const;
+export const employeeListRights = [
+  "add_employee",
+  "edit_employee",
+  "delete_employee",
+  "view_job_history",
+  "add_job_history",
+  "edit_job_history",
+  "delete_job_history",
+] as const;
 
 export function attachHRRoutes(modules: WorkspaceModule[], rightCodes: Iterable<string>): WorkspaceModule[] {
   const rights = new Set(rightCodes);

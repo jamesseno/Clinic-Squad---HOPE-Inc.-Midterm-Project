@@ -12,6 +12,12 @@ export function mapBusinessDatabaseError(error) {
   if (error.code === "42501") return { status: 403, error: "You do not have permission to perform this action." };
   return { status: 500, error: "The record could not be saved." };
 }
+export function hasRight(context, right) {
+  return context.access.rights.has(right);
+}
+export function isManager(access) {
+  return access.roleCode === "admin" || access.roleCode === "superadmin";
+}
 `)}`;
 const nextServerMockUrl = `data:text/javascript,${encodeURIComponent(
   "export const NextResponse = { json: (body, init) => Response.json(body, init) }",
@@ -20,6 +26,12 @@ const nextServerMockUrl = `data:text/javascript,${encodeURIComponent(
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "@/lib/sprint2-api") return { url: apiMockUrl, shortCircuit: true };
+    if (specifier === "@/lib/job-history-validation") {
+      return { url: new URL("../lib/job-history-validation.ts", import.meta.url).href, shortCircuit: true };
+    }
+    if (specifier === "@/lib/job-history-api") {
+      return { url: new URL("../lib/job-history-api.ts", import.meta.url).href, shortCircuit: true };
+    }
     if (specifier === "next/server") return { url: nextServerMockUrl, shortCircuit: true };
     return nextResolve(specifier, context);
   },
@@ -55,6 +67,7 @@ function makeQuery(result: Result, calls: Array<{ method: string; args: unknown[
 function makeContext(
   rights: string[],
   options: {
+    role?: "user" | "admin" | "superadmin";
     rpcResult?: Result;
     adminResults?: Result[];
     sessionResult?: Result;
@@ -70,7 +83,7 @@ function makeContext(
   const adminResults = [...(options.adminResults ?? [])];
   const context = {
     ok: true,
-    access: { rights: new Set(rights) },
+    access: { roleCode: options.role ?? "user", rights: new Set(rights) },
     session: {
       rpc: async (name: string, args: unknown) => {
         calls.rpc.push({ name, args });
@@ -126,9 +139,9 @@ test("write-only salary PATCH uses the void RPC and returns no Job History row",
 });
 
 test("viewer salary PATCH uses the RPC and returns the permitted row", async () => {
-  const row = { empno: "QA001", jobcode: "QA01", effdate: "2025-01-01", salary: 54321.99, deptcode: "QAT", is_deleted: false, stamp: "EDIT" };
+  const row = { empno: "QA001", jobcode: "QA01", effdate: "2025-01-01", salary: 54321.99, deptcode: "QAT" };
   const { context, calls } = makeContext(["view_job_history", "edit_job_history"], {
-    sessionResult: { data: row, error: null },
+    adminResults: [{ data: row, error: null }],
   });
   setContext(context);
 
@@ -145,7 +158,7 @@ test("viewer salary PATCH uses the RPC and returns the permitted row", async () 
 
 test("write-only add inserts without RETURNING a protected row", async () => {
   const { context, calls } = makeContext(["add_job_history"], {
-    adminResults: [{ data: { empno: "QA001", is_deleted: false }, error: null }],
+    adminResults: [{ data: { empno: "QA001", is_deleted: false, sepdate: null }, error: null }],
   });
   setContext(context);
 
@@ -159,17 +172,23 @@ test("write-only add inserts without RETURNING a protected row", async () => {
 
   assert.equal(response.status, 201);
   assert.deepEqual(body, { success: true });
-  assert.deepEqual(calls.sessionFrom, ["jobhistory"]);
-  assert.deepEqual(calls.sessionQuery.map(({ method }) => method), ["insert"]);
+  assert.deepEqual(calls.rpc, [{
+    name: "insert_job_history",
+    args: { p_empno: "QA001", p_jobcode: "QA01", p_effdate: "2025-01-02", p_salary: 12345.67, p_deptcode: "QAT" },
+  }]);
+  assert.deepEqual(calls.sessionFrom, []);
+  assert.deepEqual(calls.adminFrom, ["employee"]);
   assert.equal("salary" in body, false);
   assert.equal("jobHistory" in body, false);
 });
 
-test("viewer add retains its row response", async () => {
-  const row = { empno: "QA001", jobcode: "QA01", effdate: "2025-01-02", salary: 12345.67, deptcode: "QAT", is_deleted: false, stamp: "ADD" };
+test("viewer add retains its permitted row response", async () => {
+  const row = { empno: "QA001", jobcode: "QA01", effdate: "2025-01-02", salary: 12345.67, deptcode: "QAT" };
   const { context, calls } = makeContext(["add_job_history", "view_job_history"], {
-    adminResults: [{ data: { empno: "QA001", is_deleted: false }, error: null }],
-    sessionResult: { data: row, error: null },
+    adminResults: [
+      { data: { empno: "QA001", is_deleted: false, sepdate: null }, error: null },
+      { data: row, error: null },
+    ],
   });
   setContext(context);
 
@@ -180,7 +199,12 @@ test("viewer add retains its row response", async () => {
 
   assert.equal(response.status, 201);
   assert.deepEqual(body, { jobHistory: row });
-  assert.deepEqual(calls.sessionQuery.map(({ method }) => method), ["insert", "select", "single"]);
+  assert.deepEqual(calls.rpc, [{
+    name: "insert_job_history",
+    args: { p_empno: "QA001", p_jobcode: "QA01", p_effdate: "2025-01-02", p_salary: 12345.67, p_deptcode: "QAT" },
+  }]);
+  assert.deepEqual(calls.sessionFrom, []);
+  assert.deepEqual(calls.adminFrom, ["employee", "jobhistory"]);
 });
 
 test("write-only PATCH rejects position changes without view access", async () => {
@@ -200,6 +224,7 @@ test("delete and restore use the void RPC without returning a protected row", as
     { method: restoreJobHistory, requestMethod: "POST", initial: true, target: false },
   ]) {
     const { context, calls } = makeContext(["delete_job_history"], {
+      role: operation.requestMethod === "POST" ? "admin" : "user",
       adminResults: [
         { data: { is_deleted: operation.initial }, error: null },
         { data: { is_deleted: operation.target }, error: null },
