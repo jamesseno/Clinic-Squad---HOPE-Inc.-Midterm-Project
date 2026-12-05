@@ -50,4 +50,5 @@ bash supabase/tests/run-hr-access-local.sh
 The runner creates a temporary Unix-socket-only PostgreSQL cluster, applies all
 migrations and the seed, runs the regression suite, verifies seed state and
 fixture rollback, then stops the local cluster. It does not connect to a hosted
-Supabase project. The current run passed with 101 HR regression assertions.
+Supabase project. The merged-base replay passed 113 HR regression assertions
+and 29 account-to-employee link assertions.

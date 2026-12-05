@@ -32,9 +32,14 @@ done
 "${hr_psql[@]}" -f supabase/seed.sql >>"$hr_tmp/replay.log" 2>&1
 "${hr_psql[@]}" -f supabase/verify-seed.sql >>"$hr_tmp/replay.log" 2>&1
 "${hr_psql[@]}" -f supabase/tests/s3_hr_access_test.sql >"$hr_tmp/hr-test.log" 2>&1
+"${hr_psql[@]}" -f supabase/tests/s3_app_user_employee_link_test.sql >"$hr_tmp/employee-link-test.log" 2>&1
 "${hr_psql[@]}" >>"$hr_tmp/hr-test.log" <<'SQL'
 DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM auth.users WHERE id='eeeeeeee-0266-4000-8000-000000000001')
+ OR EXISTS(SELECT 1 FROM auth.users WHERE id::text LIKE 'eeeeeeee-0086-%')
+ OR EXISTS(SELECT 1 FROM public.app_user WHERE id::text LIKE 'eeeeeeee-0086-%')
+ OR EXISTS(SELECT 1 FROM public.employee WHERE empno='Z0086')
+ OR EXISTS(SELECT 1 FROM public.audit_log WHERE record_key='Z0086' OR record_key LIKE 'eeeeeeee-0086-%')
  OR EXISTS(SELECT 1 FROM public.department WHERE deptcode='Z26')
  OR EXISTS(SELECT 1 FROM public.job WHERE jobcode='Z266')
  OR EXISTS(SELECT 1 FROM public.employee WHERE empno='Z0266')
@@ -44,4 +49,4 @@ DO $$ BEGIN
  END IF;
 END $$;
 SQL
-printf 'Clean replay, seed verification, HR regression and fixture rollback: PASS\nLogs: %s\n' "$hr_tmp"
+printf 'Clean replay, seed verification, HR/employee-link regressions and fixture rollback: PASS\nLogs: %s\n' "$hr_tmp"

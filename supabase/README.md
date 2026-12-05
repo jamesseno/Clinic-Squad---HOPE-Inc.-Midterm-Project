@@ -182,6 +182,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/s1_dba_06_audit_user_t
 |---|---|
 | `s1_dba_06_audit_user_test.sql` | `audit_user()` / `audit_log.action_by` record the logged-in user (S1-DBA-06) |
 | `s1_dev_07_user_rights_audit_test.sql` | Per-user rights grants, revocations, restores, and their audit rows (S1-DEV-07) |
+| `s3_app_user_employee_link_test.sql` | Optional employee identity link, manager assignment, FK integrity, no HR/salary right gain (#86) |
 | `s2_customer_product_access_test.sql` | Customer/Product/Price rights, RLS denial, soft delete and restore, price-as-of (Sprint 2) |
 
 ## HR table access regression (#266)
@@ -194,7 +195,8 @@ bash supabase/tests/run-hr-access-local.sh
 
 This requires `initdb`, `pg_ctl` and `psql` on PATH. It creates a temporary,
 Unix-socket-only cluster, applies every migration and the seed, runs
-`verify-seed.sql` and `s3_hr_access_test.sql`, checks fixture rollback, and stops
+`verify-seed.sql`, `s3_hr_access_test.sql`, and
+`s3_app_user_employee_link_test.sql`, checks fixture rollback, and stops
 its cluster on exit. The printed temporary directory retains logs and the stopped
 database for inspection. Its minimal `auth.users`/`auth.uid()` bootstrap and
 broad default grants exercise database permissions; they do not test hosted
@@ -217,6 +219,37 @@ access is outside #266 and remains owned by #56/#68/#244.
 
 See [S3-DBA-04 HR child-record delete checks](../docs/dba/s3-dba-04-hr-child-delete-checks.md)
 for the parent/dependency matrix, restore behavior, and regression evidence.
+
+## Optional account-to-employee link (#86)
+
+`20261204175913_app_user_employee_link.sql` adds nullable
+`public.app_user.empno VARCHAR(5)` referencing `public.employee(empno)` with
+`ON DELETE SET NULL` and a nonunique `app_user_empno_idx` index. Existing accounts
+and registration inserts keep `empno = NULL`; login still depends on the existing
+account status, block flag, and role. There is no backfill and no employee-side
+uniqueness requirement: multiple accounts may reference the same employee.
+
+An invoker trigger with an empty search path requires an active, unblocked Admin
+or Superadmin for a new non-null link. Existing `app_user` RLS still controls
+which accounts the actor can update; a pending User cannot self-assign an
+employee link during profile creation. Null inserts remain available to the
+existing service-role registration flow. Null updates and unchanged links defer
+to existing update authorization, preserving account updates and FK cleanup.
+The trigger function has no direct execution grant to API or service roles.
+
+This is identity metadata only: linking creates no `user_permission` or
+`role_permission` grants and conveys no HR, Job History, or salary access.
+Invalid employee numbers fail the FK. The FK specifies `SET NULL` for a future
+authorized hard deletion, but current Employee hard-delete guards remain in
+place; soft deletion retains the association. The regression checks that FK
+action through `pg_constraint` and exercises the hard-delete denial without
+disabling the guard. Runtime `SET NULL` is unreachable under the current delete
+contract and is not exercised by the suite.
+
+To roll back before any links are populated, drop the new trigger, guard
+function, index, and column (which drops its FK). Preserve/export non-null links
+before removing the column in any populated database. No hosted apply is part
+of this change.
 
 ## How the audit trail identifies the user
 
