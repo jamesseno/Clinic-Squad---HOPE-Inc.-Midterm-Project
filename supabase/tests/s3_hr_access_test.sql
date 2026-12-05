@@ -212,12 +212,16 @@ SELECT pg_temp.expect('birthdate cannot be read', 'SELECT birthdate FROM public.
 RESET ROLE;
 -- Remove the fixture's active child as owner so parent delete/restore can be exercised.
 UPDATE public.jobhistory SET is_deleted=true WHERE empno='Z0266';
+SELECT pg_temp.rights('add_sale');
 INSERT INTO public.sales(transno,empno) VALUES ('Z266SALE','Z0266');
+RESET ROLE;
 SELECT pg_temp.rights('delete_employee');
 SELECT pg_temp.expect('active sale also blocks employee delete',
  $$UPDATE public.employee SET is_deleted=true WHERE empno='Z0266'$$,NULL,'P0001');
 RESET ROLE;
+SELECT pg_temp.rights('delete_sale');
 UPDATE public.sales SET is_deleted=true WHERE transno='Z266SALE';
+RESET ROLE;
 
 DO $test$
 DECLARE t text; code text; k text; v text;

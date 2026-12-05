@@ -129,3 +129,32 @@ JOIN public.rights_catalog AS rc
   ON rc.module_id = m.module_id
 WHERE r.role_code = 'admin'
 ON CONFLICT (role_id, right_id) DO NOTHING;
+
+-- Fictional, non-production HR fixtures for Sprint 3. Birth dates are omitted;
+-- salary values are synthetic. The D92* identifiers are reserved for this seed.
+INSERT INTO public.department (deptcode, deptname)
+VALUES ('D92', 'Demo Operations')
+ON CONFLICT (deptcode) DO NOTHING;
+
+INSERT INTO public.job (jobcode, jobdesc)
+VALUES
+    ('D92A', 'Demo Associate'),
+    ('D92B', 'Demo Lead')
+ON CONFLICT (jobcode) DO NOTHING;
+
+INSERT INTO public.employee (
+    empno, lastname, firstname, gender, birthdate, hiredate, sepdate, is_deleted
+)
+VALUES
+    ('D9201', 'Demo', 'Active', NULL, NULL, DATE '2020-01-01', NULL, false),
+    ('D9202', 'Demo', 'Separated', NULL, NULL, DATE '2020-01-01', DATE '2024-06-30', false),
+    ('D9203', 'Demo', 'Deleted', NULL, NULL, DATE '2020-01-01', NULL, true)
+ON CONFLICT (empno) DO NOTHING;
+
+INSERT INTO public.jobhistory (empno, jobcode, effdate, salary, deptcode, is_deleted)
+VALUES
+    ('D9201', 'D92A', DATE '2020-01-01', 1000.00, 'D92', false),
+    ('D9201', 'D92B', DATE '2022-01-01', 1200.00, 'D92', false),
+    ('D9202', 'D92A', DATE '2021-01-01', 900.00, 'D92', false),
+    ('D9203', 'D92B', DATE '2021-05-01', 1100.00, 'D92', true)
+ON CONFLICT (empno, jobcode, effdate) DO NOTHING;

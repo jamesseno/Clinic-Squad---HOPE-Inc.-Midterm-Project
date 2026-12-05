@@ -101,6 +101,79 @@ BEGIN
     END IF;
 END $$;
 
+DO $$
+DECLARE
+    active_history_count bigint;
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.department
+        WHERE deptcode = 'D92' AND deptname = 'Demo Operations' AND NOT is_deleted
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.job
+        WHERE jobcode = 'D92A' AND jobdesc = 'Demo Associate' AND NOT is_deleted
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.job
+        WHERE jobcode = 'D92B' AND jobdesc = 'Demo Lead' AND NOT is_deleted
+    ) THEN
+        RAISE EXCEPTION 'Synthetic HR demo Job/Department fixtures are missing.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.employee
+        WHERE empno = 'D9201' AND NOT is_deleted AND sepdate IS NULL
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.employee
+        WHERE empno = 'D9202' AND NOT is_deleted AND sepdate = DATE '2024-06-30'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM public.employee
+        WHERE empno = 'D9203' AND is_deleted AND sepdate IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Synthetic active, separated, or soft-deleted HR fixture is missing.';
+    END IF;
+
+    SELECT count(*) INTO active_history_count
+    FROM public.jobhistory
+    WHERE empno = 'D9201' AND NOT is_deleted;
+
+    IF active_history_count <> 2 THEN
+        RAISE EXCEPTION 'Expected two active historical assignments for D9201, found %.', active_history_count;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.jobhistory
+        WHERE empno = 'D9203'
+          AND jobcode = 'D92B'
+          AND effdate = DATE '2021-05-01'
+          AND is_deleted
+    ) THEN
+        RAISE EXCEPTION 'Expected D9203 historical assignment to be soft-deleted with its Employee.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.employee_current_position
+        WHERE empno = 'D9201'
+          AND jobcode = 'D92B'
+          AND jobdesc = 'Demo Lead'
+          AND effdate = DATE '2022-01-01'
+          AND deptcode = 'D92'
+          AND deptname = 'Demo Operations'
+    ) THEN
+        RAISE EXCEPTION 'Expected D9201 current position to resolve to the latest eligible assignment.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM public.employee_current_position
+        WHERE empno = 'D9203'
+          AND jobcode IS NULL
+          AND jobdesc IS NULL
+          AND effdate IS NULL
+          AND deptcode IS NULL
+          AND deptname IS NULL
+    ) THEN
+        RAISE EXCEPTION 'The trusted current-position view must retain the deleted Employee with no eligible history.';
+    END IF;
+END $$;
+
 -- Compare these counts with the approved team roster after invitations are sent.
 -- No roster or password material is stored in this repository.
 SELECT r.role_code, count(u.id) AS profile_count
