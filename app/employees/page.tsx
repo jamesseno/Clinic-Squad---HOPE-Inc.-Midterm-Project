@@ -9,6 +9,8 @@ import EmployeeTable, { type EmployeeListItem } from "./EmployeeTable";
 interface EmployeePermissions {
   add: boolean;
   edit: boolean;
+  delete: boolean;
+  canRestore: boolean;
   canViewMetadata: boolean;
   canViewDeleted: boolean;
 }
@@ -196,6 +198,35 @@ export default function EmployeesPage() {
     }
   }
 
+  async function changeStatus(employee: EmployeeListItem, restore: boolean) {
+    const name = [employee.firstname, employee.lastname].filter(Boolean).join(" ");
+    const prompt = restore
+      ? `Restore Employee ${employee.empno}${name ? ` (${name})` : ""}? Existing Job History and separation date will be kept.`
+      : `Archive Employee ${employee.empno}${name ? ` (${name})` : ""}? It becomes inactive; active related records may prevent archiving.`;
+    if (!window.confirm(prompt)) return;
+
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch(`/api/employees/${encodeURIComponent(employee.empno)}`, {
+        method: restore ? "POST" : "DELETE",
+      });
+      const body = await response.json() as EmployeeResponse;
+      if (!response.ok) {
+        if (response.status === 401) router.replace("/");
+        setError(body.error ?? `Could not ${restore ? "restore" : "archive"} this Employee.`);
+        return;
+      }
+      setNotice(restore ? "Employee restored." : "Employee archived.");
+      await loadEmployees();
+    } catch {
+      setError("Could not reach the Employee service. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <ModuleWorkspace section="Employees">
       <div className={styles.heading}>
@@ -280,7 +311,17 @@ export default function EmployeesPage() {
         </div>
         {loading ? <p className={styles.empty} role="status">Loading employees…</p> : employees.length === 0 ? (
           <p className={styles.empty}>{query || gender || status !== "active" ? "No records match these filters." : "No active employees yet."}</p>
-        ) : <EmployeeTable employees={employees} canViewMetadata={permissions?.canViewMetadata ?? false} canEdit={permissions?.edit ?? false} onEdit={(employee, trigger) => void startEdit(employee, trigger)} />}
+        ) : <EmployeeTable
+          employees={employees}
+          canViewMetadata={permissions?.canViewMetadata ?? false}
+          canEdit={permissions?.edit ?? false}
+          canDelete={permissions?.delete ?? false}
+          canRestore={permissions?.canRestore ?? false}
+          busy={saving || formLoading}
+          onEdit={(employee, trigger) => void startEdit(employee, trigger)}
+          onArchive={(employee) => void changeStatus(employee, false)}
+          onRestore={(employee) => void changeStatus(employee, true)}
+        />}
       </section>
     </ModuleWorkspace>
   );

@@ -15,10 +15,25 @@ interface EmployeeTableProps {
   employees: EmployeeListItem[];
   canViewMetadata: boolean;
   canEdit?: boolean;
+  canDelete?: boolean;
+  canRestore?: boolean;
+  busy?: boolean;
   onEdit?: (employee: EmployeeListItem, trigger: HTMLButtonElement) => void;
+  onArchive?: (employee: EmployeeListItem, trigger: HTMLButtonElement) => void;
+  onRestore?: (employee: EmployeeListItem, trigger: HTMLButtonElement) => void;
 }
 
-export default function EmployeeTable({ employees, canViewMetadata, canEdit = false, onEdit }: EmployeeTableProps) {
+export default function EmployeeTable({
+  employees,
+  canViewMetadata,
+  canEdit = false,
+  canDelete = false,
+  canRestore = false,
+  busy = false,
+  onEdit,
+  onArchive,
+  onRestore,
+}: EmployeeTableProps) {
   return (
     <div className={styles.tableWrap} role="region" aria-label="Employee records" tabIndex={0}>
       <table className={`${styles.table} ${tableStyles.employeeTable}`}>
@@ -30,7 +45,7 @@ export default function EmployeeTable({ employees, canViewMetadata, canEdit = fa
             <th scope="col">Current Job</th>
             <th scope="col">Department</th>
             {canViewMetadata && <><th scope="col">Status</th><th scope="col">Stamp</th></>}
-            {canEdit && <th scope="col"><span className={styles.srOnly}>Actions</span></th>}
+            {(canEdit || canDelete || canRestore) && <th scope="col"><span className={styles.srOnly}>Actions</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -44,9 +59,11 @@ export default function EmployeeTable({ employees, canViewMetadata, canEdit = fa
                 <td data-label="Status" className={employee.is_deleted ? styles.deleted : undefined}>{employee.is_deleted ? "Inactive" : "Active"}</td>
                 <td data-label="Stamp" className={styles.muted}>{employee.stamp ?? "—"}</td>
               </>}
-              {canEdit && <td data-label="Actions">{!employee.is_deleted && onEdit && (
-                <button type="button" className={styles.smallButton} aria-label={`Edit ${employee.empno}`} onClick={(event) => onEdit(employee, event.currentTarget)}>Edit</button>
-              )}</td>}
+              {(canEdit || canDelete || canRestore) && <td data-label="Actions"><div className={styles.actions}>
+                {!employee.is_deleted && canEdit && onEdit && <button type="button" className={styles.smallButton} disabled={busy} aria-label={`Edit ${employee.empno}`} onClick={(event) => onEdit(employee, event.currentTarget)}>Edit</button>}
+                {!employee.is_deleted && canDelete && onArchive && <button type="button" className={styles.danger} disabled={busy} aria-label={`Archive ${employee.empno}`} onClick={(event) => onArchive(employee, event.currentTarget)}>Archive</button>}
+                {employee.is_deleted && canRestore && onRestore && <button type="button" className={styles.smallButton} disabled={busy} aria-label={`Restore ${employee.empno}`} onClick={(event) => onRestore(employee, event.currentTarget)}>Restore</button>}
+              </div></td>}
             </tr>
           ))}
         </tbody>

@@ -51,7 +51,8 @@ export async function GET(request: Request) {
   const status = params.get("status") ?? "active";
   if (!["active", "inactive", "all"].includes(status)) return fail("Choose Active, Inactive, or All.", 400);
 
-  const canViewMetadata = isManager(context.access) && hasRight(context, "delete_employee");
+  const canDelete = hasRight(context, "delete_employee");
+  const canViewMetadata = isManager(context.access) && canDelete;
   const canViewDeleted = canViewMetadata;
   if (status !== "active" && !canViewDeleted) return fail("You cannot view inactive employees.", 403);
 
@@ -106,6 +107,8 @@ export async function GET(request: Request) {
     permissions: {
       add: hasRight(context, "add_employee"),
       edit: hasRight(context, "edit_employee"),
+      delete: canDelete,
+      canRestore: canViewMetadata,
       canViewMetadata,
       canViewDeleted,
     },
