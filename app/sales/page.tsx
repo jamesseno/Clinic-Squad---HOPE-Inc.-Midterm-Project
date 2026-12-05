@@ -1,88 +1,401 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
+import styles from "@/components/ModuleWorkspace.module.css";
+import { formatSaleTotal } from "@/lib/sales-display";
+import detailStyles from "./[transno]/SalesDetail.module.css";
 
-interface Sale { transno: string; salesdate: string; custno: string | null; empno: string | null; is_deleted: boolean; stamp: string | null; balance: { total_amount: number; paid_amount: number; balance: number } | null; }
+interface Sale {
+  transno: string;
+  salesdate: string | null;
+  custno: string | null;
+  empno: string | null;
+  transaction_total: number | null;
+  is_deleted?: boolean;
+  stamp?: string | null;
+}
+
+interface SalesPermissions {
+  add: boolean;
+  canOpenDetail: boolean;
+  canManageLifecycle: boolean;
+}
+
+interface SalesResponse {
+  sales?: Sale[];
+  permissions?: SalesPermissions;
+  canViewList?: boolean;
+  hasMore?: boolean;
+  nextOffset?: number | null;
+  error?: string;
+}
 
 export default function SalesPage() {
   const router = useRouter();
   const [sales, setSales] = useState<Sale[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [permissions, setPermissions] = useState<SalesPermissions | null>(null);
+  const [canViewList, setCanViewList] = useState(true);
   const [query, setQuery] = useState("");
   const [includeDeleted, setIncludeDeleted] = useState(false);
-  const [permissions, setPermissions] = useState<{ add: boolean; edit: boolean; delete: boolean; canViewDeleted: boolean; canRestore: boolean; canViewPayment: boolean; canAddPayment: boolean } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true); setError(null);
-    try {
-      const params = new URLSearchParams();
-      if (query.trim()) params.set("q", query.trim());
-      if (includeDeleted) params.set("includeDeleted", "true");
-      const res = await fetch(`/api/sales?${params}`, { cache: "no-store" });
-      const body = await res.json();
-      if (!res.ok) { if (res.status === 401) { router.replace("/"); return; } setError(body.error ?? "Could not load sales."); return; }
-      setSales(body.sales ?? []);
-      setPermissions(body.permissions ?? null);
-    } catch { setError("Could not reach the sales service."); }
-    finally { setLoading(false); }
-  }, [query, includeDeleted, router]);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [knownTransactionNo, setKnownTransactionNo] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [paginationAnnouncement, setPaginationAnnouncement] = useState("");
+  const [lifecycleNotice, setLifecycleNotice] = useState("");
+  const [busyTransno, setBusyTransno] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const salesRequest = useRef<AbortController | null>(null);
+  const loadingMoreRequest = useRef(false);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-  }, [load]);
+    const controller = new AbortController();
+    salesRequest.current?.abort();
+    salesRequest.current = controller;
+    const params = new URLSearchParams({ offset: "0" });
+    if (query.trim()) params.set("q", query.trim());
+    if (includeDeleted) params.set("includeDeleted", "true");
 
-  async function changeStatus(sale: Sale, restore: boolean) {
-    if (!restore && !window.confirm(`Delete sale ${sale.transno}?`)) return;
-    setNotice(null); setError(null);
+    void fetch("/api/sales?" + params.toString(), {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const body = (await response.json()) as SalesResponse;
+        if (controller.signal.aborted) return;
+        if (!response.ok) {
+          if (response.status === 401) {
+            router.replace("/");
+            return;
+          }
+          setError(body.error ?? "Could not load sales.");
+          return;
+        }
+
+        setSales(body.sales ?? []);
+        setPermissions(body.permissions ?? null);
+        setCanViewList(body.canViewList ?? true);
+        setHasMore(body.hasMore ?? false);
+        setNextOffset(body.nextOffset ?? null);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError("Could not reach the sales service.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          if (salesRequest.current === controller) salesRequest.current = null;
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      salesRequest.current?.abort();
+      salesRequest.current = null;
+    };
+  }, [includeDeleted, query, refreshKey, router]);
+
+  async function loadMoreSales() {
+    if (loading || loadingMoreRequest.current || nextOffset === null) return;
+
+    const controller = new AbortController();
+    salesRequest.current?.abort();
+    salesRequest.current = controller;
+    loadingMoreRequest.current = true;
+    setLoadingMore(true);
+    setPaginationAnnouncement("Loading more sales.");
+    setError(null);
+    const params = new URLSearchParams({ offset: String(nextOffset) });
+    if (query.trim()) params.set("q", query.trim());
+    if (includeDeleted) params.set("includeDeleted", "true");
+
     try {
-      const res = await fetch(`/api/sales/${encodeURIComponent(sale.transno)}`, { method: restore ? "POST" : "DELETE" });
-      const body = await res.json();
-      if (!res.ok) { setError(body.error ?? "Could not change status."); return; }
-      setNotice(restore ? "Sale restored." : "Sale deleted.");
-      await load();
-    } catch { setError("Could not reach the service."); }
+      const response = await fetch("/api/sales?" + params.toString(), {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      const body = (await response.json()) as SalesResponse;
+      if (controller.signal.aborted) return;
+      if (!response.ok) {
+        if (response.status === 401) {
+          setPaginationAnnouncement("");
+          router.replace("/");
+          return;
+        }
+        setPaginationAnnouncement("");
+        setError(body.error ?? "Could not load more sales.");
+        return;
+      }
+
+      const appendedSales = body.sales ?? [];
+      const shownCount = sales.length + appendedSales.length;
+      setSales((current) => [...current, ...appendedSales]);
+      setPermissions(body.permissions ?? null);
+      setCanViewList(body.canViewList ?? true);
+      setHasMore(body.hasMore ?? false);
+      setNextOffset(body.nextOffset ?? null);
+      setPaginationAnnouncement(
+        appendedSales.length
+          ? "Loaded " + appendedSales.length + " more sales. " + shownCount + " shown."
+          : "No additional sales were returned. " + shownCount + " shown.",
+      );
+    } catch {
+      if (!controller.signal.aborted) {
+        setPaginationAnnouncement("");
+        setError("Could not reach the sales service.");
+      }
+    } finally {
+      if (salesRequest.current === controller) {
+        salesRequest.current = null;
+        loadingMoreRequest.current = false;
+        setLoadingMore(false);
+      }
+    }
   }
 
-  const page = (
-    <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <h1>Sales</h1>
-        {permissions?.add && <button onClick={() => window.location.href = "/sales/new"}>New Sale</button>}
-      </div>
-      {notice && <p style={{ color: "green" }}>{notice}</p>}
-      {error && <p style={{ color: "red" }}>{error}</p>}
-      <div style={{ marginBottom: 12 }}>
-        <input placeholder="Search..." value={query} onChange={(e) => setQuery(e.target.value)} />
-        {permissions?.canViewDeleted && <label style={{ marginLeft: 12 }}><input type="checkbox" checked={includeDeleted} onChange={(e) => setIncludeDeleted(e.target.checked)} /> Show deleted</label>}
-      </div>
-      {loading ? <p>Loading...</p> : (
-        <table border={1} cellPadding={6}>
-          <thead><tr><th>Trans No</th><th>Date</th><th>Customer</th><th>Employee</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>
-            {sales.map((s) => (
-              <tr key={s.transno} style={{ opacity: s.is_deleted ? 0.5 : 1 }}>
-                <td>{s.transno}</td><td>{s.salesdate}</td><td>{s.custno ?? "-"}</td><td>{s.empno ?? "-"}</td>
-                <td>{s.balance?.total_amount?.toFixed(2) ?? "-"}</td>
-                <td>{s.balance?.paid_amount?.toFixed(2) ?? "-"}</td>
-                <td>{s.balance?.balance?.toFixed(2) ?? "-"}</td>
-                <td>{s.is_deleted ? "Deleted" : "Active"}</td>
-                <td>
-                  <button onClick={() => window.location.href = `/sales/${s.transno}`}>View</button>
-                  {!s.is_deleted && permissions?.delete && <button onClick={() => changeStatus(s, false)} style={{ marginLeft: 4 }}>Delete</button>}
-                  {s.is_deleted && permissions?.canRestore && <button onClick={() => changeStatus(s, true)} style={{ marginLeft: 4 }}>Restore</button>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
-  );
+  function resetSalesPage() {
+    salesRequest.current?.abort();
+    salesRequest.current = null;
+    loadingMoreRequest.current = false;
+    setSales([]);
+    setHasMore(false);
+    setNextOffset(null);
+    setLoading(true);
+    setLoadingMore(false);
+    setPaginationAnnouncement("");
+    setError(null);
+  }
 
-  return <ModuleWorkspace section="Sale">{page}</ModuleWorkspace>;
+  function openKnownSale(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const transno = knownTransactionNo.trim().toUpperCase();
+    if (!transno) return;
+    router.push("/sales/" + encodeURIComponent(transno));
+  }
+
+  async function changeSaleStatus(sale: Sale, restore: boolean) {
+    if (!permissions?.canManageLifecycle || busyTransno !== null) return;
+    if (!restore && !window.confirm(`Delete Sale ${sale.transno}? Active detail lines or payments will block deletion.`)) {
+      return;
+    }
+
+    setBusyTransno(sale.transno);
+    setLifecycleNotice(`${restore ? "Restoring" : "Deleting"} Sale ${sale.transno}.`);
+    setError(null);
+    try {
+      const response = await fetch(
+        `/api/sales/${encodeURIComponent(sale.transno)}${restore ? "/restore" : ""}`,
+        { method: restore ? "POST" : "DELETE", cache: "no-store" },
+      );
+      const body = (await response.json()) as { error?: string };
+      if (response.status === 401) {
+        setLifecycleNotice("");
+        router.replace("/");
+        return;
+      }
+      if (!response.ok) {
+        setLifecycleNotice("");
+        setError(body.error ?? `Could not ${restore ? "restore" : "delete"} this Sale.`);
+        return;
+      }
+
+      setLifecycleNotice(`Sale ${sale.transno} ${restore ? "restored" : "deleted"}.`);
+      resetSalesPage();
+      setRefreshKey((current) => current + 1);
+    } catch {
+      setLifecycleNotice("");
+      setError(`Could not reach the service to ${restore ? "restore" : "delete"} this Sale.`);
+    } finally {
+      setBusyTransno(null);
+    }
+  }
+
+  return (
+    <ModuleWorkspace section="Sales">
+      <div className={styles.heading}>
+        <div>
+          <h1>Sales management</h1>
+          <p>Search transactions and create new sale headers.</p>
+        </div>
+        {permissions?.add && (
+          <Link className={styles.primary} href="/sales/new">New Sale</Link>
+        )}
+      </div>
+
+      <section className={styles.card} aria-labelledby="sales-title">
+        <div className={styles.cardHeading}>
+          <div>
+            <h2 id="sales-title">Sales</h2>
+            <p>{sales.length} record{sales.length === 1 ? "" : "s"} shown</p>
+          </div>
+        </div>
+
+        <div className={styles.toolbar}>
+          <label className={styles.field} htmlFor="sales-search">
+            Search sales
+            <input
+              className={styles.search}
+              id="sales-search"
+              type="search"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                resetSalesPage();
+              }}
+              placeholder="Transaction, customer, or employee code"
+              maxLength={100}
+            />
+          </label>
+          {permissions?.canManageLifecycle && (
+            <label className={styles.checkLabel}>
+              <input
+                type="checkbox"
+                checked={includeDeleted}
+                onChange={(event) => {
+                  setIncludeDeleted(event.target.checked);
+                  resetSalesPage();
+                }}
+              />
+              Include inactive sales
+            </label>
+          )}
+        </div>
+
+        {lifecycleNotice && <p className={styles.empty} role="status">{lifecycleNotice}</p>}
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        {!loading && !canViewList && (
+          <p className={styles.empty}>
+            {permissions?.canOpenDetail
+              ? "Sale and line details are hidden. Enter a transaction number you already know to open the actions allowed for this account."
+              : "You can create sales, but do not have Sale Detail access to view existing transactions."}
+          </p>
+        )}
+        {!loading && !canViewList && permissions?.canOpenDetail && (
+          <form className={styles.toolbar} onSubmit={openKnownSale}>
+            <label className={styles.field} htmlFor="known-sale-number">
+              Known transaction number
+              <input
+                className={styles.search}
+                id="known-sale-number"
+                type="text"
+                value={knownTransactionNo}
+                onChange={(event) => setKnownTransactionNo(event.target.value)}
+                placeholder="TR000123"
+                maxLength={8}
+                pattern="[A-Za-z0-9_-]{1,8}"
+                required
+              />
+            </label>
+            <button className={styles.secondary} type="submit">Open Sale Detail</button>
+          </form>
+        )}
+        {loading ? (
+          <p className={styles.empty} role="status">Loading sales...</p>
+        ) : !canViewList ? null : sales.length === 0 ? (
+          error ? null : <p className={styles.empty} role="status">No sales match your search.</p>
+        ) : (
+          <>
+            <div className={styles.tableWrap} role="region" aria-label="Sales results" tabIndex={0}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Transaction</th>
+                    <th scope="col">Sales date</th>
+                    <th scope="col">Customer</th>
+                    <th scope="col">Employee</th>
+                    <th scope="col">Total</th>
+                    {permissions?.canManageLifecycle && (
+                      <>
+                        <th scope="col">Status</th>
+                        <th scope="col">Stamp</th>
+                        <th scope="col">Actions</th>
+                      </>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {sales.map((sale) => (
+                    <tr key={sale.transno}>
+                      <td>
+                        {sale.is_deleted ? (
+                          <strong>{sale.transno}</strong>
+                        ) : (
+                          <Link
+                            className={detailStyles.transactionLink}
+                            href={`/sales/${encodeURIComponent(sale.transno)}`}
+                            aria-label={`Open Sale Detail for ${sale.transno}`}
+                          >
+                            <strong>{sale.transno}</strong>
+                          </Link>
+                        )}
+                      </td>
+                      <td>{sale.salesdate ?? "—"}</td>
+                      <td>{sale.custno ?? "—"}</td>
+                      <td>{sale.empno ?? "—"}</td>
+                      <td>{sale.is_deleted ? "—" : formatSaleTotal(sale.transaction_total)}</td>
+                      {permissions?.canManageLifecycle && (
+                        <>
+                          <td>{sale.is_deleted ? "Inactive" : "Active"}</td>
+                          <td>{sale.stamp ?? "—"}</td>
+                          <td>
+                            {sale.is_deleted ? (
+                              <button
+                                className={`${styles.smallButton} ${styles.lifecycleButton}`}
+                                type="button"
+                                disabled={busyTransno !== null}
+                                aria-busy={busyTransno === sale.transno}
+                                aria-label={`${busyTransno === sale.transno ? "Restoring" : "Restore"} Sale ${sale.transno}`}
+                                onClick={() => void changeSaleStatus(sale, true)}
+                              >
+                                {busyTransno === sale.transno ? "Restoring…" : "Restore"}
+                              </button>
+                            ) : (
+                              <button
+                                className={`${styles.danger} ${styles.lifecycleButton}`}
+                                type="button"
+                                disabled={busyTransno !== null}
+                                aria-busy={busyTransno === sale.transno}
+                                aria-label={`${busyTransno === sale.transno ? "Deleting" : "Delete"} Sale ${sale.transno}`}
+                                onClick={() => void changeSaleStatus(sale, false)}
+                              >
+                                {busyTransno === sale.transno ? "Deleting…" : "Delete"}
+                              </button>
+                            )}
+                          </td>
+                        </>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p
+              className={paginationAnnouncement ? styles.empty : styles.srOnly}
+              role="status"
+              aria-live="polite"
+            >
+              {paginationAnnouncement}
+            </p>
+            {hasMore && nextOffset !== null && (
+              <div className={styles.toolbar}>
+                <button
+                  className={styles.secondary}
+                  type="button"
+                  onClick={() => void loadMoreSales()}
+                  aria-disabled={loadingMore}
+                  aria-busy={loadingMore}
+                >
+                  Load more sales
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </ModuleWorkspace>
+  );
 }

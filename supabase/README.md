@@ -38,9 +38,9 @@ rerun, running the bundle twice is safe for the catalogue, but the base
 migration is not idempotent, so do not run it against a database that already
 has the business tables.
 
-`seed.sql` is configured as the Supabase seed file. It converges on rerun: it upserts the five core modules, three default roles, and the exact 36-right catalogue, prunes stale default-role grants, and inserts the fictional `D92*` HR demo fixtures. Birth dates are omitted and salary values are synthetic. Individual `user_permission` rows are never modified by the seed.
+`seed.sql` is configured as the Supabase seed file. It converges on rerun: it upserts the five core modules, three default roles, and the 40-right catalogue (36 guide rights plus four S4 Payment rights), prunes stale default-role grants, and inserts the fictional `D92*` HR demo fixtures. Birth dates are omitted and salary values are synthetic. Individual `user_permission` rows are never modified by the seed.
 
-The action names come from the *HOPE Sprint 1 From-Scratch Guide*, section 3.8 (printed pages 12-13): Customer 3, Product 6, Human Resources 13, Sales 7, Reports 7. Sprint 2 grants Admin all 9 Customer, Product, and Price rights as approved for this work; Superadmin retains all 36 rights, and User has no module rights by default. Other module rights can be assigned per user through the Rights dialog.
+The base action names come from the *HOPE Sprint 1 From-Scratch Guide*, section 3.8 (printed pages 12-13): Customer 3, Product 6, Human Resources 13, Sales 7, Reports 7. S4 adds `view_payment`, `add_payment`, `edit_payment`, and `delete_payment`, bringing Sales to 11 rights and the catalogue to 40. Sprint 2 grants Admin all 9 Customer, Product, and Price rights; Superadmin retains all 40 rights, and User has no module rights by default. Other module rights, including Payment rights for Admin and User accounts, can be granted per user through the Rights dialog.
 
 The supplied guide requires deliberately provisioned team Superadmins and one-time password setup, while keeping public signup behavior a separate decision. The team roster has been supplied separately and should be provided to the trusted provisioning script at runtime rather than committed to seed files. Do not put credentials, token values, or service-role keys in seed files or source control.
 
@@ -90,7 +90,7 @@ Run the read-only database verifier against that same authorized database:
 psql "$env:SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/verify-seed.sql
 ```
 
-It raises an exception if the roles, modules, 36 module/action pairs, default role matrix, or synthetic HR demo fixtures/current-position result are incorrect, then prints profile counts so the Superadmin roster can be compared with the approved team list. The verifier does not modify data or send emails.
+It raises an exception if the roles, modules, 40 module/action pairs, default role matrix, or synthetic HR demo fixtures/current-position result are incorrect, then prints profile counts so the Superadmin roster can be compared with the approved team list. The verifier does not modify data or send emails.
 
 You can also inspect the seeded records in the SQL Editor:
 
@@ -114,7 +114,7 @@ ORDER BY r.role_code;
 SELECT count(*) AS total_rights FROM public.rights_catalog;
 ```
 
-Expected counts are 36 total rights, 36 for Superadmin, 9 for Admin, and 0 for User by default. Only run this against a database you are authorized to modify; `db push --remote` targets the linked database and can change production.
+Expected counts are 40 total rights, 40 for Superadmin, 9 for Admin, and 0 for User by default. Only run this against a database you are authorized to modify; `db push --remote` targets the linked database and can change production.
 
 ## Offline verification
 
@@ -126,7 +126,7 @@ npm run verify:seed
 npm run typecheck
 ```
 
-`verify:seed` parses `supabase/seed.sql` and confirms the three roles, five modules, 36 rights, Sprint 2 role defaults, absence of roster/credential material, and the presence of stale-grant cleanup. It prints `Sprint 2 seed verification: PASS` when all checks succeed. The database verifier above additionally checks the synthetic HR rows and current-position query. The S1 verification record captures the earlier seed state.
+`verify:seed` parses `supabase/seed.sql` and confirms the three roles, five modules, 40 rights, Sprint 2 role defaults, absence of roster/credential material, and the presence of stale-grant cleanup. It prints `Seed verification: PASS` when all checks succeed. The database verifier above additionally checks the synthetic HR rows and current-position query. The S1 verification record captures the earlier seed state.
 
 ## First-time setup
 
@@ -213,7 +213,7 @@ reads require `view_job_history`; salary, Status/Stamp, and **all direct writes*
 remain unavailable to `anon`/`authenticated`. Protected Job History writes belong
 to #241, and shaped Employee/administrative reads belong to their dedicated APIs.
 The legacy HR `_active` views are unavailable to API roles and use invoker
-permissions. The existing 36-right seed is unchanged.
+permissions. The HR migration leaves the rights catalogue unchanged.
 
 The HR parent child-check trigger alone uses owner privileges to see active
 children hidden by RLS. It checks the actor's delete right, uses fixed qualified

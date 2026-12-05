@@ -86,9 +86,9 @@ SET LOCAL app.username = '';
 -- 1. Catalogue sanity ---------------------------------------------------
 SELECT pg_temp.check(
     1,
-    'catalogue still has five modules and 36 active rights',
+    'catalogue still has five modules and 40 active rights',
     (SELECT count(*) FROM public.module WHERE is_active) = 5
-    AND (SELECT count(*) FROM public.rights_catalog WHERE is_active) = 36,
+    AND (SELECT count(*) FROM public.rights_catalog WHERE is_active) = 40,
     format('modules=%s, rights=%s',
            (SELECT count(*) FROM public.module WHERE is_active),
            (SELECT count(*) FROM public.rights_catalog WHERE is_active)));

@@ -31,6 +31,24 @@ export interface PriceInput {
   unitprice: number;
 }
 
+export interface PaymentInput {
+  orno: string;
+  paydate: string;
+  amount: string;
+  transno: string;
+}
+
+export interface SaleHeaderInput {
+  salesdate: string;
+  custno: string;
+  empno: string;
+}
+
+export interface SaleDetailInput {
+  prodcode: string;
+  quantity: string | null;
+}
+
 function getRecord(payload: unknown): Record<string, unknown> | null {
   return typeof payload === "object" && payload !== null && !Array.isArray(payload)
     ? (payload as Record<string, unknown>)
@@ -185,4 +203,121 @@ export function validatePriceInput(payload: unknown): ValidationResult<PriceInpu
   if (Object.keys(fieldErrors).length > 0) return failure(fieldErrors);
 
   return { ok: true, value: { effdate, unitprice: unitprice as number } };
+}
+
+export function validatePaymentInput(payload: unknown): ValidationResult<PaymentInput> {
+  const record = getRecord(payload);
+  if (!record || !hasOnlyKeys(record, ["orno", "paydate", "amount", "transno"])) {
+    return failure({ form: "Invalid payment data." });
+  }
+
+  const fieldErrors: Record<string, string> = {};
+  const orno = readText(record, "orno", 8, fieldErrors).toUpperCase();
+  const paydate = readText(record, "paydate", 10, fieldErrors);
+  const amount = readText(record, "amount", 11, fieldErrors);
+  const transno = readText(record, "transno", 8, fieldErrors).toUpperCase();
+
+  if (orno && !/^OR\d{6}$/.test(orno)) {
+    fieldErrors.orno = "Enter an official receipt number in OR000001 format.";
+  }
+  if (transno && !/^TR\d{6}$/.test(transno)) {
+    fieldErrors.transno = "Enter a valid transaction number.";
+  }
+
+  const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(paydate)
+    ? new Date(`${paydate}T00:00:00.000Z`)
+    : null;
+  if (
+    !parsedDate
+    || paydate.startsWith("0000")
+    || Number.isNaN(parsedDate.valueOf())
+    || parsedDate.toISOString().slice(0, 10) !== paydate
+  ) {
+    fieldErrors.paydate = "Enter a valid payment date.";
+  }
+
+  const amountParts = /^(0|[1-9]\d{0,7})(?:\.(\d{1,2}))?$/.exec(amount);
+  if (!amountParts) {
+    fieldErrors.amount = "Enter an amount greater than 0 with no more than 2 decimal places.";
+  } else if (amountParts[1] === "0" && (!amountParts[2] || /^0+$/.test(amountParts[2]))) {
+    fieldErrors.amount = "Enter an amount greater than 0.";
+  }
+
+  if (Object.keys(fieldErrors).length > 0 || !amountParts) return failure(fieldErrors);
+
+  const whole = amountParts[1];
+  const fraction = amountParts[2] ?? "";
+  return {
+    ok: true,
+    value: { orno, paydate, amount: `${whole}.${fraction.padEnd(2, "0")}`, transno },
+  };
+}
+
+export function validateSaleHeaderInput(payload: unknown): ValidationResult<SaleHeaderInput> {
+  const record = getRecord(payload);
+  if (!record) return failure({ form: "Invalid sale header data." });
+
+  if (!hasOnlyKeys(record, ["salesdate", "custno", "empno"])) {
+    return failure(
+      Object.prototype.hasOwnProperty.call(record, "transno")
+        ? { transno: "Transaction number is assigned by the system." }
+        : { form: "Invalid sale header data." },
+    );
+  }
+
+  const fieldErrors: Record<string, string> = {};
+  const salesdate = readText(record, "salesdate", 10, fieldErrors);
+  const custno = readText(record, "custno", 5, fieldErrors).toUpperCase();
+  const empno = readText(record, "empno", 5, fieldErrors).toUpperCase();
+
+  const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(salesdate);
+  if (!dateParts || Number(dateParts[1]) === 0) {
+    fieldErrors.salesdate = "Enter a valid sale date.";
+  } else {
+    const parsedDate = new Date(`${salesdate}T00:00:00.000Z`);
+    if (Number.isNaN(parsedDate.valueOf()) || parsedDate.toISOString().slice(0, 10) !== salesdate) {
+      fieldErrors.salesdate = "Enter a valid sale date.";
+    }
+  }
+  if (custno && !/^[A-Z0-9_-]{1,5}$/.test(custno)) {
+    fieldErrors.custno = "Use up to 5 letters, numbers, hyphens, or underscores.";
+  }
+  if (empno && !/^[A-Z0-9_-]{1,5}$/.test(empno)) {
+    fieldErrors.empno = "Use up to 5 letters, numbers, hyphens, or underscores.";
+  }
+  if (Object.keys(fieldErrors).length > 0) return failure(fieldErrors);
+
+  return { ok: true, value: { salesdate, custno, empno } };
+}
+
+export function validateSaleDetailInput(payload: unknown): ValidationResult<SaleDetailInput> {
+  const record = getRecord(payload);
+  if (!record || !hasOnlyKeys(record, ["prodcode", "quantity"])) {
+    return failure({ form: "Invalid sale detail data." });
+  }
+
+  const fieldErrors: Record<string, string> = {};
+  const prodcode = readText(record, "prodcode", 6, fieldErrors).toUpperCase();
+  if (prodcode && !/^[A-Z0-9_-]{1,6}$/.test(prodcode)) {
+    fieldErrors.prodcode = "Use up to 6 letters, numbers, hyphens, or underscores.";
+  }
+
+  const rawQuantity = record.quantity;
+  let quantity: string | null = null;
+  if (rawQuantity === null) {
+    quantity = null;
+  } else if (typeof rawQuantity === "string" || typeof rawQuantity === "number") {
+    quantity = String(rawQuantity).trim();
+    if (quantity.startsWith(".")) quantity = "0" + quantity;
+    if (!/^(?:\d+|\d*\.\d{1,2})$/.test(quantity)) {
+      fieldErrors.quantity = "Enter a non-negative quantity with no more than 2 decimal places, or leave it blank.";
+    } else if (Number(quantity) > 99999999.99) {
+      fieldErrors.quantity = "Quantity must be no greater than 99,999,999.99.";
+    }
+  } else {
+    fieldErrors.quantity = "Enter a non-negative quantity with no more than 2 decimal places, or leave it blank.";
+  }
+
+  if (Object.keys(fieldErrors).length > 0) return failure(fieldErrors);
+  return { ok: true, value: { prodcode, quantity } };
 }

@@ -26,9 +26,9 @@ SET module_name = EXCLUDED.module_name,
     display_order = EXCLUDED.display_order,
     is_active = EXCLUDED.is_active;
 
--- Exact per-action catalogue from the HOPE Sprint 1 From-Scratch Guide, section 3.8
--- (printed pages 12-13): 3 Customer + 6 Product + 13 Human Resources +
--- 7 Sales + 7 Reports = 36 rights.
+-- The HOPE Sprint 1 From-Scratch Guide, section 3.8 (printed pages 12-13),
+-- defines 36 base rights. S4 adds four Payment rights to the Sales module.
+-- Total: 3 Customer + 6 Product + 13 Human Resources + 11 Sales + 7 Reports = 40.
 WITH module_rights (module_code, right_code, right_name, display_order) AS (
     VALUES
         ('customer', 'add_customer', 'Add Customer', 1),
@@ -63,6 +63,10 @@ WITH module_rights (module_code, right_code, right_name, display_order) AS (
         ('sales', 'add_sale_detail', 'Add Sale Detail', 5),
         ('sales', 'edit_sale_detail', 'Edit Sale Detail', 6),
         ('sales', 'delete_sale_detail', 'Delete Sale Detail', 7),
+        ('sales', 'view_payment', 'View Payment', 8),
+        ('sales', 'add_payment', 'Add Payment', 9),
+        ('sales', 'edit_payment', 'Edit Payment', 10),
+        ('sales', 'delete_payment', 'Delete Payment', 11),
 
         ('reports', 'top_customers', 'Top Customers', 1),
         ('reports', 'product_master_list', 'Product Master List', 2),
