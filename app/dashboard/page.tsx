@@ -4,13 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import styles from "./Dashboard.module.css";
-
-interface DashboardModule {
-  id: number;
-  code: string;
-  name: string;
-  description: string | null;
-}
+import { getWorkspaceModuleHref, type WorkspaceModule } from "@/lib/workspace-navigation";
 
 interface DashboardData {
   user: {
@@ -20,7 +14,7 @@ interface DashboardData {
     lastName: string;
   };
   role: "superadmin" | "admin" | "user";
-  modules: DashboardModule[];
+  modules: WorkspaceModule[];
   pendingApprovals: number | null;
 }
 
@@ -39,6 +33,12 @@ function moduleInitials(code: string) {
     .map((part) => part[0]?.toUpperCase())
     .join("")
     .slice(0, 2);
+}
+
+function unavailableModuleMessage(module: WorkspaceModule) {
+  return module.code === "human_resources"
+    ? "No Employee page is available for your assigned rights."
+    : `${module.name} is available once its module screen is implemented.`;
 }
 
 export default function DashboardPage() {
@@ -81,6 +81,7 @@ export default function DashboardPage() {
 
   const name = `${data.user.firstName} ${data.user.lastName}`.trim();
   const isManager = data.role === "admin" || data.role === "superadmin";
+  const hrRoutes = data.modules.find((module) => module.code === "human_resources")?.routes ?? [];
 
   return (
     <main className={styles.page}>
@@ -96,11 +97,13 @@ export default function DashboardPage() {
             <span className={styles.navIcon} aria-hidden="true">OV</span>
             Overview
           </Link>
-          {data.modules.map((module) => (
-            module.code === "customer" || module.code === "product" || module.code === "human_resources" || module.code === "sales" ? (
+          {data.modules.map((module) => {
+            const href = getWorkspaceModuleHref(module);
+            if (module.code === "human_resources" && hrRoutes.length > 0) return null;
+            return href ? (
               <Link
                 className={styles.navLink}
-                href={module.code === "customer" ? "/customers" : module.code === "product" ? "/products" : module.code === "human_resources" ? "/employees" : "/sales"}
+                href={href}
                 key={module.id}
               >
                 <span className={styles.navIcon} aria-hidden="true">{moduleInitials(module.code)}</span>
@@ -111,13 +114,22 @@ export default function DashboardPage() {
                 className={styles.navButton}
                 type="button"
                 key={module.id}
-                onClick={() => setModuleNotice(`${module.name} is available once its module screen is implemented.`)}
+                onClick={() => setModuleNotice(unavailableModuleMessage(module))}
               >
                 <span className={styles.navIcon} aria-hidden="true">{moduleInitials(module.code)}</span>
                 {module.name}
               </button>
-            )
-          ))}
+            );
+          })}
+          {hrRoutes.length > 0 && <>
+            <p className={styles.navLabel}>HUMAN RESOURCES</p>
+            {hrRoutes.map((route) => (
+              <Link className={styles.navLink} href={route.href} key={route.code}>
+                <span className={styles.navIcon} aria-hidden="true">{moduleInitials(route.name)}</span>
+                {route.name}
+              </Link>
+            ))}
+          </>}
 
           {isManager && (
             <>
@@ -190,11 +202,12 @@ export default function DashboardPage() {
 
             {data.modules.length > 0 ? (
               <div className={styles.moduleGrid}>
-                {data.modules.map((module) => (
-                  module.code === "customer" || module.code === "product" || module.code === "human_resources" || module.code === "sales" ? (
+                {data.modules.map((module) => {
+                  const href = getWorkspaceModuleHref(module);
+                  return href ? (
                     <Link
                       className={styles.moduleTile}
-                      href={module.code === "customer" ? "/customers" : module.code === "product" ? "/products" : module.code === "human_resources" ? "/employees" : "/sales"}
+                      href={href}
                       key={module.id}
                     >
                       <span className={styles.moduleIcon} aria-hidden="true">{moduleInitials(module.code)}</span>
@@ -209,7 +222,7 @@ export default function DashboardPage() {
                       className={styles.moduleTile}
                       type="button"
                       key={module.id}
-                      onClick={() => setModuleNotice(`${module.name} is available once its module screen is implemented.`)}
+                      onClick={() => setModuleNotice(unavailableModuleMessage(module))}
                     >
                       <span className={styles.moduleIcon} aria-hidden="true">{moduleInitials(module.code)}</span>
                       <span>
@@ -218,8 +231,8 @@ export default function DashboardPage() {
                       </span>
                       <span aria-hidden="true">→</span>
                     </button>
-                  )
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className={styles.empty}>

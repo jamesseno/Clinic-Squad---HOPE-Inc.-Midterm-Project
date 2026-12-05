@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2880" height="2160" viewBox="0 0 1440 1080" role="img" aria-labelledby="title desc">
+  <title id="title">Top Products report ranked by Sales Amount</title>
+  <desc id="desc">Static report mockup with synthetic products ranked by descending sales amount. Units sold is shown as a separate measure.</desc>
+  <defs><style>
+    text{font-family:"DM Sans","Segoe UI",Arial,sans-serif;fill:#342a39}.heading{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600}.muted{fill:#786f7b}.inverse{fill:#fffefa}.small{font-size:13px}.body{font-size:16px}.label{font-size:12px;font-weight:700}.line{stroke:#e9e2dd;stroke-width:1}
+  </style></defs>
+  <rect width="1440" height="1080" fill="#faf8f3"/>
+  <rect width="1440" height="72" fill="#fffefa"/>
+  <path d="M0 71.5H1440" class="line"/>
+  <rect x="32" y="14" width="44" height="44" rx="13" fill="#f1eaf2"/>
+  <text x="54" y="47" text-anchor="middle" class="heading" font-size="28" fill="#695172">A</text>
+  <text x="92" y="49" class="heading" font-size="27">HOPE <tspan fill="#b88d53">·</tspan> INSIGHTS</text>
+  <text x="1390" y="42" text-anchor="end" class="small muted">S4 REPORTS · STATIC DESIGN</text>
+
+  <text x="52" y="143" class="heading" font-size="42">Top Products</text>
+  <text x="52" y="173" class="small muted">Read-only · Sales Amount descending · sales totals use complete transactions only</text>
+  <rect x="1062" y="104" width="142" height="52" rx="10" fill="#fffefa" stroke="#e9e2dd" stroke-width="1.5"/>
+  <text x="1133" y="136" text-anchor="middle" class="body" font-weight="700" fill="#695172">Print</text>
+  <rect x="1218" y="104" width="170" height="52" rx="10" fill="#fffefa" stroke="#e9e2dd" stroke-width="1.5"/>
+  <text x="1303" y="136" text-anchor="middle" class="body" font-weight="700" fill="#695172">Save as PDF</text>
+
+  <rect x="52" y="204" width="1336" height="178" rx="13" fill="#fffefa" stroke="#e9e2dd" stroke-width="1.5"/>
+  <text x="80" y="239" class="heading" font-size="25">Filters</text>
+  <text x="80" y="267" class="label">From</text>
+  <rect x="80" y="277" width="310" height="54" rx="8" fill="#fffefa" stroke="#e9e2dd" stroke-width="1.5"/>
+  <text x="98" y="311" class="body">2026-10-01</text>
+  <text x="410" y="267" class="label">To</text>
+  <rect x="410" y="277" width="310" height="54" rx="8" fill="#fffefa" stroke="#e9e2dd" stroke-width="1.5"/>
+  <text x="428" y="311" class="body">2026-12-01</text>
+  <text x="740" y="267" class="label">Top N</text>
+  <rect x="740" y="277" width="180" height="54" rx="8" fill="#fffefa" stroke="#e9e2dd" stroke-width="1.5"/>
+  <text x="758" y="311" class="body">10</text>
+  <rect x="946" y="277" width="144" height="54" rx="9" fill="#695172"/>
+  <text x="1018" y="311" text-anchor="middle" class="body inverse" font-weight="700">Apply</text>
+  <rect x="1106" y="277" width="144" height="54" rx="9" fill="#fffefa" stroke="#e9e2dd" stroke-width="1.5"/>
+  <text x="1178" y="311" text-anchor="middle" class="body" font-weight="700" fill="#695172">Reset</text>
+
+  <rect x="52" y="402" width="1336" height="532" rx="13" fill="#fffefa" stroke="#e9e2dd" stroke-width="1.5"/>
+  <text x="80" y="447" class="heading" font-size="25">Results</text>
+  <text x="80" y="475" class="small muted">Filters applied: 2026-10-01 to 2026-12-01 · Top 10</text>
+  <text x="1360" y="445" text-anchor="end" class="small muted">READ ONLY</text>
+  <text x="1360" y="474" text-anchor="end" class="small" fill="#695172">Authorized report example</text>
+
+  <rect x="80" y="505" width="1280" height="42" rx="6" fill="#faf8f3"/>
+  <text x="96" y="532" class="small muted" font-weight="700">RANK</text>
+  <text x="245" y="532" class="small muted" font-weight="700">PRODUCT</text>
+  <text x="770" y="532" class="small muted" font-weight="700">UNITS SOLD</text>
+  <text x="1038" y="532" class="small muted" font-weight="700">SALES AMOUNT</text>
+
+  <path d="M80 555H1360" class="line"/>
+  <text x="96" y="590" class="body">1</text>
+  <text x="245" y="590" class="body">PRD-014 · Sterile gauze pack</text>
+  <text x="770" y="590" class="body">265</text>
+  <text x="1038" y="590" class="body">$6,360.00</text>
+
+  <path d="M80 619H1360" class="line"/>
+  <text x="96" y="654" class="body">2</text>
+  <text x="245" y="654" class="body">PRD-031 · Adhesive bandage box</text>
+  <text x="770" y="654" class="body">184</text>
+  <text x="1038" y="654" class="body">$2,208.00</text>
+
+  <path d="M80 683H1360" class="line"/>
+  <text x="96" y="718" class="body">3</text>
+  <text x="245" y="718" class="body">PRD-044 · Digital thermometer</text>
+  <text x="770" y="718" class="body">74</text>
+  <text x="1038" y="718" class="body">$1,387.50</text>
+
+  <path d="M80 747H1360" class="line"/>
+  <text x="96" y="782" class="body">4</text>
+  <text x="245" y="782" class="body">PRD-021 · Nitrile gloves · M</text>
+  <text x="770" y="782" class="body">128</text>
+  <text x="1038" y="782" class="body">$1,088.00</text>
+  <path d="M80 811H1360" class="line"/>
+
+  <text x="80" y="849" class="small muted">4 sample products · ranked by sales amount</text>
+  <text x="80" y="879" class="small muted">Example values are synthetic; incomplete sale aggregates remain NULL, not partial sums.</text>
+  <text x="52" y="1020" class="small muted">Illustrative data only · no live report, export, or access behavior is represented.</text>
+</svg>

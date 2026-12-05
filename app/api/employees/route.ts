@@ -1,96 +1,109 @@
 import { NextResponse } from "next/server";
-import { getSprint2ApiContext, mapBusinessDatabaseError } from "@/lib/sprint2-api";
-import type { BusinessRight } from "@/lib/business-access";
+import { hasAnyBusinessRight } from "@/lib/business-access";
+import { getSprint2ApiContext, hasRight, isManager, mapBusinessDatabaseError } from "@/lib/sprint2-api";
+import { employeeListRights } from "@/lib/workspace-navigation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const noStore = { "Cache-Control": "no-store" } as const;
+const noStore = { "Cache-Control": "no-store" };
+
+type EmployeeRow = {
+  empno: string;
+  firstname: string | null;
+  lastname: string | null;
+  is_deleted?: boolean;
+  stamp?: string | null;
+};
+
+type PositionRow = {
+  empno: string;
+  jobcode: string | null;
+  jobdesc: string | null;
+  deptname: string | null;
+};
 
 function fail(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: noStore });
 }
 
+function databaseFailure(error: { code?: string; message?: string }, operation: string) {
+  const mapped = mapBusinessDatabaseError(error, operation);
+  return fail(mapped.error, mapped.status);
+}
+
 export async function GET(request: Request) {
   const context = await getSprint2ApiContext();
   if (!context.ok) return fail(context.error, context.status);
-  if (!["view_employee", "add_employee", "edit_employee", "delete_employee"].some((r) => context.access.rights.has(r as BusinessRight)))
-    return fail("You do not have Employee access.", 403);
+  if (!hasAnyBusinessRight(context.access, employeeListRights)) return fail("You do not have Employee access.", 403);
 
-  const url = new URL(request.url);
-  const includeDeleted = url.searchParams.get("includeDeleted") === "true";
-  if (includeDeleted && !context.access.rights.has("delete_employee" as BusinessRight))
-    return fail("You need the delete-employee right to view deleted employees.", 403);
+  const params = new URL(request.url).searchParams;
+  if ([...params.keys()].some((key) => !["q", "gender", "status"].includes(key) || params.getAll(key).length !== 1)) {
+    return fail("Invalid Employee filters.", 400);
+  }
 
-  const query = (url.searchParams.get("q") ?? "").trim().toLowerCase();
-  const gender = (url.searchParams.get("gender") ?? "").trim();
-  const dept = (url.searchParams.get("dept") ?? "").trim().toUpperCase();
+  const search = (params.get("q") ?? "").trim();
+  if (search.length > 100) return fail("Employee search must be 100 characters or fewer.", 400);
+  const gender = params.get("gender") ?? "";
+  if (gender !== "" && gender !== "F" && gender !== "M") return fail("Choose a valid gender filter.", 400);
 
-  const { data, error } = await context.admin
-    .from("employee")
-    .select("empno, lastname, firstname, gender, birthdate, hiredate, sepdate, is_deleted, stamp")
-    .order("lastname", { ascending: true })
-    .limit(500);
+  const status = params.get("status") ?? "active";
+  if (!["active", "inactive", "all"].includes(status)) return fail("Choose Active, Inactive, or All.", 400);
 
-  if (error) { const m = mapBusinessDatabaseError(error, "employee list"); return fail(m.error, m.status); }
+  const canViewMetadata = isManager(context.access) && hasRight(context, "delete_employee");
+  const canViewDeleted = canViewMetadata;
+  if (status !== "active" && !canViewDeleted) return fail("You cannot view inactive employees.", 403);
 
-  // Fetch current job per employee.
-  const { data: jh } = await context.admin
-    .from("employee_current_job")
-    .select("empno, jobcode, jobdesc, deptcode, deptname, salary, effdate");
+  let employeeData: EmployeeRow[] | null;
+  if (canViewMetadata) {
+    let query = context.admin.from("employee").select("empno, firstname, lastname, is_deleted, stamp").order("empno", { ascending: true });
+    if (status !== "all") query = query.eq("is_deleted", status === "inactive");
+    if (gender) query = query.eq("gender", gender);
+    const { data, error } = await query;
+    if (error) return databaseFailure(error, "employee list");
+    employeeData = (data ?? []) as unknown as EmployeeRow[];
+  } else {
+    let query = context.admin.from("employee").select("empno, firstname, lastname").order("empno", { ascending: true }).eq("is_deleted", false);
+    if (gender) query = query.eq("gender", gender);
+    const { data, error } = await query;
+    if (error) return databaseFailure(error, "employee list");
+    employeeData = (data ?? []) as unknown as EmployeeRow[];
+  }
 
-  const jobByEmp = new Map((jh ?? []).map((j: { empno: string; jobcode: string; jobdesc: string; deptcode: string | null; deptname: string | null; salary: number | null; effdate: string }) => [j.empno, j]));
-
-  const canViewSalary = context.access.rights.has("view_job_history" as BusinessRight);
-
-  let employees = (data ?? []).filter((row) => {
-    if (!includeDeleted && row.is_deleted) return false;
-    if (!query) return true;
-    return [row.empno, row.lastname, row.firstname].some((v) => v?.toLowerCase().includes(query));
+  const filteredEmployees = employeeData.filter((employee) => {
+    if (!search) return true;
+    const needle = search.toLocaleLowerCase();
+    return `${employee.empno} ${employee.firstname ?? ""} ${employee.lastname ?? ""}`.toLocaleLowerCase().includes(needle);
   });
 
-  if (gender) employees = employees.filter((e) => e.gender === gender);
+  const employeeNumbers = filteredEmployees.map((employee) => employee.empno);
+  let positionData: PositionRow[] = [];
+  if (employeeNumbers.length > 0) {
+    const { data, error } = await context.admin
+      .from("employee_current_position")
+      .select("empno, jobcode, jobdesc, deptname")
+      .in("empno", employeeNumbers);
+    if (error) return databaseFailure(error, "employee current-position list");
+    positionData = (data ?? []) as PositionRow[];
+  }
 
-  const result = employees.map((e) => {
-    const job = jobByEmp.get(e.empno);
+  const positions = new Map(positionData.map((position) => [position.empno, position]));
+  const employees = filteredEmployees.map((employee) => {
+    const currentPosition = positions.get(employee.empno);
     return {
-      ...e,
-      currentJob: job ? {
-        jobcode: job.jobcode,
-        jobdesc: job.jobdesc,
-        deptcode: job.deptcode,
-        deptname: job.deptname,
-        salary: canViewSalary ? job.salary : null,
-        effdate: job.effdate,
-      } : null,
+      empno: employee.empno,
+      firstname: employee.firstname,
+      lastname: employee.lastname,
+      currentJob: currentPosition?.jobdesc ?? currentPosition?.jobcode ?? null,
+      department: currentPosition?.deptname ?? null,
+      ...(canViewMetadata ? { is_deleted: employee.is_deleted, stamp: employee.stamp } : {}),
     };
   });
 
-  if (dept) {
-    // filter by current department
-    const filtered = result.filter((e) => e.currentJob?.deptcode === dept);
-    return NextResponse.json(
-      { employees: filtered, permissions: perms(context) },
-      { headers: noStore },
-    );
-  }
-
-  return NextResponse.json(
-    { employees: result, permissions: perms(context) },
-    { headers: noStore },
-  );
-}
-
-function perms(context: { access: { rights: ReadonlySet<BusinessRight> } }) {
-  return {
-    add: context.access.rights.has("add_employee" as BusinessRight),
-    edit: context.access.rights.has("edit_employee" as BusinessRight),
-    delete: context.access.rights.has("delete_employee" as BusinessRight),
-    canViewDeleted: context.access.rights.has("delete_employee" as BusinessRight),
-    canRestore: context.access.rights.has("delete_employee" as BusinessRight),
-    canViewSalary: context.access.rights.has("view_job_history" as BusinessRight),
-    canManageJobHistory: context.access.rights.has("add_job_history" as BusinessRight),
-  };
+  return NextResponse.json({
+    employees,
+    permissions: { canViewMetadata, canViewDeleted },
+  }, { headers: noStore });
 }
 
 export async function POST(request: Request) {
@@ -99,8 +112,9 @@ export async function POST(request: Request) {
 
   const context = await getSprint2ApiContext();
   if (!context.ok) return fail(context.error, context.status);
-  if (!context.access.rights.has("add_employee" as BusinessRight)) return fail("You cannot add employees.", 403);
+  if (!hasRight(context, "add_employee")) return fail("You cannot add employees.", 403);
 
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return fail("Request body must be an object.", 400);
   const body = payload as Record<string, unknown>;
   const empno = typeof body.empno === "string" ? body.empno.trim().toUpperCase() : "";
   const lastname = typeof body.lastname === "string" ? body.lastname.trim() : "";
@@ -117,7 +131,7 @@ export async function POST(request: Request) {
   const { data, error } = await context.session
     .from("employee")
     .insert({ empno, lastname, firstname, gender, birthdate, hiredate })
-    .select("empno, lastname, firstname, gender, birthdate, hiredate, sepdate, is_deleted, stamp")
+    .select("empno, lastname, firstname, gender, hiredate, sepdate")
     .single();
 
   if (error) { const m = mapBusinessDatabaseError(error, "employee creation"); return fail(m.error, m.status); }
