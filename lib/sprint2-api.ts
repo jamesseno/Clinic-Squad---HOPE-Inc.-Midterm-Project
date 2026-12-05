@@ -62,12 +62,10 @@ export function mapBusinessDatabaseError(
   error: { code?: string; message?: string },
   operation: string,
 ) {
-  // PostgREST returns PGRST205 when a table is not in its schema cache. That
-  // means the database has not had the business migrations applied yet, which
-  // is an environment problem rather than a bad request.
-  if (error.code === "PGRST205") {
+  // Missing tables and RPCs mean migrations or the PostgREST schema cache are not ready.
+  if (error.code === "PGRST202" || error.code === "PGRST205") {
     console.error(
-      `Sprint 2 ${operation} failed: a required table is missing. Apply the Supabase migrations (see supabase/README.md).`,
+      `Sprint 2 ${operation} failed: a required database object is missing from the PostgREST schema cache. Apply the Supabase migrations (see supabase/README.md).`,
     );
     return {
       status: 503,
