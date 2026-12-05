@@ -130,6 +130,9 @@ export async function getBusinessAccess(
     }
 
     const businessCodes = new Set<BusinessRight>([
+      "add_job",
+      "edit_job",
+      "delete_job",
       "add_customer",
       "edit_customer",
       "delete_customer",

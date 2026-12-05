@@ -1,0 +1,55 @@
+.heading {
+  flex-wrap: wrap;
+}
+
+.heading button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.heading button,
+.form button,
+.form input,
+.catalog button,
+.catalog input,
+.catalog select {
+  min-height: 44px;
+}
+
+@media (max-width: 760px) {
+  .catalog table,
+  .catalog tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .catalog thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .catalog tr {
+    display: block;
+    padding: 12px;
+    border-bottom: 1px solid #e7e4ec;
+  }
+
+  .catalog td,
+  .catalog th[scope="row"] {
+    display: grid;
+    grid-template-columns: 90px minmax(0, 1fr);
+    gap: 12px;
+    padding: 8px;
+    border: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .catalog [data-label]::before {
+    content: attr(data-label);
+    font-weight: 600;
+  }
+}
