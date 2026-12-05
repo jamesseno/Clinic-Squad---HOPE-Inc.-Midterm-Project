@@ -321,6 +321,11 @@
   font-size: 12px;
 }
 
+.lifecycleButton {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 .primary:disabled,
 .secondary:disabled,
 .danger:disabled,

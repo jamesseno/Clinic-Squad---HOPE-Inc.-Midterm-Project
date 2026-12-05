@@ -37,6 +37,11 @@ export interface SaleHeaderInput {
   empno: string;
 }
 
+export interface SaleDetailInput {
+  prodcode: string;
+  quantity: string | null;
+}
+
 function getRecord(payload: unknown): Record<string, unknown> | null {
   return typeof payload === "object" && payload !== null && !Array.isArray(payload)
     ? (payload as Record<string, unknown>)
@@ -228,4 +233,36 @@ export function validateSaleHeaderInput(payload: unknown): ValidationResult<Sale
   if (Object.keys(fieldErrors).length > 0) return failure(fieldErrors);
 
   return { ok: true, value: { salesdate, custno, empno } };
+}
+
+export function validateSaleDetailInput(payload: unknown): ValidationResult<SaleDetailInput> {
+  const record = getRecord(payload);
+  if (!record || !hasOnlyKeys(record, ["prodcode", "quantity"])) {
+    return failure({ form: "Invalid sale detail data." });
+  }
+
+  const fieldErrors: Record<string, string> = {};
+  const prodcode = readText(record, "prodcode", 6, fieldErrors).toUpperCase();
+  if (prodcode && !/^[A-Z0-9_-]{1,6}$/.test(prodcode)) {
+    fieldErrors.prodcode = "Use up to 6 letters, numbers, hyphens, or underscores.";
+  }
+
+  const rawQuantity = record.quantity;
+  let quantity: string | null = null;
+  if (rawQuantity === null) {
+    quantity = null;
+  } else if (typeof rawQuantity === "string" || typeof rawQuantity === "number") {
+    quantity = String(rawQuantity).trim();
+    if (quantity.startsWith(".")) quantity = "0" + quantity;
+    if (!/^(?:\d+|\d*\.\d{1,2})$/.test(quantity)) {
+      fieldErrors.quantity = "Enter a non-negative quantity with no more than 2 decimal places, or leave it blank.";
+    } else if (Number(quantity) > 99999999.99) {
+      fieldErrors.quantity = "Quantity must be no greater than 99,999,999.99.";
+    }
+  } else {
+    fieldErrors.quantity = "Enter a non-negative quantity with no more than 2 decimal places, or leave it blank.";
+  }
+
+  if (Object.keys(fieldErrors).length > 0) return failure(fieldErrors);
+  return { ok: true, value: { prodcode, quantity } };
 }

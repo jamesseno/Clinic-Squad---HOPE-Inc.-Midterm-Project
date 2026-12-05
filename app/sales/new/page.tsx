@@ -31,6 +31,7 @@ interface SaleResponse {
     custno: string;
     empno: string;
   };
+  permissions?: { canOpenDetail?: boolean };
   error?: string;
   fieldErrors?: Record<string, string>;
 }
@@ -64,6 +65,7 @@ export default function NewSalePage() {
   const [custno, setCustno] = useState("");
   const [empno, setEmpno] = useState("");
   const [transactionNo, setTransactionNo] = useState<string | null>(null);
+  const [canOpenDetail, setCanOpenDetail] = useState(false);
   const [customerLoading, setCustomerLoading] = useState(true);
   const [employeeLoading, setEmployeeLoading] = useState(false);
   const [customerLoadingMore, setCustomerLoadingMore] = useState(false);
@@ -310,6 +312,7 @@ export default function NewSalePage() {
         return;
       }
       setTransactionNo(body.sale.transno);
+      setCanOpenDetail(body.permissions?.canOpenDetail ?? false);
       setNotice("Sale " + body.sale.transno + " created.");
     } catch {
       setError("Could not reach the sales service.");
@@ -331,6 +334,7 @@ export default function NewSalePage() {
     setEmployeeLoadingMore(false);
     setEmployeeAnnouncement("");
     setTransactionNo(null);
+    setCanOpenDetail(false);
     setNotice(null);
     setError(null);
   }
@@ -567,9 +571,20 @@ export default function NewSalePage() {
               Cancel
             </button>
             {transactionNo ? (
-              <button className={styles.primary} type="button" onClick={resetForm}>
-                Create another sale
-              </button>
+              <>
+                {canOpenDetail && (
+                  <button
+                    className={styles.primary}
+                    type="button"
+                    onClick={() => router.push("/sales/" + encodeURIComponent(transactionNo))}
+                  >
+                    Open Sale Detail
+                  </button>
+                )}
+                <button className={styles.secondary} type="button" onClick={resetForm}>
+                  Create another sale
+                </button>
+              </>
             ) : (
               <button
                 className={styles.primary}
