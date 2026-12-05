@@ -19,24 +19,23 @@ Supabase migration files are in `supabase/migrations/` and are applied in timest
 - `20261125090000_s3_employee_current_position.sql` adds a server-only view for each employee's latest effective job and department, including soft-deleted employees; employees without eligible history remain in the result.
 - `20261125100000_s3_job_history_effective_date_unique.sql` prevents duplicate active job-history rows for the same employee and effective date.
 - `20261121_audit_user_jwt_actor.sql` attributes audit rows to the signed-in Supabase Auth user.
+- `20261130100849_audit_trigger_security.sql` moves the privileged audit trigger into `app_private`, secures actor attribution, and prevents direct audit writes.
+- `20261130103007_active_view_access.sql` makes Sprint 2 active views use caller RLS and grants the API roles read-only access.
+- `20261130111229_child_check_security.sql` moves the shared soft-delete child guard into `app_private` so it can enforce relationships across table RLS boundaries without exposing child tables to callers.
 
-## Applying everything through the SQL Editor
+## Fresh-install SQL bundle (not an upgrade path)
 
-When the Supabase CLI cannot reach the project (for example, no database
-password or access token is available), bundle every migration and the seed into
-one file and paste it into the dashboard:
+`npm run db:bundle` writes `supabase/hosted-setup.generated.sql` (git-ignored),
+containing every migration and the seed. The base migration drops and recreates
+HOPE tables, and the bundle does not record migration versions in
+`supabase_migrations.schema_migrations`. Use it only with a disposable database
+that contains no HOPE tables or data. Never paste it into a shared or hosted
+project, and do not use it to upgrade an existing database.
 
-```powershell
-npm run db:bundle
-```
-
-This writes `supabase/hosted-setup.generated.sql` (git-ignored). Open **SQL
-Editor** in the Supabase dashboard, paste the whole file, and run it once
-against a project that has no HOPE business tables yet. It applies the
-migrations in timestamp order and then the seed. Because the seed converges on
-rerun, running the bundle twice is safe for the catalogue, but the base
-migration is not idempotent, so do not run it against a database that already
-has the business tables.
+For an existing migration-managed Supabase project, apply reviewed migration
+files through the Supabase CLI workflow. Direct schema edits in SQL Editor or
+Table Editor bypass migration history and can make a later `db push` fail with
+sync errors; see [Supabase migration guidance](https://supabase.com/docs/guides/deployment/database-migrations).
 
 `seed.sql` is configured as the Supabase seed file. It converges on rerun: it upserts the five core modules, three default roles, and the exact 36-right catalogue, prunes stale default-role grants, and inserts the fictional `D92*` HR demo fixtures. Birth dates are omitted and salary values are synthetic. Individual `user_permission` rows are never modified by the seed.
 
@@ -164,6 +163,12 @@ npx --yes supabase@latest db push --remote
 
 Both commands change the hosted database. Do not run them until migrations have been reviewed and approved.
 
+Before an approved push, check the exact linked project and compare local and
+remote migration history with `npx --yes supabase@latest migration list --remote`;
+use `npx --yes supabase@latest db push --dry-run --remote` to inspect the pending
+change set. Supabase CLI v3 targets local by default and requires `--remote` for
+hosted operations; do not use `--yes` for a human-reviewed push.
+
 Never commit access tokens, database passwords, or other credentials.
 
 ## Running the database tests
@@ -182,11 +187,52 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/s1_dba_06_audit_user_t
 
 | Test file | Covers |
 |---|---|
-| `s1_dba_06_audit_user_test.sql` | `audit_user()` / `audit_log.action_by` record the logged-in user (S1-DBA-06) |
+| `s1_dba_06_audit_user_test.sql` | Audit actor attribution and direct-write restrictions (S1-DBA-06) |
 | `s1_dev_07_user_rights_audit_test.sql` | Per-user rights grants, revocations, restores, and their audit rows (S1-DEV-07) |
 | `s2_customer_product_access_test.sql` | Customer/Product/Price rights, RLS denial, soft delete and restore, price-as-of (Sprint 2) |
 | `s3_employee_current_position_test.sql` | Latest eligible job/department, deleted/future history exclusion, soft-deleted employees, employees without history, browser-role denial, and service-role access (Sprint 3) |
 | `s3_job_history_effective_date_test.sql` | Unique active employee/effective-date pairs while retaining out-of-order historical entries (Sprint 3) |
+| `s3_dba08_jobhistory_crud_rpc_test.sql` | Protected Job History writes, status-aware reads, rights, parent states, and salary-only updates (S3-DBA-08) |
+| `s4_dba_06_child_check_race_test.py` | Child writes racing parent soft-deletes, reparenting, and transaction-isolation behavior (S4-DBA-06) |
+
+The S4-DBA-06 test is a separate local concurrency test, not a rollback-only
+SQL test. It requires the combined Sprint 3 HR and Sprint 4 Sales authorization
+migrations plus the child-check migrations. Use a fresh local PostgreSQL 17
+database whose name ends in `_child_race_test` and whose database comment is
+`Disposable S4-DBA-06 child-check race database`. The test verifies that the
+server is local, creates persistent fixture rows, and refuses databases with
+existing fixture keys; discard the database after the run. Set `PGHOST`,
+`PGPORT`, `PGUSER`, and `PGDATABASE` to that disposable local database, then
+run `python3 supabase/tests/s4_dba_06_child_check_race_test.py`.
+
+## Audit log writes
+
+The database audit trigger is an internal `SECURITY DEFINER` function in
+`app_private`. API roles cannot append, edit, delete, or truncate audit rows
+directly. Client read policy and any redacted audit view are handled separately
+by the Sprint 4 audit-read task; do not grant direct snapshot-column access to
+browser clients.
+
+## Backup and restore rehearsal
+
+Before a hosted migration, verify the exact target's available backup or
+point-in-time recovery path and rehearse recovery in a separate project or
+disposable database. A restore replaces database state; never test it against
+the source project. Supabase's [backup guide](https://supabase.com/docs/guides/platform/backups)
+describes managed backups and restore behavior.
+
+For a local PostgreSQL dump/restore rehearsal, keep connection strings outside
+tracked files and restore to a newly created empty database:
+
+```bash
+pg_dump --format=custom --file=hope-backup.dump "$SOURCE_DATABASE_URL"
+createdb --maintenance-db "$RESTORE_ADMIN_URL" hope_restore
+pg_restore --exit-on-error --no-owner --dbname="$RESTORE_DATABASE_URL" hope-backup.dump
+```
+
+After restore, compare schema objects and representative business-row counts
+with the source. This validates logical dump/restore on PostgreSQL; it does not
+prove the hosted project's backup availability, retention, or restore readiness.
 
 ## HR table access regression (#266)
 
@@ -226,9 +272,12 @@ access is outside #266 and remains owned by #56/#68/#244.
 
 1. `app.username`, but only for trusted SQL sessions (never for the `anon` or
    `authenticated` API roles, so a browser client cannot spoof the actor).
-2. `app_user.username` for the JWT subject, once that table exists.
+2. `app_user.username` for the JWT subject only on legacy schemas that contain
+   that column; the current `app_user` schema does not.
 3. The JWT `email` claim of the logged-in Supabase Auth user.
 4. The JWT `sub` claim (the auth user id).
-5. `session_user`, for psql, migrations, and the service role.
+5. `session_user`, when no JWT identity is available.
 
-The result is capped at 50 characters to fit `audit_log.action_by`.
+The active request role is retained when the trigger runs as a privileged
+function, so API roles cannot use `app.username` as an audit identity. The
+result is capped at 50 characters to fit `audit_log.action_by`.

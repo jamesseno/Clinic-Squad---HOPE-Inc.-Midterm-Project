@@ -17,6 +17,8 @@
 --   8     an email longer than action_by's 50 characters cannot break a write
 --   9     an untrusted API role cannot spoof the actor via app.username
 --   10-11 the function never returns NULL and stamp always fits its column
+--   12    app.username remains untrusted inside a SECURITY DEFINER context
+--   13    API roles cannot modify audit_log directly
 -- =====================================================================
 
 BEGIN;
@@ -182,6 +184,72 @@ SELECT pg_temp.check(
     'stamp stays within VARCHAR(100) even with a very long actor',
     length(audit_stamp('EDIT')) <= 100,
     format('stamp length=%s, stamp=%s', length(audit_stamp('EDIT')), audit_stamp('EDIT')));
+
+-- 12. A privileged trigger must still respect the active request role -----
+CREATE OR REPLACE FUNCTION pg_temp.audit_user_under_definer()
+RETURNS TEXT
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+    SELECT public.audit_user()
+$$;
+
+DO $$
+DECLARE
+    v_actor  TEXT;
+    v_exists BOOLEAN;
+BEGIN
+    SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') INTO v_exists;
+
+    IF NOT v_exists THEN
+        PERFORM pg_temp.check(12,
+            'app.username cannot spoof the actor inside a definer context',
+            TRUE, 'skipped: role authenticated does not exist on this database');
+        RETURN;
+    END IF;
+
+    PERFORM set_config('role', 'authenticated', true);
+    PERFORM set_config('request.jwt.claims',
+        '{"sub":"44444444-4444-4444-8444-444444444444","email":"qa.definer@hope.example","role":"authenticated"}', true);
+    PERFORM set_config('app.username', 'spoofed.by.client', true);
+    v_actor := pg_temp.audit_user_under_definer();
+    PERFORM set_config('role', session_user, true);
+
+    PERFORM pg_temp.check(
+        12,
+        'app.username cannot spoof the actor inside a definer context',
+        v_actor = 'qa.definer@hope.example',
+        format('audit_user()=%s', v_actor));
+END;
+$$;
+
+SELECT pg_temp.check(
+    13,
+    'API roles cannot write audit rows directly',
+    NOT has_table_privilege('anon', 'public.audit_log', 'INSERT')
+    AND NOT has_table_privilege('anon', 'public.audit_log', 'UPDATE')
+    AND NOT has_table_privilege('anon', 'public.audit_log', 'DELETE')
+    AND NOT has_table_privilege('anon', 'public.audit_log', 'TRUNCATE')
+    AND NOT has_table_privilege('anon', 'public.audit_log', 'REFERENCES')
+    AND NOT has_table_privilege('anon', 'public.audit_log', 'TRIGGER')
+    AND NOT has_table_privilege('anon', 'public.audit_log', 'MAINTAIN')
+    AND NOT has_table_privilege('authenticated', 'public.audit_log', 'INSERT')
+    AND NOT has_table_privilege('authenticated', 'public.audit_log', 'UPDATE')
+    AND NOT has_table_privilege('authenticated', 'public.audit_log', 'DELETE')
+    AND NOT has_table_privilege('authenticated', 'public.audit_log', 'TRUNCATE')
+    AND NOT has_table_privilege('authenticated', 'public.audit_log', 'REFERENCES')
+    AND NOT has_table_privilege('authenticated', 'public.audit_log', 'TRIGGER')
+    AND NOT has_table_privilege('authenticated', 'public.audit_log', 'MAINTAIN')
+    AND NOT has_table_privilege('service_role', 'public.audit_log', 'INSERT')
+    AND NOT has_table_privilege('service_role', 'public.audit_log', 'UPDATE')
+    AND NOT has_table_privilege('service_role', 'public.audit_log', 'DELETE')
+    AND NOT has_table_privilege('service_role', 'public.audit_log', 'TRUNCATE')
+    AND NOT has_table_privilege('service_role', 'public.audit_log', 'REFERENCES')
+    AND NOT has_table_privilege('service_role', 'public.audit_log', 'TRIGGER')
+    AND NOT has_table_privilege('service_role', 'public.audit_log', 'MAINTAIN'),
+    'API roles have no direct DML, trigger, reference, or maintenance grants.'
+);
 
 -- Report ---------------------------------------------------------------
 DO $$

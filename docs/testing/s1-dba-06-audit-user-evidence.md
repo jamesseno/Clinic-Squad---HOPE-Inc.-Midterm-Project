@@ -30,8 +30,8 @@ already verifies, first match wins:
 1. `app.username` — explicit override, **only** for trusted SQL sessions
    (`anon` and `authenticated` are excluded, so a browser client cannot forge
    the audit trail).
-2. `app_user.username` for the JWT subject, once the S1-DBA-03 table exists
-   (RLS shows a user their own row, which is the row being looked up).
+2. `app_user.username` for the JWT subject only on legacy schemas that have
+   that column. The current `app_user` schema does not.
 3. The JWT `email` claim — the logged-in Supabase Auth user.
 4. The JWT `sub` claim — the auth user id.
 5. `session_user` — psql, migrations, service role without a JWT.
@@ -92,9 +92,9 @@ NOTICE: S1-DBA-06: all 11 tests passed
 ### Other checks
 
 * **Idempotent** — the migration was applied twice in a row with no error.
-* **`app_user` mapping** — with a simulated `app_user(id, username)` row, the
-  same request returned `hope.admin` in both `audit_user()` and
-  `audit_log.action_by`, confirming the S1-DBA-03 branch works.
+* **Legacy `app_user` mapping** — an earlier synthetic check used an
+  `app_user(id, username)` schema. That column is not in the current schema;
+  the current forward migration treats the lookup as optional.
 * **Column widths** — `audit_log.action_by = varchar(50)` (unchanged),
   `stamp = varchar(100)` (widened).
 * **Read views** — the 10 `<table>_active` views were dropped and recreated to
@@ -130,10 +130,22 @@ npx --yes supabase@latest db push --remote
 
 ## Notes and limits
 
-* `app.username` is deliberately unavailable to `anon`/`authenticated`. A
-  client-callable setter would be an audit-trail forgery vector.
-* The `app_user.username` lookup depends on RLS letting a user read their own
-  row. If that policy is missing, the audit trail falls back to the email, which
-  is still the correct person.
+* `app.username` is deliberately ignored for `anon`/`authenticated`, including
+  inside the privileged row trigger. A client-callable setter would be an
+  audit-trail forgery vector.
+* The current schema has no `app_user.username`; the optional legacy lookup
+  falls back to JWT email or subject when the column is absent.
 * `audit_log.action_by` remains `VARCHAR(50)`, so an unusually long email is
   truncated there. The `stamp` column keeps a separate 50-character cap.
+
+## Follow-up hardening — 2026-11-30
+
+On a fresh disposable PostgreSQL 17.11 replay of the current main-based
+migrations and seed, the updated tests passed: S1-DBA-06 13/13, S1-DEV-07
+14/14, and Sprint 2 access 10/10. After replay, I applied broad test-only ACLs
+to `audit_log` and the S2 active views, then reapplied the relevant forward
+migrations. This simulated an existing database with broad default grants and
+verified those migrations revoke audit writes and active-view mutations. The
+S2 test also exercises authenticated audit attribution, caller RLS on active
+views, and parent soft-delete checks. No hosted database or migration push was
+used.
