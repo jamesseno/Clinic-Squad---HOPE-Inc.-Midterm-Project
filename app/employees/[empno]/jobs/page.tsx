@@ -22,7 +22,7 @@ export default async function EmployeeJobHistoryPage({ params }: RouteProps) {
 
   const { data: employee, error: employeeError } = await context.admin
     .from("employee")
-    .select("empno, is_deleted")
+    .select("empno, is_deleted, sepdate")
     .eq("empno", empno)
     .maybeSingle();
   if (employeeError) {
@@ -30,6 +30,8 @@ export default async function EmployeeJobHistoryPage({ params }: RouteProps) {
     notFound();
   }
   if (!employee) notFound();
+  const canViewEmployeeMetadata = isManager(context.access) && hasRight(context, "delete_employee");
+  if (!canViewEmployeeMetadata && (employee.is_deleted || employee.sepdate)) notFound();
   const employeeIsActive = !employee.is_deleted;
 
   const permissions = {
@@ -38,7 +40,7 @@ export default async function EmployeeJobHistoryPage({ params }: RouteProps) {
     edit: employeeIsActive && hasRight(context, "edit_job_history"),
     delete: hasRight(context, "delete_job_history"),
     canViewDeleted: isManager(context.access),
-    canRestore: employeeIsActive && isManager(context.access) && hasRight(context, "delete_job_history"),
+    canRestore: !employee.is_deleted && isManager(context.access) && hasRight(context, "delete_job_history"),
   };
   if (!Object.values(permissions).some(Boolean)) notFound();
 

@@ -58,6 +58,21 @@ async function successWithReadback(context: Sprint2ApiContext, key: { empno: str
   return NextResponse.json({ jobHistory: data }, { headers: noStore });
 }
 
+async function employeeHistoryVisibility(context: Sprint2ApiContext, empno: string) {
+  const { data: employee, error } = await context.admin
+    .from("employee")
+    .select("empno, is_deleted, sepdate")
+    .eq("empno", empno)
+    .maybeSingle();
+  if (error) return { visible: false as const, error: databaseFailure(error, "Job History Employee lookup") };
+  const canViewEmployeeMetadata = isManager(context.access) && hasRight(context, "delete_employee");
+  if (!employee) return { visible: false as const, error: fail("Employee not found.", 404) };
+  return {
+    visible: true as const,
+    canRead: canViewEmployeeMetadata || (!employee.is_deleted && !employee.sepdate),
+  };
+}
+
 export async function PATCH(request: Request, route: RouteContext) {
   const context = await getSprint2ApiContext();
   if (!context.ok) return fail(context.error, context.status);
@@ -65,6 +80,8 @@ export async function PATCH(request: Request, route: RouteContext) {
 
   const key = await entryKey(route);
   if (!key) return fail("Job History entry key is invalid.", 400);
+  const employeeVisibility = await employeeHistoryVisibility(context, key.empno);
+  if (!employeeVisibility.visible) return employeeVisibility.error;
   let body: unknown;
   try { body = await request.json(); } catch { return fail("Request body must be valid JSON.", 400); }
 
@@ -78,7 +95,9 @@ export async function PATCH(request: Request, route: RouteContext) {
       p_salary: salary,
     });
     if (error) return databaseFailure(error, "Job History salary update");
-    if (!hasRight(context, "view_job_history")) return NextResponse.json({ success: true }, { headers: noStore });
+    if (!hasRight(context, "view_job_history") || !employeeVisibility.canRead) {
+      return NextResponse.json({ success: true }, { headers: noStore });
+    }
     return successWithReadback(context, key);
   }
 
@@ -98,6 +117,7 @@ export async function PATCH(request: Request, route: RouteContext) {
     p_deptcode: draft.deptcode,
   });
   if (error) return databaseFailure(error, "Job History update");
+  if (!employeeVisibility.canRead) return NextResponse.json({ success: true }, { headers: noStore });
   return successWithReadback(context, { empno: key.empno, jobcode: draft.jobcode, effdate: draft.effdate });
 }
 

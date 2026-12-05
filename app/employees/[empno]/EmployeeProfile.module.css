@@ -1,0 +1,70 @@
+.profile {
+  margin-bottom: 20px;
+  padding: 22px;
+  border: 1px solid #e7e4ec;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.profile h2 {
+  margin: 0;
+  color: #25232d;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 14px 24px;
+  margin: 18px 0 0;
+}
+
+.details > div {
+  min-width: 0;
+}
+
+.details dt {
+  color: #777283;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.details dd {
+  margin: 5px 0 0;
+  color: #25232d;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.personalHeading {
+  margin-top: 24px !important;
+}
+
+.assignment {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  color: #25232d;
+  font-size: 14px;
+}
+
+.assignment span,
+.assignment time {
+  color: #777283;
+}
+
+.errorState {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 560px) {
+  .profile {
+    padding: 18px;
+  }
+}
