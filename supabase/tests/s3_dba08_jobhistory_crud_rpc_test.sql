@@ -47,7 +47,8 @@ INSERT INTO auth.users(id, email) VALUES
     ('eeeeeeee-0241-4000-8000-000000000054','rpc-view@hope.example'),
     ('eeeeeeee-0241-4000-8000-000000000055','rpc-delete@hope.example'),
     ('eeeeeeee-0241-4000-8000-000000000056','rpc-parent-delete@hope.example'),
-    ('eeeeeeee-0241-4000-8000-000000000057','rpc-edit-no-view@hope.example');
+    ('eeeeeeee-0241-4000-8000-000000000057','rpc-edit-no-view@hope.example'),
+    ('eeeeeeee-0241-4000-8000-000000000058','rpc-admin-view@hope.example');
 
 INSERT INTO public.app_user(id, email, first_name, last_name, role_id, account_status)
 SELECT u.id, u.email, 'RPC', 'Test', r.role_id, 'active'
@@ -60,7 +61,8 @@ WHERE u.id IN (
     'eeeeeeee-0241-4000-8000-000000000054',
     'eeeeeeee-0241-4000-8000-000000000055',
     'eeeeeeee-0241-4000-8000-000000000056',
-    'eeeeeeee-0241-4000-8000-000000000057'
+    'eeeeeeee-0241-4000-8000-000000000057',
+    'eeeeeeee-0241-4000-8000-000000000058'
 ) AND r.role_code = 'user';
 
 INSERT INTO public.user_permission(user_id, right_id)
@@ -75,7 +77,8 @@ FROM (VALUES
     ('eeeeeeee-0241-4000-8000-000000000056'::uuid, 'delete_job'),
     ('eeeeeeee-0241-4000-8000-000000000056'::uuid, 'delete_employee'),
     ('eeeeeeee-0241-4000-8000-000000000056'::uuid, 'delete_department'),
-    ('eeeeeeee-0241-4000-8000-000000000057'::uuid, 'edit_job_history')
+    ('eeeeeeee-0241-4000-8000-000000000057'::uuid, 'edit_job_history'),
+    ('eeeeeeee-0241-4000-8000-000000000058'::uuid, 'view_job_history')
 ) AS v(user_id, right_code)
 JOIN public.rights_catalog AS rc
   ON rc.right_code = v.right_code
@@ -89,6 +92,10 @@ INSERT INTO public.job(jobcode, jobdesc) VALUES
 INSERT INTO public.employee(empno, lastname, firstname, gender, hiredate)
 VALUES ('R9301', 'RPC', 'Test', 'F', DATE '2020-01-01'),
        ('R9302', 'RPC', 'Inactive', 'F', DATE '2020-01-01');
+INSERT INTO public.employee(empno, lastname, firstname, gender, hiredate, sepdate)
+VALUES ('R9303', 'RPC', 'Separated', 'F', DATE '2020-01-01', DATE '2025-01-31');
+INSERT INTO public.jobhistory(empno, jobcode, effdate, salary, deptcode)
+VALUES ('R9303', 'R931', DATE '2020-01-01', 45000, 'R93');
 INSERT INTO public.department(deptcode, deptname) VALUES ('R94', 'Inactive RPC Test');
 
 SELECT pg_temp.expect(
@@ -124,6 +131,19 @@ SELECT pg_temp.expect(
         to_regprocedure('public.insert_job_history(character varying,character varying,date,numeric,character varying)'),
         to_regprocedure('public.update_job_history(character varying,character varying,date,character varying,date,numeric,character varying)')
       )$$,
+    'true'
+);
+SELECT pg_temp.expect(
+    'Employee history visibility helper is fixed-path and unavailable to anon/service_role',
+    $$SELECT (
+        p.prosecdef
+        AND p.proconfig @> ARRAY['search_path=""']
+        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+        AND NOT has_function_privilege('service_role', p.oid, 'EXECUTE')
+    )::text
+      FROM pg_catalog.pg_proc AS p
+      WHERE p.oid = to_regprocedure('app_private.can_view_job_history_employee(character varying)')$$,
     'true'
 );
 
@@ -283,6 +303,14 @@ SELECT pg_temp.expect('latest eligible assignment reflects full edit',
     $$SELECT jobcode||':'||salary::text FROM public.employee_current_job WHERE empno='R9301'$$,
     'R932:52000.00'
 );
+SELECT pg_temp.actor('eeeeeeee-0241-4000-8000-000000000054');
+SELECT pg_temp.expect(
+    'authorized history viewer can read current assignment salary through the invoker view',
+    $$SELECT count(*)::text FROM public.employee_current_job
+      WHERE empno='R9301' AND jobcode='R932' AND salary=52000$$,
+    '1'
+);
+RESET ROLE;
 
 -- A deleted Job cannot be selected for a new assignment or edit.
 -- The owner applies archive fixtures while retaining the authorized actor in
@@ -387,6 +415,29 @@ SELECT pg_temp.expect(
     END$$$sql$,
     NULL,
     '55000'
+);
+RESET ROLE;
+
+SELECT pg_temp.actor('eeeeeeee-0241-4000-8000-000000000054');
+SELECT pg_temp.expect(
+    'View Job History cannot read a separated Employee history row',
+    $$SELECT count(*)::text FROM public.jobhistory WHERE empno='R9303'$$,
+    '0'
+);
+SELECT pg_temp.expect(
+    'View Job History cannot resolve a separated current assignment',
+    $$SELECT count(*)::text FROM public.employee_current_job WHERE empno='R9303'$$,
+    '0'
+);
+RESET ROLE;
+UPDATE public.app_user
+SET role_id = (SELECT role_id FROM public.app_role WHERE role_code = 'admin')
+WHERE id = 'eeeeeeee-0241-4000-8000-000000000058';
+SELECT pg_temp.actor('eeeeeeee-0241-4000-8000-000000000058');
+SELECT pg_temp.expect(
+    'Admin retains access to a separated Employee history row',
+    $$SELECT count(*)::text FROM public.jobhistory WHERE empno='R9303'$$,
+    '1'
 );
 RESET ROLE;
 

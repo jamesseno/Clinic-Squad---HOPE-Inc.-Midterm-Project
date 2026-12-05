@@ -54,6 +54,63 @@ BEGIN
 END
 $$;
 
+-- RLS must check Employee status without revealing its restricted columns.
+CREATE OR REPLACE FUNCTION app_private.can_view_job_history_employee(p_empno varchar)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT (SELECT auth.uid()) IS NOT NULL
+       AND app_private.has_right('view_job_history')
+       AND (
+            app_private.current_role_code() IN ('admin', 'superadmin')
+            OR EXISTS (
+                SELECT 1
+                FROM public.employee AS employee
+                WHERE employee.empno = p_empno
+                  AND NOT employee.is_deleted
+                  AND employee.sepdate IS NULL
+            )
+       )
+$$;
+
+REVOKE ALL ON FUNCTION app_private.can_view_job_history_employee(varchar)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION app_private.can_view_job_history_employee(varchar)
+    TO authenticated;
+
+-- The security-invoker current-job view needs these columns; RLS still gates rows.
+GRANT SELECT (salary, is_deleted) ON public.jobhistory TO authenticated;
+
+DROP POLICY IF EXISTS jobhistory_read ON public.jobhistory;
+CREATE POLICY jobhistory_read
+    ON public.jobhistory
+    FOR SELECT
+    TO authenticated
+    USING (
+        app_private.can_view_job_history_employee(empno)
+        AND (
+            NOT is_deleted
+            OR app_private.current_role_code() IN ('admin', 'superadmin')
+        )
+    );
+
+DROP POLICY IF EXISTS jobhistory_read_employee_status ON public.jobhistory;
+CREATE POLICY jobhistory_read_employee_status
+    ON public.jobhistory
+    AS RESTRICTIVE
+    FOR SELECT
+    TO authenticated
+    USING (
+        app_private.can_view_job_history_employee(empno)
+        AND (
+            NOT is_deleted
+            OR app_private.current_role_code() IN ('admin', 'superadmin')
+        )
+    );
+
 REVOKE ALL ON FUNCTION app_private.lock_active_job_history_parents(varchar, varchar, varchar)
     FROM PUBLIC, anon, authenticated, service_role;
 
