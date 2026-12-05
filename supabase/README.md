@@ -150,19 +150,18 @@ From the repository root:
 
 Only push migrations after the team has reviewed and approved them. This changes the hosted database.
 
-On macOS/Linux or in Git Bash on Windows, from the repository root:
+Use this guarded wrapper on macOS/Linux or in Git Bash on Windows, from the repository root:
 
 ```bash
-bash scripts/db-push.sh
+bash scripts/db-push.sh YOUR_PROJECT_REF
 ```
 
-In PowerShell, run the equivalent CLI command directly:
+This is the only supported push path. It validates the explicit project ref and preserves
+Supabase's confirmation prompt; it rejects target, confirmation, and password command-line
+overrides. Enter a database password only in the CLI prompt. On Windows, run it from Git Bash
+rather than PowerShell.
 
-```powershell
-npx --yes supabase@latest db push --remote
-```
-
-Both commands change the hosted database. Do not run them until migrations have been reviewed and approved.
+This command changes the hosted database. Do not run it until migrations have been reviewed and approved.
 
 Never commit access tokens, database passwords, or other credentials.
 
