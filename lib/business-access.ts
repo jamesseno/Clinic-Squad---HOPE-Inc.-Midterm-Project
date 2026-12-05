@@ -13,7 +13,29 @@ export type BusinessRight =
   | "delete_price"
   | "add_employee"
   | "edit_employee"
-  | "delete_employee";
+  | "delete_employee"
+  | "view_department"
+  | "add_department"
+  | "edit_department"
+  | "delete_department"
+  | "view_job"
+  | "add_job"
+  | "edit_job"
+  | "delete_job"
+  | "view_sale"
+  | "add_sale"
+  | "edit_sale"
+  | "delete_sale"
+  | "view_payment"
+  | "add_payment"
+  | "edit_payment"
+  | "delete_payment"
+  | "view_report"
+  | "view_audit_log"
+  | "view_job_history"
+  | "add_job_history"
+  | "edit_job_history"
+  | "delete_job_history";
 
 export interface BusinessAccess {
   userId: string;

@@ -105,3 +105,35 @@ export async function GET(request: Request) {
     permissions: { canViewMetadata, canViewDeleted },
   }, { headers: noStore });
 }
+
+export async function POST(request: Request) {
+  let payload: unknown;
+  try { payload = await request.json(); } catch { return fail("Request body must be valid JSON.", 400); }
+
+  const context = await getSprint2ApiContext();
+  if (!context.ok) return fail(context.error, context.status);
+  if (!hasRight(context, "add_employee")) return fail("You cannot add employees.", 403);
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return fail("Request body must be an object.", 400);
+  const body = payload as Record<string, unknown>;
+  const empno = typeof body.empno === "string" ? body.empno.trim().toUpperCase() : "";
+  const lastname = typeof body.lastname === "string" ? body.lastname.trim() : "";
+  const firstname = typeof body.firstname === "string" ? body.firstname.trim() : "";
+  const gender = typeof body.gender === "string" ? body.gender.trim().toUpperCase() : "";
+  const birthdate = typeof body.birthdate === "string" ? body.birthdate.trim() : null;
+  const hiredate = typeof body.hiredate === "string" ? body.hiredate.trim() : null;
+
+  if (!empno || empno.length > 5) return fail("Employee number must be 1-5 characters.", 400);
+  if (!lastname || lastname.length > 15) return fail("Last name must be 1-15 characters.", 400);
+  if (!firstname || firstname.length > 15) return fail("First name must be 1-15 characters.", 400);
+  if (!["M", "F"].includes(gender)) return fail("Gender must be M or F.", 400);
+
+  const { data, error } = await context.session
+    .from("employee")
+    .insert({ empno, lastname, firstname, gender, birthdate, hiredate })
+    .select("empno, lastname, firstname, gender, hiredate, sepdate")
+    .single();
+
+  if (error) { const m = mapBusinessDatabaseError(error, "employee creation"); return fail(m.error, m.status); }
+  return NextResponse.json({ employee: data }, { status: 201, headers: noStore });
+}

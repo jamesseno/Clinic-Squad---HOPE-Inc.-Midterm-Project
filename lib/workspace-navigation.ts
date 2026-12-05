@@ -29,6 +29,7 @@ export function attachHRRoutes(modules: WorkspaceModule[], rightCodes: Iterable<
 export function getWorkspaceModuleHref(module: Pick<WorkspaceModule, "code" | "routes">): string | null {
   if (module.code === "customer") return "/customers";
   if (module.code === "product") return "/products";
+  if (module.code === "sales") return "/sales";
   if (module.code === "human_resources") return module.routes?.[0]?.href ?? null;
   return null;
 }
