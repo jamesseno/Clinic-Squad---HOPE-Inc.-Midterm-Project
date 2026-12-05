@@ -31,6 +31,13 @@ export interface PriceInput {
   unitprice: number;
 }
 
+export interface PaymentInput {
+  orno: string;
+  paydate: string;
+  amount: string;
+  transno: string;
+}
+
 export interface SaleHeaderInput {
   salesdate: string;
   custno: string;
@@ -191,6 +198,54 @@ export function validatePriceInput(payload: unknown): ValidationResult<PriceInpu
   if (Object.keys(fieldErrors).length > 0) return failure(fieldErrors);
 
   return { ok: true, value: { effdate, unitprice: unitprice as number } };
+}
+
+export function validatePaymentInput(payload: unknown): ValidationResult<PaymentInput> {
+  const record = getRecord(payload);
+  if (!record || !hasOnlyKeys(record, ["orno", "paydate", "amount", "transno"])) {
+    return failure({ form: "Invalid payment data." });
+  }
+
+  const fieldErrors: Record<string, string> = {};
+  const orno = readText(record, "orno", 8, fieldErrors).toUpperCase();
+  const paydate = readText(record, "paydate", 10, fieldErrors);
+  const amount = readText(record, "amount", 11, fieldErrors);
+  const transno = readText(record, "transno", 8, fieldErrors).toUpperCase();
+
+  if (orno && !/^OR\d{6}$/.test(orno)) {
+    fieldErrors.orno = "Enter an official receipt number in OR000001 format.";
+  }
+  if (transno && !/^TR\d{6}$/.test(transno)) {
+    fieldErrors.transno = "Enter a valid transaction number.";
+  }
+
+  const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(paydate)
+    ? new Date(`${paydate}T00:00:00.000Z`)
+    : null;
+  if (
+    !parsedDate
+    || paydate.startsWith("0000")
+    || Number.isNaN(parsedDate.valueOf())
+    || parsedDate.toISOString().slice(0, 10) !== paydate
+  ) {
+    fieldErrors.paydate = "Enter a valid payment date.";
+  }
+
+  const amountParts = /^(0|[1-9]\d{0,7})(?:\.(\d{1,2}))?$/.exec(amount);
+  if (!amountParts) {
+    fieldErrors.amount = "Enter an amount greater than 0 with no more than 2 decimal places.";
+  } else if (amountParts[1] === "0" && (!amountParts[2] || /^0+$/.test(amountParts[2]))) {
+    fieldErrors.amount = "Enter an amount greater than 0.";
+  }
+
+  if (Object.keys(fieldErrors).length > 0 || !amountParts) return failure(fieldErrors);
+
+  const whole = amountParts[1];
+  const fraction = amountParts[2] ?? "";
+  return {
+    ok: true,
+    value: { orno, paydate, amount: `${whole}.${fraction.padEnd(2, "0")}`, transno },
+  };
 }
 
 export function validateSaleHeaderInput(payload: unknown): ValidationResult<SaleHeaderInput> {
