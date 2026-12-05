@@ -1,5 +1,6 @@
 import styles from "@/components/ModuleWorkspace.module.css";
 import tableStyles from "./Employees.module.css";
+import Link from "next/link";
 
 export interface EmployeeListItem {
   empno: string;
@@ -17,6 +18,7 @@ interface EmployeeTableProps {
   canEdit?: boolean;
   canDelete?: boolean;
   canRestore?: boolean;
+  canAccessJobHistory?: boolean;
   busy?: boolean;
   onEdit?: (employee: EmployeeListItem, trigger: HTMLButtonElement) => void;
   onArchive?: (employee: EmployeeListItem, trigger: HTMLButtonElement) => void;
@@ -29,6 +31,7 @@ export default function EmployeeTable({
   canEdit = false,
   canDelete = false,
   canRestore = false,
+  canAccessJobHistory = false,
   busy = false,
   onEdit,
   onArchive,
@@ -45,7 +48,7 @@ export default function EmployeeTable({
             <th scope="col">Current Job</th>
             <th scope="col">Department</th>
             {canViewMetadata && <><th scope="col">Status</th><th scope="col">Stamp</th></>}
-            {(canEdit || canDelete || canRestore) && <th scope="col"><span className={styles.srOnly}>Actions</span></th>}
+            {(canEdit || canDelete || canRestore || canAccessJobHistory) && <th scope="col"><span className={styles.srOnly}>Actions</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -59,7 +62,8 @@ export default function EmployeeTable({
                 <td data-label="Status" className={employee.is_deleted ? styles.deleted : undefined}>{employee.is_deleted ? "Inactive" : "Active"}</td>
                 <td data-label="Stamp" className={styles.muted}>{employee.stamp ?? "—"}</td>
               </>}
-              {(canEdit || canDelete || canRestore) && <td data-label="Actions"><div className={styles.actions}>
+              {(canEdit || canDelete || canRestore || canAccessJobHistory) && <td data-label="Actions"><div className={styles.actions}>
+                {canAccessJobHistory && <Link className={tableStyles.historyLink} href={`/employees/${encodeURIComponent(employee.empno)}/jobs`}>Job History</Link>}
                 {!employee.is_deleted && canEdit && onEdit && <button type="button" className={styles.smallButton} disabled={busy} aria-label={`Edit ${employee.empno}`} onClick={(event) => onEdit(employee, event.currentTarget)}>Edit</button>}
                 {!employee.is_deleted && canDelete && onArchive && <button type="button" className={styles.danger} disabled={busy} aria-label={`Archive ${employee.empno}`} onClick={(event) => onArchive(employee, event.currentTarget)}>Archive</button>}
                 {employee.is_deleted && canRestore && onRestore && <button type="button" className={styles.smallButton} disabled={busy} aria-label={`Restore ${employee.empno}`} onClick={(event) => onRestore(employee, event.currentTarget)}>Restore</button>}

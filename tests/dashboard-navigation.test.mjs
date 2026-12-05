@@ -24,7 +24,7 @@ function setup({ role = "user", roleRights = [], userRights = [], employeeRights
     rights_catalog: codes.map((right_code) => ({
       right_id: rightIds.get(right_code),
       right_code,
-      module_id: right_code.includes("employee") || right_code === "view_job_history" ? 5 : 1,
+      module_id: right_code.includes("employee") || right_code.includes("job_history") ? 5 : 1,
       is_active: true,
     })),
   };
@@ -121,14 +121,16 @@ test("Superadmin Dashboard remains available when the Employee-right lookup fail
   assert.deepEqual(data.modules.find((module) => module.code === "human_resources").routes, []);
 });
 
-test("non-Superadmin HR module remains visible while only Employee action rights create the route", async () => {
+test("non-Superadmin HR module exposes Employees for Employee or Job History rights", async () => {
   const withEmployeeRight = await dashboard({ roleRights: ["add_employee"] });
   assert.deepEqual(withEmployeeRight.modules.find((module) => module.code === "human_resources").routes, [
     { code: "employees", name: "Employees", href: "/employees" },
   ]);
 
-  const otherHRRight = await dashboard({ roleRights: ["view_job_history"] });
-  const hr = otherHRRight.modules.find((module) => module.code === "human_resources");
-  assert.ok(hr);
-  assert.deepEqual(hr.routes, []);
+  for (const right of ["view_job_history", "add_job_history", "edit_job_history", "delete_job_history"]) {
+    const data = await dashboard({ roleRights: [right] });
+    assert.deepEqual(data.modules.find((module) => module.code === "human_resources").routes, [
+      { code: "employees", name: "Employees", href: "/employees" },
+    ]);
+  }
 });

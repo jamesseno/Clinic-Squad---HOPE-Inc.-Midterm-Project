@@ -54,6 +54,12 @@ export async function GET(request: Request) {
   const canDelete = hasRight(context, "delete_employee");
   const canViewMetadata = isManager(context.access) && canDelete;
   const canViewDeleted = canViewMetadata;
+  const canAccessJobHistory = hasAnyBusinessRight(context.access, [
+    "view_job_history",
+    "add_job_history",
+    "edit_job_history",
+    "delete_job_history",
+  ]);
   if (status !== "active" && !canViewDeleted) return fail("You cannot view inactive employees.", 403);
 
   let employeeData: EmployeeRow[] | null;
@@ -111,6 +117,7 @@ export async function GET(request: Request) {
       canRestore: canViewMetadata,
       canViewMetadata,
       canViewDeleted,
+      canAccessJobHistory,
     },
   }, { headers: noStore });
 }
