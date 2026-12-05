@@ -56,7 +56,7 @@ SET role_id = EXCLUDED.role_id,
 INSERT INTO public.user_permission (user_id, right_id)
 SELECT '55555555-0000-4000-8000-000000000911'::uuid, rc.right_id
 FROM public.rights_catalog AS rc
-WHERE rc.right_code = 'view_sale_detail'
+WHERE rc.right_code IN ('view_sale_detail', 'add_sale')
 ON CONFLICT (user_id, right_id) DO UPDATE
 SET is_deleted = false,
     deleted_at = NULL;
@@ -71,6 +71,13 @@ VALUES
     ('LST_002', '2026-12-03', 'C0001', '00001', false),
     ('LST0003', '2026-12-01', 'C0001', '00001', false),
     ('LSTDEL4', '2026-12-04', 'C0001', '00001', true);
+
+-- Keep the list actor view-only after the owner loads the Sale fixtures.
+DELETE FROM public.user_permission AS permission
+USING public.rights_catalog AS right_entry
+WHERE permission.right_id = right_entry.right_id
+  AND permission.user_id = '55555555-0000-4000-8000-000000000911'
+  AND right_entry.right_code = 'add_sale';
 
 SET LOCAL ROLE authenticated;
 
@@ -91,7 +98,13 @@ SELECT pg_temp.check_sales_list(
     AND NOT has_table_privilege('anon', 'public.sales', 'SELECT')
     AND NOT has_table_privilege('authenticated', 'public.sales', 'SELECT')
     AND NOT has_table_privilege('service_role', 'public.sales', 'SELECT')
-    AND NOT has_table_privilege('authenticated', 'public.sales_transaction_totals_active', 'SELECT'),
+    AND NOT has_table_privilege('authenticated', 'public.sales_transaction_totals_active', 'SELECT')
+    AND NOT EXISTS (
+        SELECT 1
+        FROM unnest(ARRAY['anon', 'authenticated', 'service_role']) AS actor(role_name)
+        CROSS JOIN unnest(ARRAY['public.sales_balance', 'public.sales_by_product']) AS legacy(view_name)
+        WHERE has_table_privilege(actor.role_name, legacy.view_name, 'SELECT')
+    ),
     'The fixed-path RPC returns only five list fields; API roles cannot bypass its right check with direct SELECT.'
 );
 

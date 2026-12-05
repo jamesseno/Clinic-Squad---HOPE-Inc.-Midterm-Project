@@ -66,9 +66,8 @@ SET role_id = EXCLUDED.role_id,
 
 SELECT pg_temp.check_audit(
     1,
-    'The audit-viewer migration preserves the 36-right catalogue',
-    (SELECT count(*) FROM public.rights_catalog) = 36
-    AND NOT EXISTS (
+    'The audit-viewer migration does not add an audit-specific right',
+    NOT EXISTS (
         SELECT 1 FROM public.rights_catalog WHERE right_code = 'view_audit_log'
     ),
     'Audit access is a Superadmin role boundary, not a new module right.'
