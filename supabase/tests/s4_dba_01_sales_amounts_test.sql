@@ -39,6 +39,13 @@ SET role_id = EXCLUDED.role_id,
     account_status = EXCLUDED.account_status,
     is_blocked = EXCLUDED.is_blocked;
 
+-- Grant only the Sales actions needed to create and tombstone the fixtures.
+INSERT INTO public.user_permission (user_id, right_id)
+SELECT 'dddddddd-0000-4000-8000-000000000099', right_id
+FROM public.rights_catalog
+WHERE right_code IN ('add_sale', 'delete_sale')
+ON CONFLICT DO NOTHING;
+
 -- The disposable owner creates fixtures while the JWT claim lets existing
 -- Customer/Product/Price guards evaluate the seeded Admin rights.
 SET LOCAL request.jwt.claims =

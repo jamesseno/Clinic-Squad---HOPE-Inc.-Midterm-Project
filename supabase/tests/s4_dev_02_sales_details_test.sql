@@ -78,7 +78,9 @@ FROM (VALUES
     ('55555555-0000-4000-8000-000000000931'::uuid, 'add_sale_detail'),
     ('55555555-0000-4000-8000-000000000932'::uuid, 'edit_sale_detail'),
     ('55555555-0000-4000-8000-000000000933'::uuid, 'delete_sale_detail'),
-    ('55555555-0000-4000-8000-000000000936'::uuid, 'view_sale_detail')
+    ('55555555-0000-4000-8000-000000000936'::uuid, 'view_sale_detail'),
+    ('55555555-0000-4000-8000-000000000935'::uuid, 'add_sale'),
+    ('55555555-0000-4000-8000-000000000935'::uuid, 'delete_sale')
 ) AS v(user_id, right_code)
 JOIN public.rights_catalog AS rc ON rc.right_code = v.right_code AND rc.is_active
 ON CONFLICT (user_id, right_id) DO UPDATE
