@@ -384,6 +384,11 @@
   font-weight: 700;
 }
 
+.separated {
+  color: #8a641c;
+  font-weight: 700;
+}
+
 .notice,
 .error,
 .empty,

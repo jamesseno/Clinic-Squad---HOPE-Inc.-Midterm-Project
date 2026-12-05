@@ -27,6 +27,7 @@ interface JobHistoryPermissions {
 interface Props {
   empno: string;
   permissions: JobHistoryPermissions;
+  onHistoryChange?: () => void;
 }
 
 interface Draft {
@@ -50,7 +51,7 @@ function salaryLabel(value: number) {
   return Number.isFinite(amount) ? amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—";
 }
 
-export default function JobHistoryManager({ empno, permissions }: Props) {
+export default function JobHistoryManager({ empno, permissions, onHistoryChange }: Props) {
   const router = useRouter();
   const [rows, setRows] = useState<JobHistoryRow[]>([]);
   const [current, setCurrent] = useState<{ jobcode: string; effdate: string } | null>(null);
@@ -149,6 +150,7 @@ export default function JobHistoryManager({ empno, permissions }: Props) {
       closeForm();
       setNotice(editing ? "Job History entry updated." : "Job History entry added.");
       if (permissions.view) await loadHistory();
+      onHistoryChange?.();
     } catch {
       setFormError("Could not reach the Job History service. Try again.");
     } finally {
@@ -174,6 +176,8 @@ export default function JobHistoryManager({ empno, permissions }: Props) {
       }
       setSalaryKey({ jobcode: "", effdate: "", salary: "" });
       setNotice("Salary update submitted.");
+      if (permissions.view) await loadHistory();
+      onHistoryChange?.();
     } catch {
       setError("Could not reach the Job History service. Try again.");
     } finally {
@@ -196,7 +200,8 @@ export default function JobHistoryManager({ empno, permissions }: Props) {
         return;
       }
       setNotice(restore ? "Job History entry restored." : "Job History entry archived.");
-      await loadHistory();
+      if (permissions.view) await loadHistory();
+      onHistoryChange?.();
     } catch {
       setError("Could not reach the Job History service. Try again.");
     } finally {

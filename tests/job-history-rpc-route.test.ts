@@ -141,7 +141,10 @@ test("write-only salary PATCH uses the void RPC and returns no Job History row",
 test("viewer salary PATCH uses the RPC and returns the permitted row", async () => {
   const row = { empno: "QA001", jobcode: "QA01", effdate: "2025-01-01", salary: 54321.99, deptcode: "QAT" };
   const { context, calls } = makeContext(["view_job_history", "edit_job_history"], {
-    adminResults: [{ data: row, error: null }],
+    adminResults: [
+      { data: { empno: "QA001", is_deleted: false, sepdate: null }, error: null },
+      { data: row, error: null },
+    ],
   });
   setContext(context);
 

@@ -10,7 +10,7 @@ const ts = require("typescript");
 const collectionPath = path.join(process.cwd(), "app/api/employees/[empno]/jobs/route.ts");
 const entryPath = path.join(process.cwd(), "app/api/employees/[empno]/jobs/[jobcode]/[effdate]/route.ts");
 
-function setup({ role = "user", rights = [], history = [], current = null, rpcError = null, employeeDeleted = false, contextResult = null, historyReadError = null } = {}) {
+function setup({ role = "user", rights = [], history = [], current = null, rpcError = null, employeeDeleted = false, employeeSepdate = null, contextResult = null, historyReadError = null } = {}) {
   const state = {
     history: structuredClone(history),
     current,
@@ -19,7 +19,7 @@ function setup({ role = "user", rights = [], history = [], current = null, rpcEr
     rpcError,
     historyReadError,
   };
-  const employee = { empno: "E001", is_deleted: employeeDeleted };
+  const employee = { empno: "E001", is_deleted: employeeDeleted, sepdate: employeeSepdate };
 
   function client(kind) {
     return {
@@ -194,6 +194,45 @@ test("view_job_history returns newest-first rows and identifies the latest non-f
   assert.equal(fixture.state.queries.some((query) => query.table === "employee_current_job"), true);
 });
 
+test("history viewers cannot read timelines for separated or inactive Employees", async () => {
+  for (const employeeState of [{ employeeDeleted: true }, { employeeSepdate: "2025-01-31" }]) {
+    const fixture = setup({ rights: ["view_job_history"], history: activeHistory, ...employeeState });
+    const response = await call(fixture, collectionPath, "GET");
+    assert.equal(response.status, 404);
+    assert.deepEqual(response.body, { error: "Employee not found." });
+    assert.equal(fixture.state.queries.some((query) => query.table === "jobhistory"), false);
+  }
+});
+
+test("history editors can submit a separated Employee's salary without reading the row back", async () => {
+  const fixture = setup({
+    rights: ["view_job_history", "edit_job_history"],
+    employeeSepdate: "2025-01-31",
+    history: activeHistory,
+  });
+  const response = await call(fixture, entryPath, "PATCH", { body: { salary: 73000 } });
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, { success: true });
+  assert.equal(fixture.state.rpcCalls.length, 1);
+  assert.equal(fixture.state.queries.some((query) => query.table === "jobhistory"), false);
+});
+
+test("full Job History edits on a separated Employee omit row readback", async () => {
+  const fixture = setup({
+    rights: ["view_job_history", "edit_job_history"],
+    employeeSepdate: "2025-01-31",
+    history: activeHistory,
+  });
+  const response = await call(fixture, entryPath, "PATCH", {
+    body: { jobcode: "AN2", effdate: "2024-02-01", salary: 76000, deptcode: "OPS" },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, { success: true });
+  assert.equal(fixture.state.rpcCalls.length, 1);
+  assert.equal(fixture.state.history[0].jobcode, "AN2");
+  assert.equal(fixture.state.queries.some((query) => query.table === "jobhistory"), false);
+});
+
 test("write-only history creation uses insert RPC and returns no row or salary", async () => {
   const fixture = setup({ rights: ["add_job_history"] });
   const response = await call(fixture, collectionPath, "POST", {
@@ -207,6 +246,17 @@ test("write-only history creation uses insert RPC and returns no row or salary",
   }]);
   assert.equal(fixture.state.queries.some((query) => query.table === "jobhistory"), false);
   assert.doesNotMatch(JSON.stringify(response.body), /salary|jobcode|effdate/i);
+});
+
+test("history creation for a separated Employee never reads the inserted row back", async () => {
+  const fixture = setup({ rights: ["add_job_history", "view_job_history"], employeeSepdate: "2025-01-31" });
+  const response = await call(fixture, collectionPath, "POST", {
+    body: { jobcode: "AN1", effdate: "2024-01-01", salary: 72000, deptcode: "HR" },
+  });
+  assert.equal(response.status, 201);
+  assert.deepEqual(response.body, { success: true });
+  assert.equal(fixture.state.rpcCalls.length, 1);
+  assert.equal(fixture.state.queries.some((query) => query.table === "jobhistory"), false);
 });
 
 test("history cannot be added to an archived Employee", async () => {
@@ -284,6 +334,7 @@ test("write-only salary edits call the salary RPC and never return history value
     args: { p_empno: "E001", p_jobcode: "AN1", p_effdate: "2024-01-01", p_salary: 73000 },
   }]);
   assert.equal(fixture.state.queries.some((query) => query.table === "jobhistory"), false);
+  assert.equal(fixture.state.queries.some((query) => query.table === "employee"), false);
   assert.doesNotMatch(JSON.stringify(response.body), /salary|jobcode|effdate/i);
 });
 

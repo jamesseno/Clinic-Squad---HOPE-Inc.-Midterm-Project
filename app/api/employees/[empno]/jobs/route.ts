@@ -43,6 +43,17 @@ export async function GET(_request: Request, route: RouteContext) {
   if (!hasRight(context, "view_job_history")) return fail("You do not have Job History access.", 403);
 
   const manager = isManager(context.access);
+  const canViewEmployeeMetadata = manager && hasRight(context, "delete_employee");
+  const { data: employee, error: employeeError } = await context.admin
+    .from("employee")
+    .select("empno, is_deleted, sepdate")
+    .eq("empno", empno)
+    .maybeSingle();
+  if (employeeError) return databaseFailure(employeeError, "Job History Employee lookup");
+  if (!employee || (!canViewEmployeeMetadata && (employee.is_deleted || employee.sepdate))) {
+    return fail("Employee not found.", 404);
+  }
+
   let query = context.admin
     .from("jobhistory")
     .select(manager
@@ -65,8 +76,8 @@ export async function GET(_request: Request, route: RouteContext) {
     jobs: data ?? [],
     current: current ? { jobcode: current.jobcode, effdate: current.effdate } : null,
     permissions: {
-      add: hasRight(context, "add_job_history"),
-      edit: hasRight(context, "edit_job_history"),
+      add: !employee.is_deleted && hasRight(context, "add_job_history"),
+      edit: !employee.is_deleted && hasRight(context, "edit_job_history"),
       delete: hasRight(context, "delete_job_history"),
       canRestore: manager && hasRight(context, "delete_job_history"),
       canViewDeleted: manager,
@@ -88,11 +99,13 @@ export async function POST(request: Request, route: RouteContext) {
 
   const { data: employee, error: employeeError } = await context.admin
     .from("employee")
-    .select("empno, is_deleted")
+    .select("empno, is_deleted, sepdate")
     .eq("empno", empno)
     .maybeSingle();
   if (employeeError) return databaseFailure(employeeError, "Employee lookup for Job History");
   if (!employee || employee.is_deleted) return fail("Active Employee not found.", 404);
+  const canReadEmployeeHistory = !employee.sepdate
+    || (isManager(context.access) && hasRight(context, "delete_employee"));
 
   const { error } = await context.session.rpc("insert_job_history", {
     p_empno: empno,
@@ -102,7 +115,9 @@ export async function POST(request: Request, route: RouteContext) {
     p_deptcode: draft.deptcode,
   });
   if (error) return databaseFailure(error, "Job History creation");
-  if (!hasRight(context, "view_job_history")) return NextResponse.json({ success: true }, { status: 201, headers: noStore });
+  if (!hasRight(context, "view_job_history") || !canReadEmployeeHistory) {
+    return NextResponse.json({ success: true }, { status: 201, headers: noStore });
+  }
 
   const { data: jobHistory, error: readError } = await loadEntry(context, empno, draft.jobcode, draft.effdate);
   if (readError) {

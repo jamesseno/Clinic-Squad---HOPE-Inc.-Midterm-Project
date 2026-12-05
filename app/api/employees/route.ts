@@ -13,6 +13,7 @@ type EmployeeRow = {
   empno: string;
   firstname: string | null;
   lastname: string | null;
+  sepdate?: string | null;
   is_deleted?: boolean;
   stamp?: string | null;
 };
@@ -64,14 +65,15 @@ export async function GET(request: Request) {
 
   let employeeData: EmployeeRow[] | null;
   if (canViewMetadata) {
-    let query = context.admin.from("employee").select("empno, firstname, lastname, is_deleted, stamp").order("empno", { ascending: true });
-    if (status !== "all") query = query.eq("is_deleted", status === "inactive");
+    let query = context.admin.from("employee").select("empno, firstname, lastname, sepdate, is_deleted, stamp").order("empno", { ascending: true });
+    if (status === "active") query = query.eq("is_deleted", false).is("sepdate", null);
+    if (status === "inactive") query = query.eq("is_deleted", true);
     if (gender) query = query.eq("gender", gender);
     const { data, error } = await query;
     if (error) return databaseFailure(error, "employee list");
     employeeData = (data ?? []) as unknown as EmployeeRow[];
   } else {
-    let query = context.admin.from("employee").select("empno, firstname, lastname").order("empno", { ascending: true }).eq("is_deleted", false);
+    let query = context.admin.from("employee").select("empno, firstname, lastname").order("empno", { ascending: true }).eq("is_deleted", false).is("sepdate", null);
     if (gender) query = query.eq("gender", gender);
     const { data, error } = await query;
     if (error) return databaseFailure(error, "employee list");
@@ -104,7 +106,7 @@ export async function GET(request: Request) {
       lastname: employee.lastname,
       currentJob: currentPosition?.jobdesc ?? currentPosition?.jobcode ?? null,
       department: currentPosition?.deptname ?? null,
-      ...(canViewMetadata ? { is_deleted: employee.is_deleted, stamp: employee.stamp } : {}),
+      ...(canViewMetadata ? { sepdate: employee.sepdate, is_deleted: employee.is_deleted, stamp: employee.stamp } : {}),
     };
   });
 

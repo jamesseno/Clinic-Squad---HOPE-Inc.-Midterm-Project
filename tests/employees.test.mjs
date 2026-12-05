@@ -9,17 +9,18 @@ const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const routePath = path.join(process.cwd(), "app/api/employees/route.ts");
 const employeeDetailRoutePath = path.join(process.cwd(), "app/api/employees/[empno]/route.ts");
+const employeeProfileRoutePath = path.join(process.cwd(), "app/api/employees/[empno]/profile/route.ts");
 const employeeValidationPath = path.join(process.cwd(), "lib/employee-validation.ts");
 
-function setup({ rights = [], role = "user", signedIn = true, blocked = false, active = true, employeeError = null, writeError = null } = {}) {
-  const employees = [
+function setup({ rights = [], role = "user", signedIn = true, blocked = false, active = true, employeeError = null, writeError = null, employeeRows = null } = {}) {
+  const employees = employeeRows ?? [
     { empno: "E001", firstname: "Alice", lastname: "Example", gender: "F", birthdate: "1990-01-01", hiredate: "2020-01-01", sepdate: null, is_deleted: false, stamp: "ADD Alice 2026-01-01", salary: 80000 },
     { empno: "E002", firstname: "Bob", lastname: "Archive", gender: "M", birthdate: "1985-02-02", hiredate: "2018-02-01", sepdate: "2024-06-30", is_deleted: true, stamp: "DELETE Admin 2026-01-02", salary: 90000 },
     { empno: "E003", firstname: null, lastname: "History", gender: "F", birthdate: "1995-03-03", hiredate: "2022-03-01", sepdate: null, is_deleted: false, stamp: "ADD Admin 2026-01-03", salary: 70000 },
   ];
   const positions = [
-    { empno: "E001", jobcode: "DEV", jobdesc: "Developer", deptcode: "IT", deptname: "Information Tech" },
-    { empno: "E002", jobcode: "OLD", jobdesc: "Former Job", deptcode: "HR", deptname: "Human Resources" },
+    { empno: "E001", jobcode: "DEV", jobdesc: "Developer", effdate: "2020-01-01", deptcode: "IT", deptname: "Information Tech" },
+    { empno: "E002", jobcode: "OLD", jobdesc: "Former Job", effdate: "2018-02-01", deptcode: "HR", deptname: "Human Resources" },
   ];
   const jobhistory = [
     { empno: "E001", jobcode: "DEV", effdate: "2020-01-01", is_deleted: false },
@@ -66,6 +67,7 @@ function setup({ rights = [], role = "user", signedIn = true, blocked = false, a
             filters.push((row) => row[key] === value);
             return query;
           },
+          is(key, value) { filters.push((row) => row[key] === value); return query; },
           in(key, values) { filters.push((row) => values.includes(row[key])); return query; },
           order(key, { ascending = true } = {}) {
             query.sort = (left, right) => (left[key] < right[key] ? -1 : left[key] > right[key] ? 1 : 0) * (ascending ? 1 : -1);
@@ -153,6 +155,84 @@ async function employeeCall(fixture, method, { empno, body, raw } = {}) {
   assert.equal(response.headers.get("cache-control"), "no-store");
   return { status: response.status, body: await response.json() };
 }
+
+async function employeeProfileCall(fixture, empno) {
+  assert.ok(fs.existsSync(employeeProfileRoutePath), "Employee profile endpoint is not implemented yet.");
+  const response = await fixture.load(employeeProfileRoutePath).GET(
+    new Request(`http://localhost/api/employees/${encodeURIComponent(empno)}/profile`),
+    { params: Promise.resolve({ empno }) },
+  );
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  return { status: response.status, body: await response.json() };
+}
+
+test("history-only Employee lists hide separated records and Admin status distinguishes them", async () => {
+  const employeeRows = [
+    { empno: "E001", firstname: "Alice", lastname: "Active", sepdate: null, is_deleted: false, stamp: "ADD" },
+    { empno: "E002", firstname: "Bob", lastname: "Inactive", sepdate: "2024-06-30", is_deleted: true, stamp: "DELETE" },
+    { empno: "E004", firstname: "Casey", lastname: "Separated", sepdate: "2025-01-31", is_deleted: false, stamp: "EDIT" },
+  ];
+  const viewer = await get(setup({ rights: ["view_job_history"], employeeRows }));
+  assert.deepEqual(viewer.body.employees.map((employee) => employee.empno), ["E001"]);
+  assert.ok(!JSON.stringify(viewer.body).match(/sepdate|Separated|Inactive/i));
+
+  const admin = await get(setup({ role: "admin", rights: ["delete_employee"], employeeRows }), "?status=all");
+  assert.deepEqual(admin.body.employees.map(({ empno, is_deleted, sepdate }) => ({ empno, status: is_deleted ? "Inactive" : sepdate ? "Separated" : "Active" })), [
+    { empno: "E001", status: "Active" },
+    { empno: "E002", status: "Inactive" },
+    { empno: "E004", status: "Separated" },
+  ]);
+});
+
+test("profile gives a history-only viewer minimal identity and no status or personal fields", async () => {
+  const result = await employeeProfileCall(setup({ rights: ["view_job_history"] }), "E001");
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body.profile, { empno: "E001", firstname: "Alice", lastname: "Example" });
+  assert.equal(result.body.permissions.history.view, true);
+  assert.ok(!JSON.stringify(result.body).match(/birthdate|hiredate|sepdate|is_deleted|stamp|salary/i));
+});
+
+test("profile shows the current assignment to an Employee editor without fetching Job History", async () => {
+  const result = await employeeProfileCall(setup({ rights: ["edit_employee"] }), "E001");
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body.currentAssignment, {
+    jobcode: "DEV",
+    jobdesc: "Developer",
+    effdate: "2020-01-01",
+    deptcode: "IT",
+    deptname: "Information Tech",
+  });
+  assert.equal(result.body.permissions.history.view, false);
+  assert.ok(!JSON.stringify(result.body).match(/salary|stamp/i));
+});
+
+test("non-admin profiles cannot expose separated or inactive employees", async () => {
+  const employeeRows = [
+    { empno: "E002", firstname: "Bob", lastname: "Archive", sepdate: "2024-06-30", is_deleted: true },
+    { empno: "E004", firstname: "Casey", lastname: "Separated", sepdate: "2025-01-31", is_deleted: false },
+  ];
+  for (const empno of ["E002", "E004"]) {
+    const result = await employeeProfileCall(setup({ rights: ["view_job_history"], employeeRows }), empno);
+    assert.equal(result.status, 404);
+    assert.deepEqual(result.body, { error: "Employee profile not found." });
+  }
+});
+
+test("Admin profile labels inactive and separated records; birth date still requires edit_employee", async () => {
+  const employeeRows = [
+    { empno: "E002", firstname: "Bob", lastname: "Archive", gender: "M", birthdate: "1985-02-02", hiredate: "2018-02-01", sepdate: "2024-06-30", is_deleted: true },
+    { empno: "E004", firstname: "Casey", lastname: "Separated", gender: "F", birthdate: "1990-03-03", hiredate: "2020-03-01", sepdate: "2025-01-31", is_deleted: false },
+  ];
+  const admin = setup({ role: "admin", rights: ["delete_employee", "add_job_history", "edit_job_history"], employeeRows });
+  const inactive = await employeeProfileCall(admin, "E002");
+  const separated = await employeeProfileCall(admin, "E004");
+  assert.equal(inactive.body.profile.status, "Inactive");
+  assert.equal(separated.body.profile.status, "Separated");
+  assert.equal(separated.body.profile.sepdate, "2025-01-31");
+  assert.equal(separated.body.permissions.history.add, true);
+  assert.equal(separated.body.permissions.history.edit, true);
+  assert.ok(!JSON.stringify(separated.body).match(/birthdate|gender|hiredate/i));
+});
 
 test("active Employee access requires one of the HR record rights and omits sensitive and audit fields", async () => {
   const fixture = setup({ rights: ["add_employee"] });
@@ -256,9 +336,11 @@ test("Employee table hides Status and Stamp unless the server grants metadata ac
   const { default: EmployeeTable } = fixture.load(tablePath);
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
-  const employees = [{ empno: "E001", firstname: null, lastname: "Example", currentJob: "Developer", department: "Information Tech", is_deleted: true, stamp: "private audit stamp" }];
+  const employees = [{ empno: "E001", firstname: null, lastname: "Example", currentJob: "Developer", department: "Information Tech", sepdate: "2025-01-31", is_deleted: true, stamp: "private audit stamp" }];
   const user = renderToStaticMarkup(React.createElement(EmployeeTable, { employees, canViewMetadata: false }));
   assert.doesNotMatch(user, /Status|Stamp|private audit stamp|Inactive/);
+  assert.match(user, /href="\/employees\/E001"/);
+  assert.match(user, />Profile</);
   assert.doesNotMatch(user, /aria-label="Edit E001"/);
   const manager = renderToStaticMarkup(React.createElement(EmployeeTable, { employees, canViewMetadata: true }));
   assert.match(manager, />Example</);
@@ -266,6 +348,11 @@ test("Employee table hides Status and Stamp unless the server grants metadata ac
   assert.match(manager, /Status/);
   assert.match(manager, /Stamp/);
   assert.match(manager, /private audit stamp/);
+  const separated = renderToStaticMarkup(React.createElement(EmployeeTable, {
+    employees: [{ ...employees[0], is_deleted: false }],
+    canViewMetadata: true,
+  }));
+  assert.match(separated, />Separated</);
   const activeEditor = renderToStaticMarkup(React.createElement(EmployeeTable, {
     employees: [{ ...employees[0], is_deleted: false }],
     canViewMetadata: false,
@@ -517,10 +604,11 @@ test("only Admin/Superadmin with delete_employee can restore and it preserves se
   assert.deepEqual(fixture.mutations, [{ mode: "update", change: { is_deleted: false }, isSession: true }]);
   assert.doesNotMatch(JSON.stringify(result.body), /status|stamp|is_deleted|salary/i);
 
-  const refreshed = await get(fixture);
+  const refreshed = await get(fixture, "?status=all");
   const restored = refreshed.body.employees.find((row) => row.empno === "E002");
   assert.ok(restored);
   assert.equal(restored.is_deleted, false);
+  assert.equal(restored.sepdate, "2024-06-30");
   assert.equal(restored.stamp, "RESTORE test");
 });
 
