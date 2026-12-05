@@ -2,6 +2,24 @@
   min-width: 620px;
 }
 
+.historyLink {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: #f0edff;
+  color: #4f45b8;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.historyLink:hover {
+  background: #e6e1ff;
+}
+
 @media (max-width: 720px) {
   .employeeTable {
     min-width: 0;

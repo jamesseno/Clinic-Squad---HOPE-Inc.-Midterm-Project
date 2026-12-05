@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
-import type { BusinessRight } from "@/lib/business-access";
-import { getSprint2ApiContext, mapBusinessDatabaseError } from "@/lib/sprint2-api";
+import { hasRight, isManager, getSprint2ApiContext, type Sprint2ApiContext } from "@/lib/sprint2-api";
+import {
+  normalizeEmployeeCode,
+  parseJobHistoryDraft,
+} from "@/lib/job-history-validation";
+import { mapJobHistoryDatabaseError } from "@/lib/job-history-api";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,83 +17,97 @@ function fail(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: noStore });
 }
 
-function validDate(value: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value)
-    && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
-    && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+function databaseFailure(error: { code?: string; message?: string }, operation: string) {
+  const mapped = mapJobHistoryDatabaseError(error, operation);
+  return fail(mapped.error, mapped.status);
+}
+
+async function loadEntry(context: Sprint2ApiContext, empno: string, jobcode: string, effdate: string) {
+  return context.admin
+    .from("jobhistory")
+    .select(isManager(context.access)
+      ? "empno, jobcode, effdate, salary, deptcode, is_deleted, stamp"
+      : "empno, jobcode, effdate, salary, deptcode")
+    .eq("empno", empno)
+    .eq("jobcode", jobcode)
+    .eq("effdate", effdate)
+    .maybeSingle();
 }
 
 export async function GET(_request: Request, route: RouteContext) {
-  const { empno } = await route.params;
+  const empno = normalizeEmployeeCode((await route.params).empno);
+  if (!empno) return fail("Employee number is invalid.", 400);
+
   const context = await getSprint2ApiContext();
   if (!context.ok) return fail(context.error, context.status);
-  if (!context.access.rights.has("view_job_history" as BusinessRight)) return fail("You do not have Job History access.", 403);
+  if (!hasRight(context, "view_job_history")) return fail("You do not have Job History access.", 403);
 
-  const { data, error } = await context.admin
+  const manager = isManager(context.access);
+  let query = context.admin
     .from("jobhistory")
-    .select("empno, jobcode, effdate, salary, deptcode, is_deleted, stamp")
-    .eq("empno", empno.toUpperCase())
-    .order("effdate", { ascending: false });
+    .select(manager
+      ? "empno, jobcode, effdate, salary, deptcode, is_deleted, stamp"
+      : "empno, jobcode, effdate, salary, deptcode")
+    .eq("empno", empno);
+  if (!manager) query = query.eq("is_deleted", false);
 
-  if (error) { const m = mapBusinessDatabaseError(error, "job history list"); return fail(m.error, m.status); }
+  const { data, error } = await query.order("effdate", { ascending: false });
+  if (error) return databaseFailure(error, "Job History list");
 
-  const jobs = (data ?? []).map((j: { empno: string; jobcode: string; effdate: string; salary: number; deptcode: string | null; is_deleted: boolean }) => ({
-    ...j,
-  }));
+  const { data: current, error: currentError } = await context.admin
+    .from("employee_current_job")
+    .select("jobcode, effdate")
+    .eq("empno", empno)
+    .maybeSingle();
+  if (currentError) return databaseFailure(currentError, "current Job History lookup");
 
-  return NextResponse.json({ jobs, permissions: {
-    add: context.access.rights.has("add_job_history" as BusinessRight),
-    edit: context.access.rights.has("edit_job_history" as BusinessRight),
-    delete: context.access.rights.has("delete_job_history" as BusinessRight),
-    canViewSalary: true,
-  }}, { headers: noStore });
+  return NextResponse.json({
+    jobs: data ?? [],
+    current: current ? { jobcode: current.jobcode, effdate: current.effdate } : null,
+    permissions: {
+      add: hasRight(context, "add_job_history"),
+      edit: hasRight(context, "edit_job_history"),
+      delete: hasRight(context, "delete_job_history"),
+      canRestore: manager && hasRight(context, "delete_job_history"),
+      canViewDeleted: manager,
+    },
+  }, { headers: noStore });
 }
 
 export async function POST(request: Request, route: RouteContext) {
-  const { empno } = await route.params;
-  let payload: unknown;
-  try { payload = await request.json(); } catch { return fail("Request body must be valid JSON.", 400); }
-
   const context = await getSprint2ApiContext();
   if (!context.ok) return fail(context.error, context.status);
-  if (!context.access.rights.has("add_job_history" as BusinessRight)) return fail("You cannot add job history.", 403);
+  if (!hasRight(context, "add_job_history")) return fail("You cannot add Job History.", 403);
 
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return fail("Request body must be a JSON object.", 400);
-  const body = payload as Record<string, unknown>;
-  const jobcode = typeof body.jobcode === "string" ? body.jobcode.trim().toUpperCase() : "";
-  const effdate = typeof body.effdate === "string" ? body.effdate.trim() : "";
-  const salary = typeof body.salary === "number" ? body.salary : typeof body.salary === "string" && body.salary.trim() ? Number(body.salary) : Number.NaN;
-  const deptcode = typeof body.deptcode === "string" ? body.deptcode.trim().toUpperCase() || null : body.deptcode === null || body.deptcode === undefined ? null : "";
+  const empno = normalizeEmployeeCode((await route.params).empno);
+  if (!empno) return fail("Employee number is invalid.", 400);
+  let body: unknown;
+  try { body = await request.json(); } catch { return fail("Request body must be valid JSON.", 400); }
+  const draft = parseJobHistoryDraft(body);
+  if (!draft) return fail("Enter a valid job, effective date, salary and department.", 400);
 
-  if (!jobcode || jobcode.length > 4) return fail("Job code must be 1-4 characters.", 400);
-  if (!validDate(effdate)) return fail("Effective date must be a valid calendar date in YYYY-MM-DD format.", 400);
-  if (!Number.isFinite(salary) || salary < 0 || salary > 99999999.99) return fail("Salary must be between 0 and 99,999,999.99.", 400);
-  if (deptcode === "" || (deptcode && deptcode.length > 3)) return fail("Department code must be 1-3 characters.", 400);
-
-  const employeeCode = empno.trim().toUpperCase();
-  if (!employeeCode || employeeCode.length > 5) return fail("Employee number is invalid.", 400);
   const { data: employee, error: employeeError } = await context.admin
     .from("employee")
     .select("empno, is_deleted")
-    .eq("empno", employeeCode)
+    .eq("empno", empno)
     .maybeSingle();
-  if (employeeError) { const m = mapBusinessDatabaseError(employeeError, "employee lookup"); return fail(m.error, m.status); }
-  if (!employee || employee.is_deleted) return fail("Active employee not found.", 404);
+  if (employeeError) return databaseFailure(employeeError, "Employee lookup for Job History");
+  if (!employee || employee.is_deleted) return fail("Active Employee not found.", 404);
 
-  const insert = context.session
-    .from("jobhistory")
-    .insert({ empno: employeeCode, jobcode, effdate, salary, deptcode });
+  const { error } = await context.session.rpc("insert_job_history", {
+    p_empno: empno,
+    p_jobcode: draft.jobcode,
+    p_effdate: draft.effdate,
+    p_salary: draft.salary,
+    p_deptcode: draft.deptcode,
+  });
+  if (error) return databaseFailure(error, "Job History creation");
+  if (!hasRight(context, "view_job_history")) return NextResponse.json({ success: true }, { status: 201, headers: noStore });
 
-  if (!context.access.rights.has("view_job_history" as BusinessRight)) {
-    const { error } = await insert;
-    if (error) { const m = mapBusinessDatabaseError(error, "job history creation"); return fail(m.error, m.status); }
+  const { data: jobHistory, error: readError } = await loadEntry(context, empno, draft.jobcode, draft.effdate);
+  if (readError) {
+    console.error("Job History creation readback failed:", readError.code ?? "unknown");
     return NextResponse.json({ success: true }, { status: 201, headers: noStore });
   }
-
-  const { data, error } = await insert
-    .select("empno, jobcode, effdate, salary, deptcode, is_deleted, stamp")
-    .single();
-
-  if (error) { const m = mapBusinessDatabaseError(error, "job history creation"); return fail(m.error, m.status); }
-  return NextResponse.json({ jobHistory: data }, { status: 201, headers: noStore });
+  return NextResponse.json(jobHistory ? { jobHistory } : { success: true }, { status: 201, headers: noStore });
 }

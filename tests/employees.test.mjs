@@ -162,7 +162,7 @@ test("active Employee access requires one of the HR record rights and omits sens
     { empno: "E001", firstname: "Alice", lastname: "Example", currentJob: "Developer", department: "Information Tech" },
     { empno: "E003", firstname: null, lastname: "History", currentJob: null, department: null },
   ]);
-  assert.deepEqual(result.body.permissions, { add: true, edit: false, delete: false, canRestore: false, canViewMetadata: false, canViewDeleted: false });
+  assert.deepEqual(result.body.permissions, { add: true, edit: false, delete: false, canRestore: false, canViewMetadata: false, canViewDeleted: false, canAccessJobHistory: false });
   assert.deepEqual(fixture.queries[0].fields, ["empno", "firstname", "lastname"]);
   assert.ok(!JSON.stringify(result.body).match(/birthdate|salary|stamp|is_deleted/i));
 });
@@ -186,6 +186,16 @@ test("all Employee action rights allow active rows, but no Employee right is den
   assert.equal(fixture.queries.length, 0);
 });
 
+test("Employee rows expose Job History navigation only when the viewer has a history right", async () => {
+  for (const right of ["view_job_history", "add_job_history", "edit_job_history", "delete_job_history"]) {
+    const result = await get(setup({ rights: [right] }));
+    assert.equal(result.status, 200);
+    assert.equal(result.body.permissions.canAccessJobHistory, true);
+  }
+  const noHistoryRight = await get(setup({ rights: ["add_employee"] }));
+  assert.equal(noHistoryRight.body.permissions.canAccessJobHistory, false);
+});
+
 test("inactive rows and Status/Stamp require an Admin or Superadmin with delete_employee", async () => {
   for (const role of ["admin", "superadmin"]) {
     const fixture = setup({ role, rights: ["delete_employee"] });
@@ -197,14 +207,14 @@ test("inactive rows and Status/Stamp require an Admin or Superadmin with delete_
     assert.equal(result.body.employees[1].is_deleted, true);
     assert.equal(result.body.employees[1].stamp, "DELETE Admin 2026-01-02");
     assert.ok(!JSON.stringify(result.body).match(/birthdate|salary/i));
-    assert.deepEqual(result.body.permissions, { add: false, edit: false, delete: true, canRestore: true, canViewMetadata: true, canViewDeleted: true });
+    assert.deepEqual(result.body.permissions, { add: false, edit: false, delete: true, canRestore: true, canViewMetadata: true, canViewDeleted: true, canAccessJobHistory: false });
   }
   for (const options of [{ role: "user", rights: ["delete_employee"] }, { role: "admin", rights: ["add_employee"] }]) {
     for (const status of ["inactive", "all"]) assert.equal((await get(setup(options), `?status=${status}`)).status, 403);
   }
   const limitedManager = await get(setup({ role: "admin", rights: ["add_employee"] }));
   assert.equal(limitedManager.status, 200);
-  assert.deepEqual(limitedManager.body.permissions, { add: true, edit: false, delete: false, canRestore: false, canViewMetadata: false, canViewDeleted: false });
+  assert.deepEqual(limitedManager.body.permissions, { add: true, edit: false, delete: false, canRestore: false, canViewMetadata: false, canViewDeleted: false, canAccessJobHistory: false });
   assert.ok(limitedManager.body.employees.every((row) => !("stamp" in row) && !("is_deleted" in row)));
 });
 
