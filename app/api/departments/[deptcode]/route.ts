@@ -1,77 +1,52 @@
 import { NextResponse } from "next/server";
-import type { BusinessRight } from "@/lib/business-access";
-import { getSprint2ApiContext, hasRight, mapBusinessDatabaseError } from "@/lib/sprint2-api";
+import { getDepartmentContext } from "../context";
+import { setDepartmentDeleted, updateDepartment } from "../logic";
+import { departmentStore } from "../store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const noStore = { "Cache-Control": "no-store" } as const;
 
-interface RouteContext { params: Promise<{ deptcode: string }>; }
+interface RouteContext {
+  params: Promise<{ deptcode: string }>;
+}
 
 function fail(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: noStore });
 }
 
+async function parsePayload(request: Request): Promise<{ ok: true; payload: unknown } | { ok: false }> {
+  try {
+    return { ok: true, payload: await request.json() };
+  } catch {
+    return { ok: false };
+  }
+}
+
 export async function PATCH(request: Request, route: RouteContext) {
   const { deptcode } = await route.params;
-  const context = await getSprint2ApiContext();
+  const parsed = await parsePayload(request);
+  if (!parsed.ok) return fail("Request body must be valid JSON.", 400);
+
+  const context = await getDepartmentContext();
   if (!context.ok) return fail(context.error, context.status);
-  if (!context.access.rights.has("edit_department" as BusinessRight)) return fail("You cannot edit departments.", 403);
-
-  let payload: unknown;
-  try { payload = await request.json(); } catch { return fail("Request body must be valid JSON.", 400); }
-  const body = payload as Record<string, unknown>;
-  const deptname = typeof body.deptname === "string" ? body.deptname.trim() : "";
-  if (!deptname || deptname.length > 20) return fail("Department name must be 1-20 characters.", 400);
-
-  const { data, error } = await context.session
-    .from("department")
-    .update({ deptname })
-    .eq("deptcode", deptcode.toUpperCase())
-    .eq("is_deleted", false)
-    .select("deptcode, deptname, is_deleted, stamp")
-    .maybeSingle();
-
-  if (error) { const m = mapBusinessDatabaseError(error, "department update"); return fail(m.error, m.status); }
-  if (!data) return fail("Department not found.", 404);
-  return NextResponse.json({ department: data }, { headers: noStore });
+  const result = await updateDepartment(context.rights, departmentStore(context.session), deptcode, parsed.payload);
+  return NextResponse.json(result.body, { status: result.status, headers: noStore });
 }
 
 export async function DELETE(_request: Request, route: RouteContext) {
   const { deptcode } = await route.params;
-  const context = await getSprint2ApiContext();
+  const context = await getDepartmentContext();
   if (!context.ok) return fail(context.error, context.status);
-  if (!context.access.rights.has("delete_department" as BusinessRight)) return fail("You cannot delete departments.", 403);
-
-  const code = deptcode.toUpperCase();
-  const { data: current } = await context.admin.from("department").select("deptcode, is_deleted").eq("deptcode", code).maybeSingle();
-  if (!current) return fail("Department not found.", 404);
-  if (current.is_deleted) return fail("Department is already deleted.", 409);
-
-  const { error } = await context.session.from("department").update({ is_deleted: true }).eq("deptcode", code);
-  if (error) { const m = mapBusinessDatabaseError(error, "department delete"); return fail(m.error, m.status); }
-
-  const { data: updated } = await context.admin.from("department").select("deptcode, is_deleted, stamp").eq("deptcode", code).maybeSingle();
-  if (!updated || !updated.is_deleted) return fail("Delete could not be verified.", 500);
-  return NextResponse.json({ department: updated }, { headers: noStore });
+  const result = await setDepartmentDeleted(context.rights, departmentStore(context.session), deptcode, true);
+  return NextResponse.json(result.body, { status: result.status, headers: noStore });
 }
 
 export async function POST(_request: Request, route: RouteContext) {
   const { deptcode } = await route.params;
-  const context = await getSprint2ApiContext();
+  const context = await getDepartmentContext();
   if (!context.ok) return fail(context.error, context.status);
-  if (!context.access.rights.has("delete_department" as BusinessRight)) return fail("You cannot restore departments.", 403);
-
-  const code = deptcode.toUpperCase();
-  const { data: current } = await context.admin.from("department").select("deptcode, is_deleted").eq("deptcode", code).maybeSingle();
-  if (!current) return fail("Department not found.", 404);
-  if (!current.is_deleted) return fail("Department is already active.", 409);
-
-  const { error } = await context.session.from("department").update({ is_deleted: false }).eq("deptcode", code);
-  if (error) { const m = mapBusinessDatabaseError(error, "department restore"); return fail(m.error, m.status); }
-
-  const { data: updated } = await context.admin.from("department").select("deptcode, is_deleted, stamp").eq("deptcode", code).maybeSingle();
-  if (!updated || updated.is_deleted) return fail("Restore could not be verified.", 500);
-  return NextResponse.json({ department: updated }, { headers: noStore });
+  const result = await setDepartmentDeleted(context.rights, departmentStore(context.session), deptcode, false);
+  return NextResponse.json(result.body, { status: result.status, headers: noStore });
 }
