@@ -334,6 +334,7 @@ test("write-only salary edits call the salary RPC and never return history value
     args: { p_empno: "E001", p_jobcode: "AN1", p_effdate: "2024-01-01", p_salary: 73000 },
   }]);
   assert.equal(fixture.state.queries.some((query) => query.table === "jobhistory"), false);
+  assert.equal(fixture.state.queries.some((query) => query.table === "employee"), false);
   assert.doesNotMatch(JSON.stringify(response.body), /salary|jobcode|effdate/i);
 });
 

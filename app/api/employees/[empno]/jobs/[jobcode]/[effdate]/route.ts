@@ -80,13 +80,22 @@ export async function PATCH(request: Request, route: RouteContext) {
 
   const key = await entryKey(route);
   if (!key) return fail("Job History entry key is invalid.", 400);
-  const employeeVisibility = await employeeHistoryVisibility(context, key.empno);
-  if (!employeeVisibility.visible) return employeeVisibility.error;
   let body: unknown;
   try { body = await request.json(); } catch { return fail("Request body must be valid JSON.", 400); }
 
-  if (isSalaryOnlyPayload(body)) {
-    const salary = parseSalary(body.salary);
+  const salaryPayload = isSalaryOnlyPayload(body) ? body : null;
+  const canViewHistory = hasRight(context, "view_job_history");
+  if (!salaryPayload && !canViewHistory) {
+    return fail("Viewing Job History is required to edit job, department or effective date.", 403);
+  }
+
+  const employeeVisibility = canViewHistory
+    ? await employeeHistoryVisibility(context, key.empno)
+    : { visible: true as const, canRead: false };
+  if (!employeeVisibility.visible) return employeeVisibility.error;
+
+  if (salaryPayload) {
+    const salary = parseSalary(salaryPayload.salary);
     if (salary === null) return fail("Salary must be between 0 and 99,999,999.99 with at most two decimals.", 400);
     const { error } = await context.session.rpc("update_job_history_salary", {
       p_empno: key.empno,
@@ -95,15 +104,12 @@ export async function PATCH(request: Request, route: RouteContext) {
       p_salary: salary,
     });
     if (error) return databaseFailure(error, "Job History salary update");
-    if (!hasRight(context, "view_job_history") || !employeeVisibility.canRead) {
+    if (!canViewHistory || !employeeVisibility.canRead) {
       return NextResponse.json({ success: true }, { headers: noStore });
     }
     return successWithReadback(context, key);
   }
 
-  if (!hasRight(context, "view_job_history")) {
-    return fail("Viewing Job History is required to edit job, department or effective date.", 403);
-  }
   const draft = parseJobHistoryDraft(body);
   if (!draft) return fail("Submit a valid job, effective date, salary and department.", 400);
 
