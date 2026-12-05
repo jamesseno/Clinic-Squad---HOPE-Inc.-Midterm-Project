@@ -64,10 +64,10 @@ BEGIN
         SELECT 1
         FROM pg_catalog.pg_trigger AS action_trigger
         WHERE action_trigger.tgrelid = 'public.jobhistory'::regclass
-          AND action_trigger.tgname = 'jobhistory_hr_guard'
           AND NOT action_trigger.tgisinternal
           AND action_trigger.tgenabled IN ('O', 'A')
           AND action_trigger.tgfoid = 'app_private.guard_hr_action()'::regprocedure
+          AND action_trigger.tgtype = 23
     ) THEN
         RAISE EXCEPTION 'The active HR action guard is required before Job History writes.';
     END IF;

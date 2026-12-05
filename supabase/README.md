@@ -188,6 +188,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/s1_dba_06_audit_user_t
 | `s1_dba_06_audit_user_test.sql` | Audit actor attribution and direct-write restrictions (S1-DBA-06) |
 | `s1_dev_07_user_rights_audit_test.sql` | Per-user rights grants, revocations, restores, and their audit rows (S1-DEV-07) |
 | `s2_customer_product_access_test.sql` | Customer/Product/Price rights, RLS denial, soft delete and restore, price-as-of (Sprint 2) |
+| `s3_dba08_jobhistory_crud_rpc_test.sql` | Protected Job History insert/full edit RPCs, rights, parent states, and salary-only writes (S3-DBA-08) |
 | `s4_dba_06_child_check_race_test.py` | Child writes racing parent soft-deletes, reparenting, and transaction-isolation behavior (S4-DBA-06) |
 
 The S4-DBA-06 test is a separate local concurrency test, not a rollback-only
