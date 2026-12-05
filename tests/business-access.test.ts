@@ -70,6 +70,7 @@ test("keeps seeded Sales rights and filters out unseeded aliases", async () => {
       "delete_sale_detail",
       "edit_sale",
       "edit_sale_detail",
+      "view_payment",
       "view_sale_detail",
     ],
   );

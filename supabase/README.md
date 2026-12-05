@@ -16,6 +16,8 @@ Supabase migration files are in `supabase/migrations/` and are applied in timest
 - `20261121002205_password_reset_token.sql` adds server-managed, hashed password reset tokens linked to application users.
 - `20261121005600_role_permission_mapping.sql` adds the role-to-right mapping table.
 - `20261122130000_sprint2_customer_product_access.sql` adds Customer/Product/Price row-level access policies, action guards, an as-of price lookup, and supporting indexes.
+- `20261125090000_s3_employee_current_position.sql` adds a server-only view for each employee's latest effective job and department, including soft-deleted employees; employees without eligible history remain in the result.
+- `20261125100000_s3_job_history_effective_date_unique.sql` prevents duplicate active job-history rows for the same employee and effective date.
 - `20261121_audit_user_jwt_actor.sql` attributes audit rows to the signed-in Supabase Auth user.
 
 ## Applying everything through the SQL Editor
@@ -36,7 +38,7 @@ rerun, running the bundle twice is safe for the catalogue, but the base
 migration is not idempotent, so do not run it against a database that already
 has the business tables.
 
-`seed.sql` is configured as the Supabase seed file. It converges on rerun: it upserts the five core modules, three default roles, and the 40-right catalogue (36 rights from the Sprint 1 guide plus four S4 Payment rights), then prunes stale default-role grants. Individual `user_permission` rows are never modified by the seed.
+`seed.sql` is configured as the Supabase seed file. It converges on rerun: it upserts the five core modules, three default roles, and the 40-right catalogue (36 guide rights plus four S4 Payment rights), prunes stale default-role grants, and inserts the fictional `D92*` HR demo fixtures. Birth dates are omitted and salary values are synthetic. Individual `user_permission` rows are never modified by the seed.
 
 The base action names come from the *HOPE Sprint 1 From-Scratch Guide*, section 3.8 (printed pages 12-13): Customer 3, Product 6, Human Resources 13, Sales 7, Reports 7. S4 adds `view_payment`, `add_payment`, `edit_payment`, and `delete_payment`, bringing Sales to 11 rights and the catalogue to 40. Sprint 2 grants Admin all 9 Customer, Product, and Price rights; Superadmin retains all 40 rights, and User has no module rights by default. Other module rights, including Payment rights for Admin and User accounts, can be granted per user through the Rights dialog.
 
@@ -88,7 +90,7 @@ Run the read-only database verifier against that same authorized database:
 psql "$env:SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/verify-seed.sql
 ```
 
-It raises an exception if the roles, modules, 40 module/action pairs, or default role matrix differ from `seed.sql`, then prints profile counts so the Superadmin roster can be compared with the approved team list. The verifier does not modify data or send emails.
+It raises an exception if the roles, modules, 40 module/action pairs, default role matrix, or synthetic HR demo fixtures/current-position result are incorrect, then prints profile counts so the Superadmin roster can be compared with the approved team list. The verifier does not modify data or send emails.
 
 You can also inspect the seeded records in the SQL Editor:
 
@@ -124,7 +126,7 @@ npm run verify:seed
 npm run typecheck
 ```
 
-`verify:seed` parses `supabase/seed.sql` and confirms the three roles, five modules, 40 rights, role defaults, absence of roster/credential material, and the presence of stale-grant cleanup. It prints `Seed verification: PASS` when all checks succeed. The S1 verification record captures the earlier seed state.
+`verify:seed` parses `supabase/seed.sql` and confirms the three roles, five modules, 40 rights, Sprint 2 role defaults, absence of roster/credential material, and the presence of stale-grant cleanup. It prints `Seed verification: PASS` when all checks succeed. The database verifier above additionally checks the synthetic HR rows and current-position query. The S1 verification record captures the earlier seed state.
 
 ## First-time setup
 
@@ -182,7 +184,76 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/s1_dba_06_audit_user_t
 |---|---|
 | `s1_dba_06_audit_user_test.sql` | `audit_user()` / `audit_log.action_by` record the logged-in user (S1-DBA-06) |
 | `s1_dev_07_user_rights_audit_test.sql` | Per-user rights grants, revocations, restores, and their audit rows (S1-DEV-07) |
+| `s3_app_user_employee_link_test.sql` | Optional employee identity link, manager assignment, FK integrity, no HR/salary right gain (#86) |
 | `s2_customer_product_access_test.sql` | Customer/Product/Price rights, RLS denial, soft delete and restore, price-as-of (Sprint 2) |
+| `s3_employee_current_position_test.sql` | Latest eligible job/department, deleted/future history exclusion, soft-deleted employees, employees without history, browser-role denial, and service-role access (Sprint 3) |
+| `s3_job_history_effective_date_test.sql` | Unique active employee/effective-date pairs while retaining out-of-order historical entries (Sprint 3) |
+
+## HR table access regression (#266)
+
+Run an isolated PostgreSQL 17+ replay without Supabase credentials or Docker:
+
+```bash
+bash supabase/tests/run-hr-access-local.sh
+```
+
+This requires `initdb`, `pg_ctl` and `psql` on PATH. It creates a temporary,
+Unix-socket-only cluster, applies every migration and the seed, runs
+`verify-seed.sql`, `s3_hr_access_test.sql`, and
+`s3_app_user_employee_link_test.sql`, checks fixture rollback, and stops
+its cluster on exit. The printed temporary directory retains logs and the stopped
+database for inspection. Its minimal `auth.users`/`auth.uid()` bootstrap and
+broad default grants exercise database permissions; they do not test hosted
+Supabase, JWT verification, PostgREST, or application routes.
+
+Department, Job and Employee mutations require their matching action rights.
+Their direct reads omit Status/Stamp, and Employee reads also omit birthdate.
+Deleted rows require the matching delete right. Job History nonsensitive column
+reads require `view_job_history`; salary, Status/Stamp, and **all direct writes**
+remain unavailable to `anon`/`authenticated`. Protected Job History writes belong
+to #241, and shaped Employee/administrative reads belong to their dedicated APIs.
+The legacy HR `_active` views are unavailable to API roles and use invoker
+permissions. The HR migration leaves the rights catalogue unchanged.
+
+The HR parent child-check trigger alone uses owner privileges to see active
+children hidden by RLS. It checks the actor's delete right, uses fixed qualified
+queries, and grants no direct execution to API/service roles. Existing audit,
+stamp, hard-delete and non-HR child-trigger behavior is retained. Shared audit-log
+access is outside #266 and remains owned by #56/#68/#244.
+
+See [S3-DBA-04 HR child-record delete checks](../docs/dba/s3-dba-04-hr-child-delete-checks.md)
+for the parent/dependency matrix, restore behavior, and regression evidence.
+
+## Optional account-to-employee link (#86)
+
+`20261204175913_app_user_employee_link.sql` adds nullable
+`public.app_user.empno VARCHAR(5)` referencing `public.employee(empno)` with
+`ON DELETE SET NULL` and a nonunique `app_user_empno_idx` index. Existing accounts
+and registration inserts keep `empno = NULL`; login still depends on the existing
+account status, block flag, and role. There is no backfill and no employee-side
+uniqueness requirement: multiple accounts may reference the same employee.
+
+An invoker trigger with an empty search path requires an active, unblocked Admin
+or Superadmin for a new non-null link. Existing `app_user` RLS still controls
+which accounts the actor can update; a pending User cannot self-assign an
+employee link during profile creation. Null inserts remain available to the
+existing service-role registration flow. Null updates and unchanged links defer
+to existing update authorization, preserving account updates and FK cleanup.
+The trigger function has no direct execution grant to API or service roles.
+
+This is identity metadata only: linking creates no `user_permission` or
+`role_permission` grants and conveys no HR, Job History, or salary access.
+Invalid employee numbers fail the FK. The FK specifies `SET NULL` for a future
+authorized hard deletion, but current Employee hard-delete guards remain in
+place; soft deletion retains the association. The regression checks that FK
+action through `pg_constraint` and exercises the hard-delete denial without
+disabling the guard. Runtime `SET NULL` is unreachable under the current delete
+contract and is not exercised by the suite.
+
+To roll back before any links are populated, drop the new trigger, guard
+function, index, and column (which drops its FK). Preserve/export non-null links
+before removing the column in any populated database. No hosted apply is part
+of this change.
 
 ## How the audit trail identifies the user
 

@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import styles from "./ModuleWorkspace.module.css";
+import { getWorkspaceModuleHref, type WorkspaceModule } from "@/lib/workspace-navigation";
 
 interface WorkspaceData {
   user: { firstName: string; lastName: string; email: string };
   role: "superadmin" | "admin" | "user";
-  modules: Array<{ id: number; code: string; name: string }>;
+  modules: WorkspaceModule[];
 }
 
 interface ModuleWorkspaceProps {
@@ -68,10 +69,11 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
 
   const name = `${data.user.firstName} ${data.user.lastName}`.trim();
   const isManager = data.role === "admin" || data.role === "superadmin";
+  const hrRoutes = data.modules.find((module) => module.code === "human_resources")?.routes ?? [];
 
   return (
-    <div className={styles.page}>
-      <aside className={styles.sidebar} aria-label="Workspace sidebar">
+      <div className={styles.page} data-workspace-shell>
+        <aside className={styles.sidebar} aria-label="Workspace sidebar" data-workspace-sidebar>
         <Link className={styles.brand} href="/dashboard" aria-label="Hope dashboard">
           <span className={styles.brandMark} aria-hidden="true">H</span>
           <span>hope.</span>
@@ -83,13 +85,7 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
             Overview
           </Link>
           {data.modules.map((module) => {
-            const href = module.code === "customer"
-              ? "/customers"
-              : module.code === "product"
-                ? "/products"
-                : module.code === "sales"
-                  ? "/sales"
-                : null;
+            const href = module.code === "human_resources" ? null : getWorkspaceModuleHref(module);
             return href ? (
               <Link
                 className={`${styles.navLink} ${section === module.name ? styles.navLinkActive : ""}`}
@@ -102,6 +98,33 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
               </Link>
             ) : null;
           })}
+          {data.role === "superadmin" && (
+            <>
+              <p className={styles.navLabel}>SECURITY</p>
+              <Link
+                className={`${styles.navLink} ${section === "Audit" ? styles.navLinkActive : ""}`}
+                href="/audit"
+                aria-current={section === "Audit" ? "page" : undefined}
+              >
+                <span className={styles.navIcon} aria-hidden="true">AU</span>
+                Audit history
+              </Link>
+            </>
+          )}
+          {hrRoutes.length > 0 && <>
+            <p className={styles.navLabel}>HUMAN RESOURCES</p>
+            {hrRoutes.map((route) => (
+              <Link
+                className={`${styles.navLink} ${section === route.name ? styles.navLinkActive : ""}`}
+                href={route.href}
+                key={route.code}
+                aria-current={section === route.name ? "page" : undefined}
+              >
+                <span className={styles.navIcon} aria-hidden="true">{moduleInitials(route.name)}</span>
+                {route.name}
+              </Link>
+            ))}
+          </>}
           {isManager && (
             <>
               <p className={styles.navLabel}>ADMINISTRATION</p>
@@ -121,7 +144,7 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
         </div>
       </aside>
       <div className={styles.body}>
-        <header className={styles.topbar}>
+          <header className={styles.topbar} data-workspace-topbar>
           <p className={styles.breadcrumb}>Workspace <span aria-hidden="true">/</span> <strong>{section}</strong></p>
           <span>{name}</span>
         </header>
