@@ -1,0 +1,57 @@
+.employeeTable {
+  min-width: 620px;
+}
+
+@media (max-width: 720px) {
+  .employeeTable {
+    min-width: 0;
+  }
+
+  .employeeTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .employeeTable tbody {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .employeeTable tr {
+    display: block;
+    overflow: hidden;
+    border: 1px solid #eceef2;
+    border-radius: 10px;
+  }
+
+  .employeeTable th,
+  .employeeTable td {
+    display: grid;
+    grid-template-columns: minmax(105px, 0.7fr) minmax(0, 1.3fr);
+    gap: 10px;
+    padding: 9px 12px;
+    border-top: 1px solid #eceef2;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+  }
+
+  .employeeTable tr > :first-child {
+    border-top: 0;
+  }
+
+  .employeeTable td::before,
+  .employeeTable th::before {
+    content: attr(data-label);
+    color: #777283;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
