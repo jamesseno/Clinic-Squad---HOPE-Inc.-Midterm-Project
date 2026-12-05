@@ -186,6 +186,37 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/s1_dba_06_audit_user_t
 | `s2_customer_product_access_test.sql` | Customer/Product/Price rights, RLS denial, soft delete and restore, price-as-of (Sprint 2) |
 | `s3_job_history_effective_date_test.sql` | Unique active employee/effective-date pairs while retaining out-of-order historical entries (Sprint 3) |
 
+## HR table access regression (#266)
+
+Run an isolated PostgreSQL 17+ replay without Supabase credentials or Docker:
+
+```bash
+bash supabase/tests/run-hr-access-local.sh
+```
+
+This requires `initdb`, `pg_ctl` and `psql` on PATH. It creates a temporary,
+Unix-socket-only cluster, applies every migration and the seed, runs
+`verify-seed.sql` and `s3_hr_access_test.sql`, checks fixture rollback, and stops
+its cluster on exit. The printed temporary directory retains logs and the stopped
+database for inspection. Its minimal `auth.users`/`auth.uid()` bootstrap and
+broad default grants exercise database permissions; they do not test hosted
+Supabase, JWT verification, PostgREST, or application routes.
+
+Department, Job and Employee mutations require their matching action rights.
+Their direct reads omit Status/Stamp, and Employee reads also omit birthdate.
+Deleted rows require the matching delete right. Job History nonsensitive column
+reads require `view_job_history`; salary, Status/Stamp, and **all direct writes**
+remain unavailable to `anon`/`authenticated`. Protected Job History writes belong
+to #241, and shaped Employee/administrative reads belong to their dedicated APIs.
+The legacy HR `_active` views are unavailable to API roles and use invoker
+permissions. The existing 36-right seed is unchanged.
+
+The HR parent child-check trigger alone uses owner privileges to see active
+children hidden by RLS. It checks the actor's delete right, uses fixed qualified
+queries, and grants no direct execution to API/service roles. Existing audit,
+stamp, hard-delete and non-HR child-trigger behavior is retained. Shared audit-log
+access is outside #266 and remains owned by #56/#68/#244.
+
 ## How the audit trail identifies the user
 
 `audit_user()` is the single place that decides who gets written to
