@@ -33,13 +33,19 @@ function changeTheme(theme: Theme) {
   window.dispatchEvent(new Event(changeEvent));
 }
 
-export default function ThemeSwitch() {
+export function ThemeAppearance() {
   const theme = useSyncExternalStore(subscribe, getTheme, () => "light");
 
   useEffect(() => {
     document.body.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
   }, [theme]);
+
+  return null;
+}
+
+export default function ThemeSwitch() {
+  const theme = useSyncExternalStore(subscribe, getTheme, () => "light");
 
   return (
     <div className="theme-switch" role="group" aria-label="Color theme">

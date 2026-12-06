@@ -17,7 +17,7 @@
 }
 
 .summaryItem dt {
-  color: #777283;
+  color: light-dark(#777283, var(--muted));
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -27,7 +27,7 @@
 .summaryItem dd {
   overflow-wrap: anywhere;
   margin: 7px 0 0;
-  color: #25232d;
+  color: light-dark(#25232d, var(--ink));
   font-size: 14px;
   font-weight: 700;
 }
@@ -55,14 +55,14 @@
   align-content: center;
   gap: 4px;
   padding: 8px 12px;
-  border: 1px solid #e2dee8;
+  border: 1px solid light-dark(#e2dee8, var(--line));
   border-radius: 8px;
-  color: #626a78;
+  color: light-dark(#626a78, var(--muted));
   font-size: 12px;
 }
 
 .pricePreview strong {
-  color: #25232d;
+  color: light-dark(#25232d, var(--ink));
   font-size: 14px;
 }
 
@@ -86,13 +86,13 @@
 .linesTable th,
 .linesTable td {
   padding: 12px 10px;
-  border-top: 1px solid #eceef2;
+  border-top: 1px solid light-dark(#eceef2, var(--line));
   vertical-align: middle;
 }
 
 .linesTable th {
-  background: #fafafd;
-  color: #777283;
+  background: light-dark(#fafafd, var(--workspace-raised));
+  color: light-dark(#777283, var(--muted));
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -112,7 +112,7 @@
 .productDescription {
   display: block;
   margin-top: 3px;
-  color: #777283;
+  color: light-dark(#777283, var(--muted));
   font-size: 12px;
 }
 
@@ -133,7 +133,7 @@
   align-items: center;
   gap: 8px;
   padding: 0 22px 18px;
-  color: #505766;
+  color: light-dark(#505766, var(--muted));
   font-size: 13px;
 }
 
@@ -159,19 +159,19 @@
   margin: 0 22px 20px;
   padding: 14px 16px;
   border-radius: 8px;
-  background: #efedfb;
-  color: #25232d;
+  background: light-dark(#efedfb, var(--purple-soft));
+  color: light-dark(#25232d, var(--ink));
   font-size: 15px;
   font-weight: 700;
 }
 
 .totalRow strong {
-  color: #5b4bd8;
+  color: light-dark(#5b4bd8, var(--purple));
   font-size: 16px;
 }
 
 .transactionLink {
-  color: #5b4bd8;
+  color: light-dark(#5b4bd8, var(--purple));
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -222,9 +222,9 @@
     gap: 0 12px;
     margin-bottom: 12px;
     padding: 8px 12px;
-    border: 1px solid #e5e7ec;
+    border: 1px solid light-dark(#e5e7ec, var(--line));
     border-radius: 10px;
-    background: #fff;
+    background: light-dark(#fff, var(--surface));
   }
 
   .linesTable tbody td,
@@ -241,7 +241,7 @@
 
   .linesTable tbody td::before {
     content: attr(data-label);
-    color: #777283;
+    color: light-dark(#777283, var(--muted));
     font-size: 10px;
     font-weight: 800;
     letter-spacing: 0.04em;

@@ -34,7 +34,7 @@
   .catalog tr {
     display: block;
     padding: 12px;
-    border-bottom: 1px solid #e7e4ec;
+    border-bottom: 1px solid light-dark(#e7e4ec, var(--line));
   }
 
   .catalog td,
