@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ThemeAppearance } from "@/components/ThemeSwitch";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -22,7 +23,10 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body data-theme="light">{children}</body>
+      <body data-theme="light">
+        <ThemeAppearance />
+        {children}
+      </body>
     </html>
   );
 }

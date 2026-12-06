@@ -1,2 +1,16 @@
 @import "tailwindcss";
 @import "../UI/UX/style.css";
+
+:root {
+  --workspace-raised: #352e39;
+  --workspace-accent-border: #605064;
+  --workspace-danger-text: #f5acb4;
+  --workspace-danger-bg: #482b32;
+  --workspace-danger-border: #764752;
+  --workspace-success-text: #afd8bc;
+  --workspace-success-bg: #293e34;
+  --workspace-success-border: #486454;
+  --workspace-warning-text: #ebcb92;
+  --workspace-warning-bg: #41362a;
+  --workspace-warning-border: #76613e;
+}

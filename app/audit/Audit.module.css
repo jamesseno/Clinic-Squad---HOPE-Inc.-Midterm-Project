@@ -1,11 +1,11 @@
 .page {
-  color: #25232d;
+  color: light-dark(#25232d, var(--ink));
   font-family: "DM Sans", system-ui, sans-serif;
 }
 
 .page ::selection {
-  background: #e5e0f8;
-  color: #25232d;
+  background: light-dark(#e5e0f8, var(--purple-soft));
+  color: light-dark(#25232d, var(--ink));
 }
 
 .heading {
@@ -26,7 +26,7 @@
 
 .heading p {
   margin: 8px 0 0;
-  color: #626a78;
+  color: light-dark(#626a78, var(--muted));
   font-size: 14px;
 }
 
@@ -42,10 +42,10 @@
 .printActions button {
   min-height: 48px;
   padding: 0 18px;
-  border: 1px solid #e2dee8;
+  border: 1px solid light-dark(#e2dee8, var(--line));
   border-radius: 8px;
-  background: #fff;
-  color: #4f45b8;
+  background: light-dark(#fff, var(--surface));
+  color: light-dark(#4f45b8, var(--purple));
   cursor: pointer;
   font: inherit;
   font-size: 13px;
@@ -53,7 +53,7 @@
 }
 
 .printActions button:hover {
-  background: #f5f3fb;
+  background: light-dark(#f5f3fb, var(--purple-soft));
 }
 
 .printActions button:focus-visible,
@@ -68,7 +68,7 @@
 .printActions p {
   flex-basis: 100%;
   margin: 0;
-  color: #777283;
+  color: light-dark(#777283, var(--muted));
   font-size: 11px;
   text-align: right;
 }
@@ -88,7 +88,7 @@
 .filterForm input,
 .filterForm select {
   min-height: 56px;
-  caret-color: #5b4bd8;
+  caret-color: light-dark(#5b4bd8, var(--purple));
 }
 
 .filterActions {
@@ -109,8 +109,8 @@
   flex: 0 0 auto;
   border-radius: 999px;
   padding: 7px 11px;
-  background: #fbf3dd;
-  color: #8a641c;
+  background: light-dark(#fbf3dd, var(--workspace-warning-bg));
+  color: light-dark(#8a641c, var(--workspace-warning-text));
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -131,7 +131,7 @@
 }
 
 .tableViewport {
-  scrollbar-color: #9288bd #f4f2f8;
+  scrollbar-color: light-dark(#9288bd, var(--purple)) light-dark(#f4f2f8, var(--workspace-raised));
   scrollbar-width: thin;
 }
 
@@ -145,10 +145,10 @@
   align-items: center;
   justify-content: center;
   padding: 0 14px;
-  border: 1px solid #e2dee8;
+  border: 1px solid light-dark(#e2dee8, var(--line));
   border-radius: 8px;
-  background: #fff;
-  color: #4f45b8;
+  background: light-dark(#fff, var(--surface));
+  color: light-dark(#4f45b8, var(--purple));
   cursor: pointer;
   font-size: 12px;
   font-weight: 700;
@@ -171,17 +171,17 @@
 }
 
 .changeDetails summary:hover {
-  background: #f5f3fb;
+  background: light-dark(#f5f3fb, var(--purple-soft));
 }
 
 .diffTableWrap {
   max-width: min(80vw, 860px);
   overflow: auto;
   margin-top: 10px;
-  border: 1px solid #e7e4ec;
+  border: 1px solid light-dark(#e7e4ec, var(--line));
   border-radius: 8px;
-  background: #fafafd;
-  scrollbar-color: #9288bd #f4f2f8;
+  background: light-dark(#fafafd, var(--workspace-raised));
+  scrollbar-color: light-dark(#9288bd, var(--purple)) light-dark(#f4f2f8, var(--workspace-raised));
   scrollbar-width: thin;
 }
 
@@ -189,7 +189,7 @@
   width: 100%;
   min-width: 520px;
   border-collapse: collapse;
-  color: #373440;
+  color: light-dark(#373440, var(--ink));
   font-size: 12px;
   text-align: left;
 }
@@ -197,15 +197,15 @@
 .diffTable th,
 .diffTable td {
   padding: 10px 12px;
-  border-bottom: 1px solid #e7e4ec;
+  border-bottom: 1px solid light-dark(#e7e4ec, var(--line));
   vertical-align: top;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .diffTable thead th {
-  background: #f3f1f8;
-  color: #706b7c;
+  background: light-dark(#f3f1f8, var(--workspace-raised));
+  color: light-dark(#706b7c, var(--muted));
   font-size: 10px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -213,13 +213,13 @@
 
 .diffTable tbody th {
   width: 180px;
-  color: #4c4858;
+  color: light-dark(#4c4858, var(--ink));
   font-weight: 700;
 }
 
 .noChanges {
   margin: 8px 0 0;
-  color: #777283;
+  color: light-dark(#777283, var(--muted));
   font-size: 12px;
 }
 
@@ -229,8 +229,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 14px 22px;
-  border-top: 1px solid #eceef2;
-  color: #777283;
+  border-top: 1px solid light-dark(#eceef2, var(--line));
+  color: light-dark(#777283, var(--muted));
   font-size: 12px;
 }
 
@@ -251,7 +251,7 @@
 .exportNote {
   margin: 0;
   padding: 0 22px 16px;
-  color: #777283;
+  color: light-dark(#777283, var(--muted));
   font-size: 11px;
 }
 
@@ -259,12 +259,12 @@
 .errorState {
   margin: 0;
   padding: 14px 22px 20px;
-  color: #a62c35;
+  color: light-dark(#a62c35, var(--workspace-danger-text));
   font-size: 13px;
 }
 
 .accessGate {
-  color: #25232d;
+  color: light-dark(#25232d, var(--ink));
   text-align: center;
 }
 
@@ -279,7 +279,7 @@
 }
 
 .accessGate a {
-  color: #4f45b8;
+  color: light-dark(#4f45b8, var(--purple));
   font-weight: 700;
   text-underline-offset: 3px;
 }
@@ -332,6 +332,7 @@
 
 @media print {
   :global(body) {
+    color-scheme: light !important;
     background: #fff !important;
     color: #111 !important;
   }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import ThemeSwitch from "@/components/ThemeSwitch";
 import RightsDialog from "./RightsDialog";
 import styles from "./Users.module.css";
 
@@ -336,9 +337,12 @@ export default function UsersPage() {
             Review account status and manage access for your organization.
           </p>
         </div>
-        <button className={styles.primary} type="button" onClick={openAdd}>
-          + Add User
-        </button>
+        <div className={styles.headerActions}>
+          <ThemeSwitch />
+          <button className={styles.primary} type="button" onClick={openAdd}>
+            + Add User
+          </button>
+        </div>
       </header>
 
       {notice ? <div className={styles.toast}>{notice}</div> : null}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import styles from "./ModuleWorkspace.module.css";
+import ThemeSwitch from "./ThemeSwitch";
 import { getWorkspaceModuleHref, type WorkspaceModule } from "@/lib/workspace-navigation";
 
 interface WorkspaceData {
@@ -144,9 +145,12 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
         </div>
       </aside>
       <div className={styles.body}>
-          <header className={styles.topbar} data-workspace-topbar>
+        <header className={styles.topbar} data-workspace-topbar>
           <p className={styles.breadcrumb}>Workspace <span aria-hidden="true">/</span> <strong>{section}</strong></p>
-          <span>{name}</span>
+          <div className={styles.topbarActions}>
+            <ThemeSwitch />
+            <span>{name}</span>
+          </div>
         </header>
         <main className={styles.content}>{children}</main>
       </div>

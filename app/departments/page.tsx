@@ -76,8 +76,8 @@ export default function DepartmentsPage() {
         <h1>Departments</h1>
         {permissions?.add && <button onClick={() => { setEditing(null); setForm({ deptcode: "", deptname: "" }); setFormError(null); setFormOpen(true); }}>Add Department</button>}
       </div>
-      {notice && <p style={{ color: "green" }}>{notice}</p>}
-      {error && <p style={{ color: "red" }}>{error}</p>}
+      {notice && <p style={{ color: "light-dark(green, var(--workspace-success-text))" }}>{notice}</p>}
+      {error && <p style={{ color: "light-dark(red, var(--workspace-danger-text))" }}>{error}</p>}
       <div style={{ marginBottom: 12 }}>
         <input placeholder="Search..." value={query} onChange={(e) => setQuery(e.target.value)} />
         {permissions?.canViewDeleted && <label style={{ marginLeft: 12 }}><input type="checkbox" checked={includeDeleted} onChange={(e) => setIncludeDeleted(e.target.checked)} /> Show deleted</label>}
@@ -100,9 +100,9 @@ export default function DepartmentsPage() {
         </table>
       )}
       {formOpen && (
-        <div style={{ marginTop: 16, padding: 12, border: "1px solid #ccc" }}>
+        <div style={{ marginTop: 16, padding: 12, border: "1px solid light-dark(#ccc, var(--line))" }}>
           <h3>{editing ? "Edit Department" : "Add Department"}</h3>
-          {formError && <p style={{ color: "red" }}>{formError}</p>}
+          {formError && <p style={{ color: "light-dark(red, var(--workspace-danger-text))" }}>{formError}</p>}
           <form onSubmit={save}>
             {!editing && <div><label>Code: <input value={form.deptcode} onChange={(e) => setForm({ ...form, deptcode: e.target.value })} required maxLength={3} /></label></div>}
             <div><label>Name: <input value={form.deptname} onChange={(e) => setForm({ ...form, deptname: e.target.value })} required maxLength={20} /></label></div>
