@@ -129,7 +129,11 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
           {isManager && (
             <>
               <p className={styles.navLabel}>ADMINISTRATION</p>
-              <Link className={styles.navLink} href="/users">
+              <Link
+                className={`${styles.navLink} ${section === "User management" ? styles.navLinkActive : ""}`}
+                href="/users"
+                aria-current={section === "User management" ? "page" : undefined}
+              >
                 <span className={styles.navIcon} aria-hidden="true">US</span>
                 User management
               </Link>

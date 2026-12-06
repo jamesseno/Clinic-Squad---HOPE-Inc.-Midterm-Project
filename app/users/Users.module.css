@@ -14,6 +14,10 @@
   min-height: 100vh;
   padding: 32px clamp(16px, 4vw, 56px) 56px;
   background: light-dark(#f5f6f8, var(--page));
+}
+
+.page,
+.workspacePage {
   color: light-dark(#1e2430, var(--ink));
   font-family: "DM Sans", system-ui, sans-serif;
 }
@@ -25,13 +29,6 @@
   gap: 20px;
   max-width: 1240px;
   margin: 0 auto 24px;
-}
-
-.headerActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
 }
 
 .eyebrow {
@@ -623,6 +620,6 @@
   }
 }
 
-:global(body[data-theme="dark"]) .page :is(a, button, input, select, textarea):focus-visible {
+:global(body[data-theme="dark"]) :is(.page, .workspacePage) :is(a, button, input, select, textarea):focus-visible {
   outline-color: var(--purple);
 }

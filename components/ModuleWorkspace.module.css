@@ -98,6 +98,8 @@
 
 .account {
   display: flex;
+  min-width: 0;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 10px;
   margin-bottom: 12px;
@@ -478,7 +480,7 @@
 
 @media (max-width: 760px) {
   .page {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .sidebar {
@@ -515,6 +517,7 @@
 
   .logout {
     width: auto;
+    flex-shrink: 0;
   }
 
   .topbar {
