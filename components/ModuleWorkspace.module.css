@@ -150,7 +150,7 @@
 }
 
 .topbar {
-  height: 68px;
+  min-height: 68px;
   gap: 12px;
   display: flex;
   align-items: center;
@@ -162,6 +162,7 @@
 
 .topbarActions {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
@@ -518,8 +519,8 @@
 
   .topbar {
     min-height: 56px;
-    height: auto;
     padding-block: 6px;
+    flex-wrap: wrap;
   }
 }
 

@@ -125,6 +125,7 @@ button {
 
 .theme-switch {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 2px;
   padding: 3px;
@@ -135,6 +136,8 @@ button {
 
 .theme-option {
   display: inline-flex;
+  flex: none;
+  white-space: nowrap;
   min-height: 31px;
   align-items: center;
   justify-content: center;
@@ -1877,6 +1880,8 @@ button {
 
   .brand-group {
     order: 1;
+    max-width: 100%;
+    flex-wrap: wrap;
   }
 
   .brand {
@@ -1927,10 +1932,11 @@ button {
   }
 
   .theme-option {
-    min-height: 36px;
+    min-width: 44px;
+    min-height: 44px;
     gap: 3px;
-    padding-inline: 6px;
-    font-size: 9px;
+    padding-inline: 5px;
+    font-size: 11px;
   }
 
   .theme-option svg {
@@ -2413,17 +2419,6 @@ button {
 
   .brand-name {
     font-size: 24px;
-  }
-
-  .theme-option {
-    gap: 2px;
-    padding-inline: 4px;
-    font-size: 8px;
-  }
-
-  .theme-option svg {
-    width: 11px;
-    height: 11px;
   }
 
   .header-actions {
