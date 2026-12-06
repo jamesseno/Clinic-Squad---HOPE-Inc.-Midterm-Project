@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
-  getLastActiveSuperadminId,
   getManagerContext,
   isLastActiveSuperadmin,
   resolveRoleId,
@@ -26,60 +25,38 @@ interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-/**
- * Account deletion is intentionally unsupported: blocking preserves history.
- * This handler also makes the last-Superadmin removal guard explicit instead
- * of relying on a generic 405 from the framework.
- */
 export async function DELETE(_request: Request, context: RouteContext) {
   const { id: targetId } = await context.params;
 
   let supabase: Awaited<ReturnType<typeof createClient>>;
-  let admin: ReturnType<typeof createAdminClient>;
   try {
     supabase = await createClient();
-    admin = createAdminClient();
   } catch (configError) {
     console.error("User management configuration error:", configError);
     return fail("User management is not configured on the server.", 500);
   }
 
-  const access = await getManagerContext(supabase, admin);
-  if (!access.ok) return fail(access.error, access.status);
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) return fail("Sign in to continue.", 401);
 
-  const { data: target, error: targetError } = await admin
-    .from("app_user")
-    .select("id, role_id, account_status, is_blocked")
-    .eq("id", targetId)
-    .maybeSingle();
+  const { error } = await supabase.rpc("delete_managed_user", { p_target_id: targetId });
+  if (!error) return new Response(null, { status: 204, headers: noStore });
 
-  if (targetError) {
-    console.error("Delete target lookup failed:", targetError.message);
-    return fail("Could not look up that user.", 500);
+  switch (error.code) {
+    case "22P02":
+      return fail("Invalid user ID.", 400);
+    case "42501":
+      return fail("You do not have access to delete users.", 403);
+    case "P0002":
+      return fail("User not found.", 404);
+    case "23514":
+      return fail("This account cannot be deleted.", 409);
+    case "23503":
+      return fail("This account has linked records that prevent deletion.", 409);
+    default:
+      console.error("Account deletion failed:", error.message);
+      return fail("Could not delete that user.", 500);
   }
-  if (!target) return fail("User not found.", 404);
-
-  const { data: targetRole } = await admin
-    .from("app_role")
-    .select("role_code")
-    .eq("role_id", target.role_id)
-    .maybeSingle();
-  const targetRoleCode = (targetRole?.role_code ?? "user") as ManagedRole;
-
-  if (access.context.roleCode === "admin" && targetRoleCode !== "user") {
-    return fail("User not found.", 404);
-  }
-
-  if (
-    targetRoleCode === "superadmin" &&
-    target.account_status === "active" &&
-    !target.is_blocked &&
-    (await getLastActiveSuperadminId(admin)) === targetId
-  ) {
-    return fail("The last active Superadmin cannot be removed.", 409);
-  }
-
-  return fail("Deleting accounts is not supported. Block the account instead.", 405);
 }
 
 export async function PATCH(request: Request, context: RouteContext) {

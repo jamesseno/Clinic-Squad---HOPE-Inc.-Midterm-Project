@@ -13,7 +13,7 @@ The **HOPE Inc. ERP web application**, built by Clinic Squad for our midterm pro
 | Customer | `/customers` | Search, filter, add, edit, soft-delete, and restore customers |
 | Product | `/products` | Search, filter, add, edit, soft-delete, and restore products; view and manage dated price history and the price as of any date |
 | Sales | `/sales`, `/sales/new` | Search transactions, view calculated totals, and create a sale header with active customer and employee choices |
-| Administration | `/users` | Approve pending accounts, block/unblock users, assign per-user rights |
+| Administration | `/users` | Approve pending accounts, block/unblock or delete users, assign per-user rights |
 
 Every customer, product, and price action is checked against the signed-in user's effective rights (role grants plus per-user grants) on the server **and** enforced again by Postgres Row Level Security.
 
@@ -116,6 +116,7 @@ The Sales routes use the signed-in session. `GET /api/sales` calls the database 
 | `GET/POST /api/sales` | List/search sales, load eligible header options, and create a sale header |
 | `GET/POST /api/users`, `GET/PATCH /api/users/[id]` | User administration |
 | `POST /api/users/[id]/approve`, `/status`, `/rights` | Approval, block/unblock, and per-user rights |
+| `DELETE /api/users/[id]` | Permanently remove an account and its workspace access |
 
 All data routes return `Cache-Control: no-store`, reject unauthenticated callers with `401`, reject missing rights with `403`, and return `503` with a clear message when the database is missing the business tables (an unmigrated environment).
 
