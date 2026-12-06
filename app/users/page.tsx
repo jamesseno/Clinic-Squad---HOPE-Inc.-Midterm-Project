@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import ThemeSwitch from "@/components/ThemeSwitch";
+import ModuleWorkspace from "@/components/ModuleWorkspace";
 import RightsDialog from "./RightsDialog";
 import styles from "./Users.module.css";
 
@@ -298,17 +298,17 @@ export default function UsersPage() {
     setModal({ mode: "rights", user });
   }
 
-  if (loading) {
-    return (
-      <main className={styles.page}>
-        <section className={styles.card}>
-          <div className={styles.state} role="status">
-            <h2>Loading users…</h2>
-            <p>Checking your access and loading the user list.</p>
-          </div>
-        </section>
-      </main>
-    );
+  const loadingPanel = (
+    <section className={styles.card}>
+      <div className={styles.state} role="status">
+        <h2>Loading users…</h2>
+        <p>Checking your access and loading the user list.</p>
+      </div>
+    </section>
+  );
+
+  if (loading && !managerRole) {
+    return <main className={styles.page}>{loadingPanel}</main>;
   }
 
   if (accessError) {
@@ -327,8 +327,8 @@ export default function UsersPage() {
     );
   }
 
-  return (
-    <main className={styles.page}>
+  const managementPanel = (
+    <div className={styles.workspacePage}>
       <header className={styles.header}>
         <div>
           <p className={styles.eyebrow}>WORKSPACE / ADMINISTRATION</p>
@@ -337,12 +337,9 @@ export default function UsersPage() {
             Review account status and manage access for your organization.
           </p>
         </div>
-        <div className={styles.headerActions}>
-          <ThemeSwitch />
-          <button className={styles.primary} type="button" onClick={openAdd}>
-            + Add User
-          </button>
-        </div>
+        <button className={styles.primary} type="button" onClick={openAdd}>
+          + Add User
+        </button>
       </header>
 
       {notice ? <div className={styles.toast}>{notice}</div> : null}
@@ -662,6 +659,12 @@ export default function UsersPage() {
           </section>
         </div>
       ) : null}
-    </main>
+    </div>
+  );
+
+  return (
+    <ModuleWorkspace section="User management">
+      {loading ? loadingPanel : managementPanel}
+    </ModuleWorkspace>
   );
 }
