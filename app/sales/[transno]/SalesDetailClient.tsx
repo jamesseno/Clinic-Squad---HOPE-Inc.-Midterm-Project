@@ -317,7 +317,7 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
       <div className={shared.heading}>
         <div>
           <h1>Sale Detail</h1>
-          <p>Review and update the products and quantities for this transaction.</p>
+          <p>Review and update this transaction. Quantity changes update inventory for tracked products.</p>
         </div>
         <Link className={shared.secondary} href="/sales">Back to Sales</Link>
       </div>
@@ -441,7 +441,7 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
                           disabled={saving}
                         />
                         <span id="hidden-edit-quantity-help" className={shared.muted}>
-                          Leave blank to save a NULL quantity and mark the line incomplete.
+                          Tracked products require a quantity. Other lines can be left incomplete.
                         </span>
                       </label>
                       <button className={shared.primary} type="submit" disabled={saving || editOptionsLoading}>

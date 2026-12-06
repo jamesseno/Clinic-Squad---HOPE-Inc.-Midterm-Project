@@ -46,7 +46,7 @@ $$;
 
 SET LOCAL request.jwt.claims = '{"sub":"0ff1ce00-0000-4000-8000-000000000001","role":"authenticated"}';
 SELECT public.record_inventory_movement('OP0001','received',8,2,'Opening count');
-SELECT public.record_inventory_movement('OP0001','sold',6,2,'Recorded sale');
+SELECT public.record_inventory_movement('OP0001','adjustment',-6,2,'Count correction');
 SELECT public.record_inventory_movement('OP0001','returned',1,2,'Restock');
 SELECT public.record_inventory_movement('OP0001','adjustment',-1,2,'Count correction');
 SELECT public.request_workspace_approval('price','OP0001','New dated price','2026-02-01',12);
@@ -60,7 +60,7 @@ BEGIN
         RAISE EXCEPTION 'Inventory or approval notifications are wrong: %', v;
     END IF;
     BEGIN
-        PERFORM public.record_inventory_movement('OP0001','sold',3,2,'Oversell');
+        PERFORM public.record_inventory_movement('OP0001','adjustment',-3,2,'Negative adjustment');
         RAISE EXCEPTION 'Negative stock succeeded';
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
