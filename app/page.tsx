@@ -390,37 +390,29 @@ export default function HomePage() {
       return;
     }
 
-    // Register
-    const nameField = form.elements.namedItem("name");
-    const emailField = form.elements.namedItem("email");
-    const phoneField = form.elements.namedItem("phone");
-    const passwordField = form.elements.namedItem("password");
-    if (
-      !(nameField instanceof HTMLInputElement) ||
-      !(emailField instanceof HTMLInputElement) ||
-      !(passwordField instanceof HTMLInputElement)
-    ) {
-      return;
-    }
-    const nameParts = nameField.value.trim().split(/\s+/);
-    const firstName = nameParts[0] ?? "";
-    const lastName = nameParts.slice(1).join(" ") || firstName;
+    const registration = new FormData(form);
     setFormMessage("Creating account...");
     try {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          firstName,
-          lastName,
-          email: emailField.value,
-          phone: phoneField instanceof HTMLInputElement ? phoneField.value : null,
-          password: passwordField.value,
+          name: registration.get("name"),
+          email: registration.get("email"),
+          phone: registration.get("phone"),
+          password: registration.get("password"),
+          confirmPassword: registration.get("confirmPassword"),
+          terms: registration.has("terms"),
         }),
       });
-      const body = (await response.json()) as { message?: string; error?: string };
+      const body = (await response.json()) as {
+        message?: string;
+        error?: string;
+        fieldErrors?: Record<string, string>;
+      };
       if (!response.ok) {
-        setFormMessage(body.error ?? "Registration failed. Please try again.");
+        const fieldError = Object.values(body.fieldErrors ?? {})[0];
+        setFormMessage(fieldError ?? body.error ?? "Registration failed. Please try again.");
         return;
       }
       setFormMessage(body.message ?? "Account created. Pending admin approval.");
