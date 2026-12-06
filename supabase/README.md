@@ -183,6 +183,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/s1_dba_06_audit_user_t
 |---|---|
 | `s1_dba_06_audit_user_test.sql` | `audit_user()` / `audit_log.action_by` record the logged-in user (S1-DBA-06) |
 | `s1_dev_07_user_rights_audit_test.sql` | Per-user rights grants, revocations, restores, and their audit rows (S1-DEV-07) |
+| `delete_managed_user_test.sql` | Account deletion role checks, Auth/profile and permission removal, and audit retention |
 | `s3_app_user_employee_link_test.sql` | Optional employee identity link, manager assignment, FK integrity, no HR/salary right gain (#86) |
 | `s2_customer_product_access_test.sql` | Customer/Product/Price rights, RLS denial, soft delete and restore, price-as-of (Sprint 2) |
 | `s3_employee_current_position_test.sql` | Latest eligible job/department, deleted/future history exclusion, soft-deleted employees, employees without history, browser-role denial, and service-role access (Sprint 3) |

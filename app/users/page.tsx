@@ -261,6 +261,36 @@ export default function UsersPage() {
     }
   }
 
+  async function deleteUser(user: ManagedUser) {
+    const confirmed = window.confirm(
+      `Permanently delete ${user.firstName} ${user.lastName} (${user.email})? They will lose workspace access. This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    setBusy(true);
+    setNotice(null);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/users/${encodeURIComponent(user.id)}`, {
+        method: "DELETE",
+      });
+
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string };
+        setError(result.error ?? "Could not delete that user.");
+        return;
+      }
+
+      setUsers((previous) => previous.filter((entry) => entry.id !== user.id));
+      setNotice("User deleted.");
+    } catch {
+      setError("Could not reach the user management service.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function approveUser(user: ManagedUser, role: "user" | "admin") {
     setBusy(true);
     setNotice(null);
@@ -501,6 +531,17 @@ export default function UsersPage() {
                           onClick={() => void changeBlockState(user)}
                         >
                           {user.isBlocked ? "Unblock" : "Block"}
+                        </button>
+                      )}
+                      {(user.role === "user" || (managerRole === "superadmin" && user.role === "admin")) && (
+                        <button
+                          className={styles.danger}
+                          type="button"
+                          disabled={busy}
+                          aria-label={`Delete ${user.firstName} ${user.lastName}`}
+                          onClick={() => void deleteUser(user)}
+                        >
+                          Delete
                         </button>
                       )}
                       {user.role === "user" && user.accountStatus === "active" && !user.isBlocked ? (
