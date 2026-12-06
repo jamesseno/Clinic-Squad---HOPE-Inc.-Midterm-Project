@@ -98,6 +98,10 @@ export default function DashboardPage() {
             <span className={styles.navIcon} aria-hidden="true">OV</span>
             Overview
           </Link>
+          <Link className={styles.navLink} href="/operations">
+            <span className={styles.navIcon} aria-hidden="true">OP</span>
+            Operations
+          </Link>
           {data.modules.map((module) => {
             const href = getWorkspaceModuleHref(module);
             if (module.code === "human_resources" && hrRoutes.length > 0) return null;
@@ -169,6 +173,8 @@ export default function DashboardPage() {
               <p>A quick view of your workspace and available modules.</p>
             </div>
           </div>
+
+          <p className={styles.operationsLink}><Link href="/operations">Operations</Link></p>
 
           <section className={styles.summary} aria-label="Workspace summary">
             <article className={styles.summaryCard}>

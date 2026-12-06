@@ -452,3 +452,15 @@
 :global(body[data-theme="dark"]) .page :is(button, a):focus-visible {
   outline-color: var(--purple);
 }
+
+.operationsLink {
+  display: none;
+}
+
+@media (max-width: 780px) {
+  .operationsLink {
+    display: block;
+    margin: 0 0 16px;
+    text-decoration: underline;
+  }
+}

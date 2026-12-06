@@ -1,0 +1,87 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+
+const headers = { "Cache-Control": "no-store" };
+
+function reply(data: unknown, status = 200) {
+  return NextResponse.json(data, { status, headers });
+}
+
+function databaseError(error: { code?: string; message: string }) {
+  switch (error.code) {
+    case "42501":
+      return reply({ error: error.message }, 403);
+    case "22007":
+    case "22008":
+    case "22023":
+    case "22P02":
+    case "23514":
+      return reply({ error: error.message }, 400);
+    case "23503":
+    case "23505":
+    case "P0001":
+    case "P0002":
+      return reply({ error: "A related record is missing, already exists, or prevents this change." }, 409);
+    case "PGRST202":
+      return reply({ error: "The Operations database migration has not been applied." }, 503);
+    default:
+      console.error("Operations database request failed:", error.code, error.message);
+      return reply({ error: "Could not complete the Operations request." }, 500);
+  }
+}
+
+export async function GET(request: Request) {
+  const session = await createClient();
+  const { data: { user } } = await session.auth.getUser();
+  if (!user) return reply({ error: "Sign in to continue." }, 401);
+
+  const params = new URL(request.url).searchParams;
+  const { data, error } = await session.rpc("workspace_operations", {
+    p_from: params.get("from"),
+    p_to: params.get("to"),
+    p_search: params.get("search") ?? "",
+    p_unpaid: params.get("unpaid") === "true",
+  });
+  return error ? databaseError(error) : reply(data);
+}
+
+export async function POST(request: Request) {
+  const input: unknown = await request.json().catch(() => null);
+  if (!input || typeof input !== "object" || !("action" in input)) {
+    return reply({ error: "An Operations action is required." }, 400);
+  }
+  const body = input as Record<string, unknown>;
+  const session = await createClient();
+  const { data: { user } } = await session.auth.getUser();
+  if (!user) return reply({ error: "Sign in to continue." }, 401);
+
+  let result;
+  switch (body.action) {
+    case "movement":
+      result = await session.rpc("record_inventory_movement", {
+        p_product: body.reference, p_kind: body.kind, p_quantity: body.quantity,
+        p_reorder: body.reorder, p_note: body.note,
+      });
+      break;
+    case "request":
+      result = await session.rpc("request_workspace_approval", {
+        p_kind: body.kind, p_reference: body.reference, p_reason: body.reason,
+        p_date: body.date || null, p_price: body.price || null,
+      });
+      break;
+    case "review":
+      if (typeof body.approve !== "boolean") return reply({ error: "Choose Approve or Reject." }, 400);
+      result = await session.rpc("review_workspace_approval", {
+        p_request: body.id, p_approve: body.approve,
+      });
+      break;
+    case "offboard":
+      result = await session.rpc("offboard_employee_account", {
+        p_account: body.account, p_departure: body.date, p_employee: body.employee || null,
+      });
+      break;
+    default:
+      return reply({ error: "Unknown Operations action." }, 400);
+  }
+  return result.error ? databaseError(result.error) : reply({ ok: true });
+}
