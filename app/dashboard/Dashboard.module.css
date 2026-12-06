@@ -386,3 +386,66 @@
     grid-template-columns: 1fr;
   }
 }
+
+.topbarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  text-align: right;
+}
+
+.topbarActions > span {
+  overflow-wrap: anywhere;
+}
+
+.topbar {
+  gap: 12px;
+}
+
+:global(body[data-theme="dark"]) :is(.page, .loading, .error) {
+  background: var(--page);
+  color: var(--ink);
+}
+
+:global(body[data-theme="dark"]) :is(.sidebar, .topbar, .summaryCard, .modulesCard, .empty, .moduleTile, .logout) {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+:global(body[data-theme="dark"]) .footer {
+  border-color: var(--line);
+}
+
+:global(body[data-theme="dark"]) :is(.brand, .breadcrumb strong, .moduleTile) {
+  color: var(--ink);
+}
+
+:global(body[data-theme="dark"]) :is(.navLabel, .navLink, .navButton, .logout, .account small, .breadcrumb, .heading p, .eyebrow, .summaryCard span, .summaryCard small, .moduleTile small, .empty p) {
+  color: var(--muted);
+}
+
+:global(body[data-theme="dark"]) :is(.navLinkActive, .navLink:hover, .navButton:hover, .navIcon, .avatar, .badge, .moduleIcon, .moduleNotice) {
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+
+:global(body[data-theme="dark"]) :is(.moduleIcon, .moduleNotice) {
+  border-color: var(--line);
+}
+
+:global(body[data-theme="dark"]) .moduleTile:hover {
+  border-color: var(--purple);
+  background: var(--purple-soft);
+}
+
+:global(body[data-theme="dark"]) .brandMark {
+  border-color: var(--gold);
+  background: var(--page);
+  color: var(--green);
+}
+
+:global(body[data-theme="dark"]) .page :is(button, a):focus-visible {
+  outline-color: var(--purple);
+}

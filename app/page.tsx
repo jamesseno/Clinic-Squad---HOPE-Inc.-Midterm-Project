@@ -2,9 +2,9 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import ThemeSwitch from "@/components/ThemeSwitch";
 import { useState, type FormEvent, type ReactNode } from "react";
 
-type Theme = "light" | "dark";
 type AuthView =
   | "login"
   | "register"
@@ -287,7 +287,6 @@ function DashboardPreview() {
 
 export default function HomePage() {
   const router = useRouter();
-  const [theme, setTheme] = useState<Theme>("light");
   const [authView, setAuthView] = useState<AuthView>("login");
   const [showPassword, setShowPassword] = useState<Record<PasswordField, boolean>>({
     "login-password": false,
@@ -297,12 +296,6 @@ export default function HomePage() {
     "new-password-confirm": false,
   });
   const [formMessage, setFormMessage] = useState("");
-
-  function changeTheme(nextTheme: Theme) {
-    document.body.dataset.theme = nextTheme;
-    document.documentElement.style.colorScheme = nextTheme;
-    setTheme(nextTheme);
-  }
 
   function showAuthView(view: AuthView) {
     setAuthView(view);
@@ -440,31 +433,7 @@ export default function HomePage() {
             <LogoMark />
             <span className="brand-name">hope<span>.</span></span>
           </a>
-          <div className="theme-switch" role="group" aria-label="Color theme">
-            <button
-              className="theme-option"
-              type="button"
-              aria-pressed={theme === "light"}
-              onClick={() => changeTheme("light")}
-            >
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <circle cx="10" cy="10" r="3.2" />
-                <path d="M10 2.2v1.5m0 12.6v1.5M2.2 10h1.5m12.6 0h1.5M4.5 4.5l1.1 1.1m8.8 8.8 1.1 1.1m0-11-1.1 1.1m-8.8 8.8-1.1 1.1" />
-              </svg>
-              <span>Light</span>
-            </button>
-            <button
-              className="theme-option"
-              type="button"
-              aria-pressed={theme === "dark"}
-              onClick={() => changeTheme("dark")}
-            >
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M16.5 12.3A7 7 0 0 1 7.7 3.5a7.1 7.1 0 1 0 8.8 8.8Z" />
-              </svg>
-              <span>Dark</span>
-            </button>
-          </div>
+          <ThemeSwitch />
         </div>
 
         <nav className="main-nav" aria-label="Main navigation">

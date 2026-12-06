@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import styles from "./Dashboard.module.css";
+import ThemeSwitch from "@/components/ThemeSwitch";
 import { getWorkspaceModuleHref, type WorkspaceModule } from "@/lib/workspace-navigation";
 
 interface DashboardData {
@@ -154,7 +155,10 @@ export default function DashboardPage() {
       <div className={styles.body}>
         <header className={styles.topbar}>
           <p className={styles.breadcrumb}>Workspace <span aria-hidden="true">/</span> <strong>Overview</strong></p>
-          <span>{name}</span>
+          <div className={styles.topbarActions}>
+            <ThemeSwitch />
+            <span>{name}</span>
+          </div>
         </header>
 
         <div className={styles.content}>
