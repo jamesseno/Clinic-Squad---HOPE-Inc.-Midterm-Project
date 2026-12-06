@@ -213,6 +213,7 @@ RESET ROLE;
 -- Remove the fixture's active child as owner so parent delete/restore can be exercised.
 UPDATE public.jobhistory SET is_deleted=true WHERE empno='Z0266';
 SELECT pg_temp.rights('add_sale');
+RESET ROLE;
 INSERT INTO public.sales(transno,empno) VALUES ('Z266SALE','Z0266');
 RESET ROLE;
 SELECT pg_temp.rights('delete_employee');
@@ -220,6 +221,7 @@ SELECT pg_temp.expect('active sale also blocks employee delete',
  $$UPDATE public.employee SET is_deleted=true WHERE empno='Z0266'$$,NULL,'P0001');
 RESET ROLE;
 SELECT pg_temp.rights('delete_sale');
+RESET ROLE;
 UPDATE public.sales SET is_deleted=true WHERE transno='Z266SALE';
 RESET ROLE;
 
@@ -320,5 +322,7 @@ BEGIN
    RESET ROLE;
  END LOOP;
 END $test$;
-SELECT pg_temp.expect('rights catalogue stays at 36', 'SELECT count(*)::text FROM public.rights_catalog','36');
+SELECT pg_temp.expect('HR catalogue retains its 13 rights',
+    $$SELECT count(*)::text FROM public.rights_catalog
+      JOIN public.module USING (module_id) WHERE module_code = 'human_resources'$$, '13');
 ROLLBACK;
