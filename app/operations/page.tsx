@@ -191,13 +191,13 @@ export default function OperationsPage() {
 
         {data.inventory && <section className={styles.card} aria-labelledby="operations-inventory">
           <div className={styles.cardHeading}><h2 id="operations-inventory">Inventory</h2></div>
-          <p className={styles.notice}>Record opening counts as adjustments. Enter subsequent stock movements here, including units sold and returned.</p>
+          <p className={styles.notice}>Record an opening count as an adjustment to start tracking a product. Sale lines update tracked stock automatically. Use manual movements for receipts, physical returns, and count corrections.</p>
           {data.canStock && <form className={styles.form} onSubmit={event => void submitForm(event, "movement", "Stock movement recorded.")}>
             <label className={styles.field}>Product<select name="reference" required value={stockProduct} onChange={event => setStockProduct(event.target.value)}>
               <option value="">Choose a product</option>
               {data.inventory.map(p => <option key={p.prodcode} value={p.prodcode}>{p.prodcode} · {p.description}</option>)}
             </select></label>
-            <label className={styles.field}>Movement<select name="kind"><option value="received">Received</option><option value="sold">Sold</option><option value="returned">Returned</option><option value="adjustment">Adjustment (+/−)</option></select></label>
+            <label className={styles.field}>Movement<select name="kind"><option value="received">Received</option><option value="returned">Returned</option><option value="adjustment">Adjustment (+/−)</option></select></label>
             <label className={styles.field}>Quantity<input name="quantity" type="number" step="0.01" required /></label>
             <label className={styles.field}>Reorder level<input key={stockProduct} name="reorder" type="number" min="0" step="0.01" defaultValue={selectedStock?.reorder_level ?? 0} required /></label>
             <label className={styles.field}>Note<input name="note" maxLength={250} required /></label>
