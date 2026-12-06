@@ -1,17 +1,55 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./SetPassword.module.css";
 
 export default function SetPasswordPage() {
+  return (
+    <Suspense fallback={<p role="status">Checking your password link…</p>}>
+      <PasswordLink />
+    </Suspense>
+  );
+}
+
+function PasswordLink() {
+  const resetToken = useSearchParams().get("reset_token");
+  return <PasswordForm key={resetToken ?? "invitation"} resetToken={resetToken} />;
+}
+
+function PasswordForm({ resetToken }: { resetToken: string | null }) {
+  const isReset = resetToken !== null;
   const [ready, setReady] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [completed, setCompleted] = useState(false);
 
   useEffect(() => {
+    if (resetToken !== null) {
+      const controller = new AbortController();
+      const query = new URLSearchParams({ token: resetToken });
+      void fetch(`/api/auth/reset/verify?${query}`, {
+        cache: "no-store",
+        signal: controller.signal,
+      })
+        .then(async (response) => {
+          const result = (await response.json()) as { valid?: boolean; error?: string };
+          if (!response.ok || !result.valid) {
+            setMessage(result.error ?? "This reset link is invalid. Request a new link from Log in.");
+            return;
+          }
+          setReady(true);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setMessage("Could not check this reset link. Reload to try again.");
+        });
+      return () => controller.abort();
+    }
+
     const supabase = createSupabaseBrowserClient();
     supabase.auth.getSession().then(({ data, error }) => {
       if (error || !data.session) {
@@ -20,7 +58,7 @@ export default function SetPasswordPage() {
       }
       setReady(true);
     });
-  }, []);
+  }, [resetToken]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,27 +74,51 @@ export default function SetPasswordPage() {
     }
 
     setSubmitting(true);
-    const { error } = await createSupabaseBrowserClient().auth.updateUser({ password });
-    setSubmitting(false);
-
-    if (error) {
-      setMessage("We could not set your password. The link may have expired; contact an administrator for a new invitation.");
-      return;
+    try {
+      if (resetToken !== null) {
+        const response = await fetch("/api/auth/reset/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: resetToken, password, confirmPassword: confirmation }),
+        });
+        const result = (await response.json()) as {
+          message?: string;
+          error?: string;
+          fieldErrors?: Record<string, string>;
+        };
+        if (!response.ok) {
+          setMessage(Object.values(result.fieldErrors ?? {})[0] ?? result.error ?? "Could not reset your password.");
+          return;
+        }
+        setMessage(result.message ?? "Password reset successfully. Sign in with your new password.");
+      } else {
+        const { error } = await createSupabaseBrowserClient().auth.updateUser({ password });
+        if (error) {
+          setMessage("We could not set your password. The link may have expired; contact an administrator for a new invitation.");
+          return;
+        }
+        setMessage("Your password has been set successfully.");
+      }
+      setPassword("");
+      setConfirmation("");
+      setCompleted(true);
+    } catch {
+      setMessage("Could not save your password. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
-
-    setPassword("");
-    setConfirmation("");
-    setMessage("Your password has been set successfully.");
   }
 
   return (
     <main className={styles.page}>
       <section className={styles.card} aria-labelledby="set-password-title">
-        <h1 id="set-password-title">Set your password</h1>
+        <h1 id="set-password-title">{isReset ? "Reset your password" : "Set your password"}</h1>
         <p className={styles.intro}>
-          This invitation is for one-time account setup. Choose a password of at least 12 characters.
+          {isReset
+            ? "Choose a password with at least 12 characters, including uppercase, lowercase, and a number."
+            : "This invitation is for one-time account setup. Choose a password of at least 12 characters."}
         </p>
-        {ready ? (
+        {ready && !completed ? (
           <form className={styles.form} onSubmit={handleSubmit}>
             <label className={styles.field}>
               New password
@@ -81,11 +143,12 @@ export default function SetPasswordPage() {
               />
             </label>
             <button className={styles.submit} disabled={submitting} type="submit">
-              {submitting ? "Saving..." : "Set password"}
+              {submitting ? "Saving..." : isReset ? "Reset password" : "Set password"}
             </button>
           </form>
         ) : null}
         {message ? <p className={styles.message} role="status" aria-live="polite">{message}</p> : null}
+        {completed || (isReset && !ready && message) ? <Link href="/#workspace-access">Back to Log in</Link> : null}
       </section>
     </main>
   );
