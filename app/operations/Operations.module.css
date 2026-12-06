@@ -1,0 +1,39 @@
+.filters {
+  padding-inline: 0;
+}
+
+.feedback {
+  display: flow-root;
+  scroll-margin-block: 16px;
+}
+
+.list,
+.totals {
+  padding: 0 22px 18px;
+}
+
+.list li {
+  margin-block: 8px;
+  overflow-wrap: anywhere;
+}
+
+.list a {
+  text-decoration: underline;
+}
+
+.totals,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.totals div {
+  flex: 1 1 160px;
+}
+
+.totals dd {
+  margin: 4px 0 0;
+  font-weight: 700;
+  font-size: 1.35rem;
+}

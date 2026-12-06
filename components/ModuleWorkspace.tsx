@@ -85,6 +85,10 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
             <span className={styles.navIcon} aria-hidden="true">OV</span>
             Overview
           </Link>
+          <Link className={`${styles.navLink} ${section === "Operations" ? styles.navLinkActive : ""}`} aria-current={section === "Operations" ? "page" : undefined} href="/operations">
+            <span className={styles.navIcon} aria-hidden="true">OP</span>
+            Operations
+          </Link>
           {data.modules.map((module) => {
             const href = module.code === "human_resources" ? null : getWorkspaceModuleHref(module);
             return href ? (

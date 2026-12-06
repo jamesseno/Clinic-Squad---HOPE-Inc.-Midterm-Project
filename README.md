@@ -17,6 +17,18 @@ The **HOPE Inc. ERP web application**, built by Clinic Squad for our midterm pro
 
 Every customer, product, and price action is checked against the signed-in user's effective rights (role grants plus per-user grants) on the server **and** enforced again by Postgres Row Level Security.
 
+## Operations
+
+Open **Operations** from Overview to see the tools available to your account.
+
+- Sales and Collections shows sales dated within the selected period, payments received during that period, and current unpaid balances for matching sales. Notifications link to overdue sales and pending account approvals when the viewer has access.
+- CSV exports include the shown sales and up to 100 matching payment or customer rows. Use search and date filters to narrow the exports.
+- Inventory uses a movement ledger. Record the opening count as an adjustment, then enter receipts, units sold, returns to stock, and adjustments as they happen. Sales entries do not post inventory movements automatically.
+- Staff with the relevant access can request a dated price or a sale void. A different authorized manager can approve and apply the request or reject it. Sale voids still follow the existing sales lifecycle checks.
+- Offboarding immediately blocks the selected account and records the departure and manager. It links the account using an existing employee number if needed. Run it for each workspace account the departing employee holds.
+
+Apply the Operations migration in Supabase before opening this page in a deployed environment.
+
 ## Tech stack
 
 - **Next.js 16** (App Router, Turbopack) with **React 19** and TypeScript
