@@ -43,12 +43,14 @@ function mapError(error: { code?: string; message?: string }, operation: string)
 
 function currentPermissions(context: Awaited<ReturnType<typeof getSprint2ApiContext>>) {
   if (!context.ok) return null;
+  const payments = { view: hasRight(context, "view_payment"), add: hasRight(context, "add_payment") };
   return {
     view: hasRight(context, "view_sale_detail"),
     add: hasRight(context, "add_sale_detail"),
     edit: hasRight(context, "edit_sale_detail"),
     delete: hasRight(context, "delete_sale_detail"),
     viewAmounts: hasRight(context, "view_sale_detail"),
+    ...(payments.view || payments.add ? { payments } : {}),
   };
 }
 
@@ -104,7 +106,7 @@ export async function GET(
   }
 
   const permissions = currentPermissions(apiContext)!;
-  if (!permissions.view && !permissions.add && !permissions.edit && !permissions.delete) {
+  if (!permissions.view && !permissions.add && !permissions.edit && !permissions.delete && !permissions.payments) {
     return fail("You do not have Sale Detail access.", 403);
   }
   if (!permissions.view) {

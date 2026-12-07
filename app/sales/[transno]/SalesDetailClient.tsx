@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import shared from "@/components/ModuleWorkspace.module.css";
 import { formatSaleTotal } from "@/lib/sales-display";
 import styles from "./SalesDetail.module.css";
+import SalePayments, { type SalePaymentPermissions } from "./SalePayments";
 
 type Amount = number | string | null;
 
@@ -39,6 +40,7 @@ interface Permissions {
   edit: boolean;
   delete: boolean;
   viewAmounts: boolean;
+  payments?: SalePaymentPermissions;
 }
 
 interface SaleDetailResponse {
@@ -152,6 +154,7 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
           return;
         }
         if (!response.ok) {
+          setPermissions(null);
           setError(body.error ?? "Could not load this Sale Detail.");
           return;
         }
@@ -165,7 +168,10 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
         if (currentPermissions.add) void loadProductOptions(controller.signal);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError("Could not reach the Sale Detail service.");
+        if (!controller.signal.aborted) {
+          setPermissions(null);
+          setError("Could not reach the Sale Detail service.");
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -366,7 +372,16 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
             </section>
           )}
 
-          {!permissions?.view && permissions && (
+          {permissions?.payments && (
+            <SalePayments
+              key={transno}
+              transno={transno}
+              permissions={permissions.payments}
+              saleRevision={refreshKey}
+            />
+          )}
+
+          {!permissions?.view && permissions && (permissions.add || permissions.edit || permissions.delete) && (
             <p className={shared.empty} role="status">
               Sale header and saved lines are hidden because this account does not have Sale Detail viewing access.
             </p>
