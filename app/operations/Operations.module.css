@@ -37,3 +37,15 @@
   font-weight: 700;
   font-size: 1.35rem;
 }
+
+.receiptForm {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.receiptForm label {
+  min-width: 125px;
+  max-width: 150px;
+}

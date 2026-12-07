@@ -25,6 +25,7 @@ type PurchaseOrder = {
   supplier: string;
   quantity: number;
   status: "ordered" | "received" | "cancelled";
+  received_quantity?: number;
 };
 type Snapshot = {
   manager: boolean;
@@ -78,6 +79,7 @@ export default function OperationsPage() {
   const [stockProduct, setStockProduct] = useState("");
   const [orderProduct, setOrderProduct] = useState("");
   const pendingOrder = useRef<{ id: string; signature: string } | null>(null);
+  const pendingReceipts = useRef(new Map<string, { id: string; quantity: number }>());
   const [account, setAccount] = useState("");
 
   useEffect(() => {
@@ -152,13 +154,27 @@ export default function OperationsPage() {
     }
   }
 
-  function closePurchaseOrder(order: PurchaseOrder, status: "received" | "cancelled") {
-    const confirmed = window.confirm(status === "received"
-      ? `Receive all ${order.quantity} units on PO-${order.order_no} and add them to Inventory?`
-      : `Cancel PO-${order.order_no}?`);
-    if (!confirmed) return;
-    void submit({ action: "closePurchaseOrder", id: order.order_id, status },
-      status === "received" ? "Order received and stock updated." : "Purchase order cancelled.");
+  async function receivePurchaseOrder(event: FormEvent<HTMLFormElement>, order: PurchaseOrder) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const quantity = Number(new FormData(form).get("received"));
+    if (!window.confirm(`Receive ${quantity} units on PO-${order.order_no} and add them to Inventory?`)) return;
+
+    let receipt = pendingReceipts.current.get(order.order_id);
+    if (receipt?.quantity !== quantity) {
+      receipt = { id: crypto.randomUUID(), quantity };
+      pendingReceipts.current.set(order.order_id, receipt);
+    }
+    if (await submit({ action: "receivePurchaseOrder", id: order.order_id, receipt: receipt.id, quantity },
+      "Delivery recorded and stock updated.")) {
+      pendingReceipts.current.delete(order.order_id);
+      form.reset();
+    }
+  }
+
+  function cancelPurchaseOrder(order: PurchaseOrder) {
+    if (!window.confirm(`Cancel the outstanding quantity on PO-${order.order_no}?`)) return;
+    void submit({ action: "closePurchaseOrder", id: order.order_id, status: "cancelled" }, "Purchase order cancelled.");
   }
 
   const sales = data?.sales ?? [];
@@ -282,7 +298,7 @@ export default function OperationsPage() {
         {data.canStock && <section className={styles.card} aria-labelledby="operations-purchase-orders">
           <div className={styles.cardHeading}><h2 id="operations-purchase-orders">Purchase orders</h2></div>
           {data.purchaseOrders ? <>
-            <p className={styles.notice}>Record one product per order. Mark it received when the full quantity arrives to add it to stock.</p>
+            <p className={styles.notice}>Record one product per order. Enter the quantity that arrived for each delivery to add it to stock.</p>
             <form className={styles.form} onSubmit={createPurchaseOrder}>
               <label className={styles.field}>Product code<input name="reference" maxLength={6} value={orderProduct}
                 onChange={event => setOrderProduct(event.target.value)} required /></label>
@@ -295,17 +311,31 @@ export default function OperationsPage() {
             </form>
             {!!data.purchaseOrders.length ? <div className={styles.tableWrap}><table className={styles.table}>
               <thead><tr><th scope="col">Order</th><th scope="col">Product</th><th scope="col">Supplier</th>
-                <th scope="col">Quantity</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
-              <tbody>{data.purchaseOrders.map(order => <tr key={order.order_id}>
-                <th scope="row">PO-{order.order_no}</th><td>{order.prodcode}</td><td>{order.supplier}</td><td>{order.quantity}</td>
-                <td>{{ ordered: "Ordered", received: "Received", cancelled: "Cancelled" }[order.status]}</td>
-                <td>{order.status === "ordered" && <div className={local.actions}>
-                  <button type="button" className={styles.primary} disabled={busy}
-                    aria-label={`Receive PO-${order.order_no}`} onClick={() => closePurchaseOrder(order, "received")}>Receive</button>
-                  <button type="button" className={styles.secondary} disabled={busy}
-                    aria-label={`Cancel PO-${order.order_no}`} onClick={() => closePurchaseOrder(order, "cancelled")}>Cancel</button>
-                </div>}</td>
-              </tr>)}</tbody>
+                <th scope="col">Ordered</th><th scope="col">Received</th><th scope="col">Remaining</th>
+                <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <tbody>{data.purchaseOrders.map(order => {
+                const received = order.received_quantity ?? (order.status === "received" ? order.quantity : 0);
+                const remaining = Number((order.quantity - received).toFixed(2));
+                return <tr key={order.order_id}>
+                  <th scope="row">PO-{order.order_no}</th><td>{order.prodcode}</td><td>{order.supplier}</td>
+                  <td>{order.quantity}</td><td>{received}</td><td>{order.status === "cancelled" ? "—" : remaining}</td>
+                  <td>{order.status === "ordered" && received > 0 ? "Partially received" :
+                    { ordered: "Ordered", received: "Received", cancelled: "Cancelled" }[order.status]}</td>
+                  <td>{order.status === "ordered" && <div className={local.actions}>
+                    {order.received_quantity === undefined ? <span>Receiving unavailable</span> :
+                      <form className={local.receiptForm} onSubmit={event => void receivePurchaseOrder(event, order)}>
+                        <label className={styles.field}>Quantity arriving
+                          <input name="received" type="number" min="0.01" max={remaining} step="0.01" required
+                            aria-label={`Quantity arriving for PO-${order.order_no}`} />
+                        </label>
+                        <button type="submit" className={styles.primary} disabled={busy}
+                          aria-label={`Receive PO-${order.order_no}`}>Receive</button>
+                      </form>}
+                    <button type="button" className={styles.secondary} disabled={busy}
+                      aria-label={`Cancel PO-${order.order_no}`} onClick={() => cancelPurchaseOrder(order)}>Cancel</button>
+                  </div>}</td>
+                </tr>;
+              })}</tbody>
             </table></div> : <p className={styles.empty}>No matching purchase orders.</p>}
             {data.purchaseOrders.length === 100 && <p className={styles.notice}>Showing up to 100 orders. Search by order number, product code, or supplier.</p>}
           </> : <p className={styles.notice}>Purchase orders are unavailable.</p>}

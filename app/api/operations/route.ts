@@ -85,6 +85,11 @@ export async function POST(request: Request) {
         p_order: body.id, p_product: body.reference, p_supplier: body.supplier, p_quantity: body.quantity,
       });
       break;
+    case "receivePurchaseOrder":
+      result = await session.rpc("receive_inventory_purchase_order", {
+        p_order: body.id, p_receipt: body.receipt, p_quantity: body.quantity,
+      });
+      break;
     case "closePurchaseOrder":
       result = await session.rpc("close_inventory_purchase_order", {
         p_order: body.id, p_status: body.status,
