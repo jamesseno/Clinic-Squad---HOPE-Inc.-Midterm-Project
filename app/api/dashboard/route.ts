@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { checkAppUserAccess } from "@/lib/auth-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { attachHRRoutes, employeeListRights } from "@/lib/workspace-navigation";
+import { attachHRRoutes, hrListRights } from "@/lib/workspace-navigation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -90,44 +90,44 @@ export async function GET() {
   }
 
   let visibleModules = allModulesResult.data ?? [];
-  let employeeRightCodes: string[] = [];
+  let hrRightCodes: string[] = [];
   if (roleCode === "superadmin") {
-    const employeeRightsResult = await admin
+    const hrRightsResult = await admin
       .from("rights_catalog")
       .select("right_id, right_code")
-      .in("right_code", [...employeeListRights])
+      .in("right_code", [...hrListRights])
       .eq("is_active", true);
 
-    if (employeeRightsResult.error) {
-      console.error("Dashboard Employee rights lookup failed:", employeeRightsResult.error.message);
+    if (hrRightsResult.error) {
+      console.error("Dashboard HR rights lookup failed:", hrRightsResult.error.message);
     } else {
-      const employeeRightIds = (employeeRightsResult.data ?? []).map((row) => row.right_id);
-      if (employeeRightIds.length > 0) {
-        const [roleEmployeeRightsResult, userEmployeeRightsResult] = await Promise.all([
+      const hrRightIds = (hrRightsResult.data ?? []).map((row) => row.right_id);
+      if (hrRightIds.length > 0) {
+        const [roleHRRightsResult, userHRRightsResult] = await Promise.all([
           admin
             .from("role_permission")
             .select("right_id")
             .eq("role_id", profile.data.role_id)
-            .in("right_id", employeeRightIds),
+            .in("right_id", hrRightIds),
           admin
             .from("user_permission")
             .select("right_id")
             .eq("user_id", user.id)
             .eq("is_deleted", false)
-            .in("right_id", employeeRightIds),
+            .in("right_id", hrRightIds),
         ]);
 
-        if (roleEmployeeRightsResult.error || userEmployeeRightsResult.error) {
+        if (roleHRRightsResult.error || userHRRightsResult.error) {
           console.error(
-            "Dashboard Employee permission lookup failed:",
-            roleEmployeeRightsResult.error?.message ?? userEmployeeRightsResult.error?.message,
+            "Dashboard HR permission lookup failed:",
+            roleHRRightsResult.error?.message ?? userHRRightsResult.error?.message,
           );
         } else {
           const assignedIds = new Set([
-            ...(roleEmployeeRightsResult.data ?? []).map((row) => row.right_id),
-            ...(userEmployeeRightsResult.data ?? []).map((row) => row.right_id),
+            ...(roleHRRightsResult.data ?? []).map((row) => row.right_id),
+            ...(userHRRightsResult.data ?? []).map((row) => row.right_id),
           ]);
-          employeeRightCodes = (employeeRightsResult.data ?? [])
+          hrRightCodes = (hrRightsResult.data ?? [])
             .filter((row) => assignedIds.has(row.right_id))
             .map((row) => row.right_code);
         }
@@ -182,7 +182,7 @@ export async function GET() {
     const rights = rightsResult.data ?? [];
     const moduleIds = new Set(rights.map((row) => row.module_id));
     visibleModules = visibleModules.filter((module) => moduleIds.has(module.module_id));
-    employeeRightCodes = rights.map((row) => row.right_code);
+    hrRightCodes = rights.map((row) => row.right_code);
   }
 
   const workspaceModules = attachHRRoutes(
@@ -192,7 +192,7 @@ export async function GET() {
       name: module.module_name,
       description: module.description,
     })),
-    employeeRightCodes,
+    hrRightCodes,
   );
 
   let pendingApprovals: number | null = null;

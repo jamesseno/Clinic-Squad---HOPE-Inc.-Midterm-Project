@@ -160,7 +160,23 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
             <span>{name}</span>
           </div>
         </header>
-        <main className={styles.content}>{children}</main>
+        <main className={styles.content}>
+          {hrRoutes.some((route) => route.name === section) && (
+            <nav className={styles.hrTabs} aria-label="Human Resources pages">
+              {hrRoutes.map((route) => (
+                <Link
+                  key={route.code}
+                  className={`${styles.navLink} ${route.name === section ? styles.navLinkActive : ""}`}
+                  href={route.href}
+                  aria-current={route.name === section ? "page" : undefined}
+                >
+                  {route.name}
+                </Link>
+              ))}
+            </nav>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );

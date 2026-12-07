@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isManager, mapBusinessDatabaseError, type Sprint2ApiContext } from "@/lib/sprint2-api";
 
-export const jobRights = ["add_job", "edit_job", "delete_job"] as const;
+export { jobListRights as jobRights } from "@/lib/workspace-navigation";
 export const noStore = { "Cache-Control": "no-store" } as const;
 export const jobColumns = "jobcode, jobdesc";
 

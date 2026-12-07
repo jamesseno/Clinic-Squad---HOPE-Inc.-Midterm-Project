@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { reports, type ReportRight } from "@/lib/reports";
 
 export type BusinessRole = "superadmin" | "admin" | "user";
 export type BusinessRight =
+  | ReportRight
   | "add_customer"
   | "edit_customer"
   | "delete_customer"
@@ -134,6 +136,12 @@ export async function getBusinessAccess(
     }
 
     const businessCodes = new Set<BusinessRight>([
+      ...reports.map((report) => report.id),
+      "view_job_history",
+      "view_department",
+      "add_department",
+      "edit_department",
+      "delete_department",
       "add_job",
       "edit_job",
       "delete_job",
