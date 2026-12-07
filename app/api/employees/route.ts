@@ -102,7 +102,14 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     employees,
-    permissions: { canViewMetadata, canViewDeleted },
+    permissions: {
+      canViewMetadata,
+      canViewDeleted,
+      add: hasRight(context, "add_employee"),
+      edit: hasRight(context, "edit_employee"),
+      archive: hasRight(context, "delete_employee"),
+      history: hasRight(context, "view_job_history"),
+    },
   }, { headers: noStore });
 }
 
@@ -121,7 +128,7 @@ export async function POST(request: Request) {
   const firstname = typeof body.firstname === "string" ? body.firstname.trim() : "";
   const gender = typeof body.gender === "string" ? body.gender.trim().toUpperCase() : "";
   const birthdate = typeof body.birthdate === "string" ? body.birthdate.trim() : null;
-  const hiredate = typeof body.hiredate === "string" ? body.hiredate.trim() : null;
+  const hiredate = typeof body.hiredate === "string" ? body.hiredate.trim() || null : null;
 
   if (!empno || empno.length > 5) return fail("Employee number must be 1-5 characters.", 400);
   if (!lastname || lastname.length > 15) return fail("Last name must be 1-15 characters.", 400);

@@ -28,6 +28,10 @@ function setup({ rights = [], role = "user", signedIn = true, blocked = false, a
     rights_catalog: rightRows,
     employee: employees,
     employee_current_position: positions,
+    jobhistory: [
+      { empno: "E001", jobcode: "DEV", effdate: "2023-01-01", deptcode: "IT", salary: 80000, is_deleted: false, stamp: "private" },
+      { empno: "E001", jobcode: "OLD", effdate: "2022-01-01", deptcode: "IT", salary: 50000, is_deleted: true, stamp: "private" },
+    ],
   };
   const queries = [];
 
@@ -107,7 +111,7 @@ test("active Employee access requires one of the HR record rights and omits sens
     { empno: "E001", firstname: "Alice", lastname: "Example", currentJob: "Developer", department: "Information Tech" },
     { empno: "E003", firstname: null, lastname: "History", currentJob: null, department: null },
   ]);
-  assert.deepEqual(result.body.permissions, { canViewMetadata: false, canViewDeleted: false });
+  assert.deepEqual(result.body.permissions, { canViewMetadata: false, canViewDeleted: false, add: true, edit: false, archive: false, history: false });
   assert.deepEqual(fixture.queries[0].fields, ["empno", "firstname", "lastname"]);
   assert.ok(!JSON.stringify(result.body).match(/birthdate|salary|stamp|is_deleted/i));
 });
@@ -142,14 +146,14 @@ test("inactive rows and Status/Stamp require an Admin or Superadmin with delete_
     assert.equal(result.body.employees[1].is_deleted, true);
     assert.equal(result.body.employees[1].stamp, "DELETE Admin 2026-01-02");
     assert.ok(!JSON.stringify(result.body).match(/birthdate|salary/i));
-    assert.deepEqual(result.body.permissions, { canViewMetadata: true, canViewDeleted: true });
+    assert.deepEqual(result.body.permissions, { canViewMetadata: true, canViewDeleted: true, add: false, edit: false, archive: true, history: false });
   }
   for (const options of [{ role: "user", rights: ["delete_employee"] }, { role: "admin", rights: ["add_employee"] }]) {
     for (const status of ["inactive", "all"]) assert.equal((await get(setup(options), `?status=${status}`)).status, 403);
   }
   const limitedManager = await get(setup({ role: "admin", rights: ["add_employee"] }));
   assert.equal(limitedManager.status, 200);
-  assert.deepEqual(limitedManager.body.permissions, { canViewMetadata: false, canViewDeleted: false });
+  assert.deepEqual(limitedManager.body.permissions, { canViewMetadata: false, canViewDeleted: false, add: true, edit: false, archive: false, history: false });
   assert.ok(limitedManager.body.employees.every((row) => !("stamp" in row) && !("is_deleted" in row)));
 });
 
@@ -200,4 +204,33 @@ test("Employee table hides Status and Stamp unless the server grants metadata ac
   assert.match(manager, /Status/);
   assert.match(manager, /Stamp/);
   assert.match(manager, /private audit stamp/);
+});
+
+test("employee edit lookup excludes private fields and needs Edit Employee", async () => {
+  const request = new Request("http://localhost/api/employees/E001");
+  const route = { params: Promise.resolve({ empno: "E001" }) };
+  const pathToRoute = path.join(process.cwd(), "app/api/employees/[empno]/route.ts");
+  const denied = setup({ rights: ["add_employee"] }).load(pathToRoute);
+  assert.equal((await denied.GET(request, route)).status, 403);
+  const allowed = setup({ rights: ["edit_employee"] }).load(pathToRoute);
+  const response = await allowed.GET(request, route);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    employee: { empno: "E001", lastname: "Example", firstname: "Alice", gender: "F", hiredate: "2020-01-01", sepdate: null },
+  });
+});
+
+test("Job History needs its own grant and omits archived rows and audit metadata", async () => {
+  const request = new Request("http://localhost/api/employees/E001/jobs");
+  const route = { params: Promise.resolve({ empno: "E001" }) };
+  const pathToRoute = path.join(process.cwd(), "app/api/employees/[empno]/jobs/route.ts");
+  const denied = setup({ rights: ["edit_employee"] }).load(pathToRoute);
+  assert.equal((await denied.GET(request, route)).status, 403);
+  const allowed = setup({ rights: ["view_job_history"] }).load(pathToRoute);
+  const response = await allowed.GET(request, route);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).jobs, [
+    { empno: "E001", jobcode: "DEV", effdate: "2023-01-01", salary: 80000, deptcode: "IT" },
+  ]);
+  assert.equal((await allowed.GET(request, { params: Promise.resolve({ empno: "E002" }) })).status, 404);
 });

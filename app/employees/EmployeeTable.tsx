@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import styles from "@/components/ModuleWorkspace.module.css";
 import tableStyles from "./Employees.module.css";
 
@@ -14,9 +15,10 @@ export interface EmployeeListItem {
 interface EmployeeTableProps {
   employees: EmployeeListItem[];
   canViewMetadata: boolean;
+  renderActions?: (employee: EmployeeListItem) => ReactNode;
 }
 
-export default function EmployeeTable({ employees, canViewMetadata }: EmployeeTableProps) {
+export default function EmployeeTable({ employees, canViewMetadata, renderActions }: EmployeeTableProps) {
   return (
     <div className={styles.tableWrap} role="region" aria-label="Employee records" tabIndex={0}>
       <table className={`${styles.table} ${tableStyles.employeeTable}`}>
@@ -28,6 +30,7 @@ export default function EmployeeTable({ employees, canViewMetadata }: EmployeeTa
             <th scope="col">Current Job</th>
             <th scope="col">Department</th>
             {canViewMetadata && <><th scope="col">Status</th><th scope="col">Stamp</th></>}
+            {renderActions && <th scope="col">Actions</th>}
           </tr>
         </thead>
         <tbody>
@@ -41,6 +44,7 @@ export default function EmployeeTable({ employees, canViewMetadata }: EmployeeTa
                 <td data-label="Status" className={employee.is_deleted ? styles.deleted : undefined}>{employee.is_deleted ? "Inactive" : "Active"}</td>
                 <td data-label="Stamp" className={styles.muted}>{employee.stamp ?? "—"}</td>
               </>}
+              {renderActions && <td data-label="Actions"><div className={styles.actions}>{renderActions(employee)}</div></td>}
             </tr>
           ))}
         </tbody>
