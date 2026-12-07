@@ -49,3 +49,17 @@
   min-width: 125px;
   max-width: 150px;
 }
+
+.deliveryButton {
+  display: block;
+  margin-top: 6px;
+  white-space: nowrap;
+}
+
+.deliveryHistory {
+  border-top: 1px solid light-dark(#e5e7ec, var(--line));
+}
+
+.deliveryHistory h3 {
+  font-weight: 700;
+}

@@ -21,6 +21,11 @@ SET LOCAL request.jwt.claims = '{"sub":"abc02900-0000-4000-8000-000000000002","r
 DO $$
 BEGIN
     BEGIN
+        PERFORM public.workspace_purchase_deliveries('abc02910-0000-4000-8000-000000000001', 0);
+        RAISE EXCEPTION 'User without product edit right read delivery history';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
         PERFORM public.receive_inventory_purchase_order('abc02910-0000-4000-8000-000000000001',
             'abc02920-0000-4000-8000-000000000001',12);
         RAISE EXCEPTION 'User without product edit right received stock';
@@ -67,6 +72,21 @@ SELECT public.receive_inventory_purchase_order('abc02910-0000-4000-8000-00000000
 SELECT public.close_inventory_purchase_order('abc02910-0000-4000-8000-000000000002','cancelled');
 SELECT public.receive_inventory_purchase_order('abc02910-0000-4000-8000-000000000002',
     'abc02920-0000-4000-8000-000000000003',4);
+
+DO $$
+DECLARE
+    v_history jsonb := public.workspace_purchase_deliveries('abc02910-0000-4000-8000-000000000001', 0);
+    v_page jsonb := public.workspace_purchase_deliveries('abc02910-0000-4000-8000-000000000001', 1);
+BEGIN
+    IF jsonb_array_length(v_history->'deliveries') <> 2
+       OR (v_history->'deliveries'->0->>'quantity')::numeric IS DISTINCT FROM 8::numeric
+       OR (v_page->'deliveries'->0->>'quantity')::numeric IS DISTINCT FROM 12::numeric
+       OR v_page->'deliveries'->0->>'recorded_by' IS DISTINCT FROM 'Partial Test'
+       OR v_page->'deliveries'->0->>'received_at' IS NULL THEN
+        RAISE EXCEPTION 'Delivery history omitted or misordered receipt data: %', v_history;
+    END IF;
+END;
+$$;
 
 RESET ROLE;
 DO $$
