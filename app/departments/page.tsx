@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 
-interface Department { deptcode: string; deptname: string; is_deleted: boolean; stamp: string | null; }
+interface Department { deptcode: string; deptname: string; is_deleted?: boolean; stamp?: string | null; }
 
 export default function DepartmentsPage() {
   const router = useRouter();
@@ -13,7 +13,7 @@ export default function DepartmentsPage() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [includeDeleted, setIncludeDeleted] = useState(false);
-  const [permissions, setPermissions] = useState<{ add: boolean; edit: boolean; delete: boolean; canViewDeleted: boolean; canRestore: boolean } | null>(null);
+  const [permissions, setPermissions] = useState<{ add: boolean; edit: boolean; delete: boolean; canViewDeleted: boolean; canRestore: boolean; showMetadata: boolean } | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState({ deptcode: "", deptname: "" });
@@ -83,21 +83,24 @@ export default function DepartmentsPage() {
         {permissions?.canViewDeleted && <label style={{ marginLeft: 12 }}><input type="checkbox" checked={includeDeleted} onChange={(e) => setIncludeDeleted(e.target.checked)} /> Show deleted</label>}
       </div>
       {loading ? <p>Loading...</p> : (
-        <table border={1} cellPadding={6}>
-          <thead><tr><th>Code</th><th>Name</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>
-            {departments.map((d) => (
-              <tr key={d.deptcode} style={{ opacity: d.is_deleted ? 0.5 : 1 }}>
-                <td>{d.deptcode}</td><td>{d.deptname}</td><td>{d.is_deleted ? "Deleted" : "Active"}</td>
-                <td>
-                  {!d.is_deleted && permissions?.edit && <button onClick={() => { setEditing(d.deptcode); setForm({ deptcode: d.deptcode, deptname: d.deptname }); setFormError(null); setFormOpen(true); }}>Edit</button>}
-                  {!d.is_deleted && permissions?.delete && <button onClick={() => changeStatus(d, false)} style={{ marginLeft: 4 }}>Delete</button>}
-                  {d.is_deleted && permissions?.canRestore && <button onClick={() => changeStatus(d, true)}>Restore</button>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div style={{ overflowX: "auto" }}>
+          <table border={1} cellPadding={6}>
+            <thead><tr><th>Code</th><th>Name</th>{permissions?.showMetadata && <><th>Status</th><th>Stamp</th></>}<th>Actions</th></tr></thead>
+            <tbody>
+              {departments.map((d) => (
+                <tr key={d.deptcode} style={{ opacity: d.is_deleted ? 0.5 : 1 }}>
+                  <td>{d.deptcode}</td><td>{d.deptname}</td>
+                  {permissions?.showMetadata && <><td>{d.is_deleted ? "Inactive" : "Active"}</td><td>{d.stamp ?? "—"}</td></>}
+                  <td>
+                    {!d.is_deleted && permissions?.edit && <button onClick={() => { setEditing(d.deptcode); setForm({ deptcode: d.deptcode, deptname: d.deptname }); setFormError(null); setFormOpen(true); }}>Edit</button>}
+                    {!d.is_deleted && permissions?.delete && <button onClick={() => changeStatus(d, false)} style={{ marginLeft: 4 }}>Delete</button>}
+                    {d.is_deleted && permissions?.canRestore && <button onClick={() => changeStatus(d, true)}>Restore</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {formOpen && (
         <div style={{ marginTop: 16, padding: 12, border: "1px solid light-dark(#ccc, var(--line))" }}>
@@ -114,5 +117,5 @@ export default function DepartmentsPage() {
     </div>
   );
 
-  return <ModuleWorkspace section="Department">{page}</ModuleWorkspace>;
+  return <ModuleWorkspace section="Departments">{page}</ModuleWorkspace>;
 }

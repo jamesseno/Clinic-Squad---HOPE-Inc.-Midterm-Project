@@ -1,0 +1,171 @@
+.page {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.page h1,
+.page h2,
+.page p {
+  margin: 0;
+}
+
+.page h1 {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(34px, 4vw, 46px);
+}
+
+.filters,
+.fields,
+.resultHeader,
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.filters,
+.fields {
+  align-items: end;
+}
+
+.fields {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.filters,
+.results {
+  padding: clamp(14px, 3vw, 24px);
+}
+
+.filters label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.filters input,
+.filters select,
+.page button {
+  max-width: 100%;
+  min-height: 44px;
+  border: 1px solid light-dark(#d8d4e2, var(--line));
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: light-dark(#fff, var(--surface));
+  color: inherit;
+  font: inherit;
+}
+
+.filters input[type="number"] {
+  width: 84px;
+}
+
+.page button {
+  color: light-dark(#4f45b8, var(--purple));
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.page button:hover:not(:disabled) {
+  background: light-dark(#eeebf9, var(--purple-soft));
+}
+
+.page button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.resultHeader {
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.resultHeader p {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.tableViewport {
+  overflow-x: auto;
+}
+
+.tableViewport table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+
+.tableViewport th,
+.tableViewport td {
+  border-bottom: 1px solid light-dark(#e3e0e9, var(--line));
+  padding: 10px;
+}
+
+.tableViewport th {
+  background: light-dark(#f6f4fb, var(--surface));
+  white-space: nowrap;
+}
+
+.pagination {
+  margin-top: 16px;
+}
+
+@media print {
+  :global([data-workspace-shell]) {
+    display: block !important;
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+
+  :global([data-workspace-sidebar]),
+  :global([data-workspace-topbar]),
+  .screenOnly {
+    display: none !important;
+  }
+
+  :global([data-workspace-shell] main) {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .page,
+  .results {
+    color-scheme: light;
+    color: #111;
+    background: #fff;
+  }
+
+  .results {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .tableViewport {
+    overflow: visible;
+  }
+
+  .tableViewport table {
+    font-size: 9pt;
+  }
+
+  .tableViewport tr {
+    break-inside: avoid;
+  }
+
+  .tableViewport th,
+  .tableViewport td {
+    padding: 5px;
+    white-space: normal;
+  }
+}

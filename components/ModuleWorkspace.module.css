@@ -530,3 +530,14 @@
 :global(body[data-theme="dark"]) :is(.page, .state) :is(a, button, input, select, textarea):focus-visible {
   outline-color: var(--purple);
 }
+
+.hrTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.hrTabs a {
+  border: 1px solid light-dark(#e7e4ec, var(--line));
+}

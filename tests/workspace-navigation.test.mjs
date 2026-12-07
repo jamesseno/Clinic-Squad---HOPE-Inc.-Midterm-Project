@@ -31,10 +31,10 @@ test("Human Resources tile opens Employees only for an Employee action right", (
   assert.deepEqual(hr.routes, [{ code: "employees", name: "Employees", href: "/employees" }]);
 });
 
-test("Human Resources module stays visible but has no link without an Employee list right", () => {
+test("Human Resources module stays visible without links for unrelated or history-only rights", () => {
   const { attachHRRoutes, getWorkspaceModuleHref } = loadNavigation();
   const modules = [{ id: 2, code: "human_resources", name: "Human Resources", description: "HR module" }];
-  for (const rights of [[], ["view_job_history"], ["add_job"], ["add_department"]]) {
+  for (const rights of [[], ["view_job_history"], ["top_sales"]]) {
     const attached = attachHRRoutes(modules, rights);
     assert.equal(attached.length, 1);
     const [hr] = attached;
@@ -49,4 +49,16 @@ test("each Employee action right enables the same single sidebar route", () => {
   for (const right of ["add_employee", "edit_employee", "delete_employee"]) {
     assert.deepEqual(attachHRRoutes(hrModule, [right])[0].routes, [{ code: "employees", name: "Employees", href: "/employees" }]);
   }
+});
+
+test("HR entries and Reports open from the workspace", () => {
+  const { attachHRRoutes, getWorkspaceModuleHref } = loadNavigation();
+  const modules = [
+    { id: 2, code: "human_resources", name: "Human Resources", description: null },
+    { id: 3, code: "reports", name: "Reports", description: null },
+  ];
+  const [hr, reports] = attachHRRoutes(modules, ["add_job", "edit_department"]);
+  assert.deepEqual(hr.routes.map(({ href }) => href), ["/jobs", "/departments"]);
+  assert.equal(getWorkspaceModuleHref(hr), "/jobs");
+  assert.equal(getWorkspaceModuleHref(reports), "/reports");
 });
