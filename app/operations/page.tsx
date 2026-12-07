@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import { formatSaleTotal as formatMoney } from "@/lib/sales-display";
 import styles from "@/components/ModuleWorkspace.module.css";
@@ -18,6 +18,14 @@ type Sale = {
 type Stock = { prodcode: string; description: string | null; unit: string | null; on_hand: number | null; reorder_level: number | null };
 type Approval = { request_id: string; kind: "price" | "void"; reference: string; reason: string; status: string;
   requester_id: string; price: number | null; effective_date: string | null };
+type PurchaseOrder = {
+  order_id: string;
+  order_no: number;
+  prodcode: string;
+  supplier: string;
+  quantity: number;
+  status: "ordered" | "received" | "cancelled";
+};
 type Snapshot = {
   manager: boolean;
   actor: string;
@@ -33,6 +41,7 @@ type Snapshot = {
   customers?: { custno: string; custname: string | null; payterm: string | null }[];
   inventory?: Stock[];
   lowStock?: { count: number; products: Stock[] } | null;
+  purchaseOrders?: PurchaseOrder[] | null;
   movements?: { movement_id: number; prodcode: string; kind: string; quantity: number; note: string }[];
   accounts?: { id: string; empno: string | null; first_name: string; last_name: string }[];
   pendingAccounts?: number;
@@ -67,6 +76,8 @@ export default function OperationsPage() {
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [kind, setKind] = useState<"price" | "void">("void");
   const [stockProduct, setStockProduct] = useState("");
+  const [orderProduct, setOrderProduct] = useState("");
+  const pendingOrder = useRef<{ id: string; signature: string } | null>(null);
   const [account, setAccount] = useState("");
 
   useEffect(() => {
@@ -126,6 +137,30 @@ export default function OperationsPage() {
     }
   }
 
+  async function createPurchaseOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    const signature = JSON.stringify(values);
+    if (pendingOrder.current?.signature !== signature) {
+      pendingOrder.current = { id: crypto.randomUUID(), signature };
+    }
+    if (await submit({ ...values, id: pendingOrder.current.id, action: "createPurchaseOrder" }, "Purchase order recorded.")) {
+      pendingOrder.current = null;
+      form.reset();
+      setOrderProduct("");
+    }
+  }
+
+  function closePurchaseOrder(order: PurchaseOrder, status: "received" | "cancelled") {
+    const confirmed = window.confirm(status === "received"
+      ? `Receive all ${order.quantity} units on PO-${order.order_no} and add them to Inventory?`
+      : `Cancel PO-${order.order_no}?`);
+    if (!confirmed) return;
+    void submit({ action: "closePurchaseOrder", id: order.order_id, status },
+      status === "received" ? "Order received and stock updated." : "Purchase order cancelled.");
+  }
+
   const sales = data?.sales ?? [];
   const requestKind = kind === "void" && data?.canVoid ? "void" : data?.canPrice ? "price" : "void";
   const selectedAccount = data?.accounts?.find(entry => entry.id === account);
@@ -146,7 +181,7 @@ export default function OperationsPage() {
       <form className={`${styles.form} ${local.filters}`} onSubmit={applyFilters}>
         <label className={styles.field}>Sales and payment dates from<input name="from" type="date" defaultValue={filters.from} required /></label>
         <label className={styles.field}>To<input name="to" type="date" defaultValue={filters.to} required /></label>
-        <label className={styles.field}>Search sales, customers, products or employees<input name="search" type="search" maxLength={100} /></label>
+        <label className={styles.field}>Search records, products or suppliers<input name="search" type="search" maxLength={100} /></label>
         <button type="submit" className={styles.primary}>Apply filters</button>
       </form>
       <div id="operations-feedback" aria-live="polite" className={local.feedback}>
@@ -225,10 +260,13 @@ export default function OperationsPage() {
             <button className={styles.primary} disabled={busy}>Record movement</button>
           </form>}
           <div className={styles.tableWrap}><table className={styles.table}>
-            <thead><tr><th scope="col">Product</th><th scope="col">On hand</th><th scope="col">Reorder level</th><th scope="col">Status</th></tr></thead>
+            <thead><tr><th scope="col">Product</th><th scope="col">On hand</th><th scope="col">Reorder level</th><th scope="col">Status</th>{data.purchaseOrders && <th scope="col">Purchase order</th>}</tr></thead>
             <tbody>{inventory.map(p => <tr key={p.prodcode}>
               <th scope="row">{p.prodcode} · {p.description}</th><td>{p.on_hand ?? "—"} {p.unit}</td><td>{p.reorder_level ?? "—"}</td>
               <td>{p.on_hand === null || p.reorder_level === null ? "No count recorded" : p.on_hand <= p.reorder_level ? "Reorder" : "In stock"}</td>
+              {data.purchaseOrders && <td>{p.on_hand !== null && p.reorder_level !== null && p.on_hand <= p.reorder_level &&
+                <a className={styles.secondary} href="#operations-purchase-orders" onClick={() => setOrderProduct(p.prodcode)}>Create order</a>}
+              </td>}
             </tr>)}</tbody>
           </table></div>
           {!inventory.length && <p className={styles.empty}>{lowStockOnly && data.lowStock ? "No products need reordering." : "No matching products."}</p>}
@@ -239,6 +277,38 @@ export default function OperationsPage() {
               <th scope="row">{m.prodcode}</th><td>{m.kind}</td><td>{m.quantity}</td><td>{m.note}</td>
             </tr>)}</tbody>
           </table></div>}
+        </section>}
+
+        {data.canStock && <section className={styles.card} aria-labelledby="operations-purchase-orders">
+          <div className={styles.cardHeading}><h2 id="operations-purchase-orders">Purchase orders</h2></div>
+          {data.purchaseOrders ? <>
+            <p className={styles.notice}>Record one product per order. Mark it received when the full quantity arrives to add it to stock.</p>
+            <form className={styles.form} onSubmit={createPurchaseOrder}>
+              <label className={styles.field}>Product code<input name="reference" maxLength={6} value={orderProduct}
+                onChange={event => setOrderProduct(event.target.value)} required /></label>
+              <label className={styles.field}>Supplier<input name="supplier" list="operations-suppliers" maxLength={120} required /></label>
+              <datalist id="operations-suppliers">
+                {[...new Set(data.purchaseOrders.map(order => order.supplier))].map(supplier => <option key={supplier} value={supplier} />)}
+              </datalist>
+              <label className={styles.field}>Quantity<input name="quantity" type="number" min="0.01" step="0.01" required /></label>
+              <button type="submit" className={styles.primary} disabled={busy}>Record order</button>
+            </form>
+            {!!data.purchaseOrders.length ? <div className={styles.tableWrap}><table className={styles.table}>
+              <thead><tr><th scope="col">Order</th><th scope="col">Product</th><th scope="col">Supplier</th>
+                <th scope="col">Quantity</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <tbody>{data.purchaseOrders.map(order => <tr key={order.order_id}>
+                <th scope="row">PO-{order.order_no}</th><td>{order.prodcode}</td><td>{order.supplier}</td><td>{order.quantity}</td>
+                <td>{{ ordered: "Ordered", received: "Received", cancelled: "Cancelled" }[order.status]}</td>
+                <td>{order.status === "ordered" && <div className={local.actions}>
+                  <button type="button" className={styles.primary} disabled={busy}
+                    aria-label={`Receive PO-${order.order_no}`} onClick={() => closePurchaseOrder(order, "received")}>Receive</button>
+                  <button type="button" className={styles.secondary} disabled={busy}
+                    aria-label={`Cancel PO-${order.order_no}`} onClick={() => closePurchaseOrder(order, "cancelled")}>Cancel</button>
+                </div>}</td>
+              </tr>)}</tbody>
+            </table></div> : <p className={styles.empty}>No matching purchase orders.</p>}
+            {data.purchaseOrders.length === 100 && <p className={styles.notice}>Showing up to 100 orders. Search by order number, product code, or supplier.</p>}
+          </> : <p className={styles.notice}>Purchase orders are unavailable.</p>}
         </section>}
 
         <section className={styles.card} aria-labelledby="operations-approvals">

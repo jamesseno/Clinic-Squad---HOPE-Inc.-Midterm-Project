@@ -45,11 +45,21 @@ export async function GET(request: Request) {
   if (error) return databaseError(error);
   if (!Array.isArray(data?.inventory)) return reply(data);
 
-  const lowStock = await session.rpc("workspace_low_stock");
+  const [lowStock, purchaseOrders] = await Promise.all([
+    session.rpc("workspace_low_stock"),
+    data.canStock ? session.rpc("workspace_purchase_orders", { p_search: params.get("search") ?? "" }) : null,
+  ]);
   if (lowStock.error) {
     console.error("Low stock lookup failed:", lowStock.error.code, lowStock.error.message);
   }
-  return reply({ ...data, lowStock: lowStock.error ? null : lowStock.data });
+  if (purchaseOrders?.error) {
+    console.error("Purchase order lookup failed:", purchaseOrders.error.code, purchaseOrders.error.message);
+  }
+  return reply({
+    ...data,
+    lowStock: lowStock.error ? null : lowStock.data,
+    purchaseOrders: purchaseOrders && !purchaseOrders.error ? purchaseOrders.data : null,
+  });
 }
 
 export async function POST(request: Request) {
@@ -68,6 +78,16 @@ export async function POST(request: Request) {
       result = await session.rpc("record_inventory_movement", {
         p_product: body.reference, p_kind: body.kind, p_quantity: body.quantity,
         p_reorder: body.reorder, p_note: body.note,
+      });
+      break;
+    case "createPurchaseOrder":
+      result = await session.rpc("create_inventory_purchase_order", {
+        p_order: body.id, p_product: body.reference, p_supplier: body.supplier, p_quantity: body.quantity,
+      });
+      break;
+    case "closePurchaseOrder":
+      result = await session.rpc("close_inventory_purchase_order", {
+        p_order: body.id, p_status: body.status,
       });
       break;
     case "request":
