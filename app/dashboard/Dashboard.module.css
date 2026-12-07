@@ -464,3 +464,13 @@
     text-decoration: underline;
   }
 }
+
+.operationsCard {
+  margin-bottom: 18px;
+}
+
+.allOperationsLink {
+  display: inline-block;
+  margin-top: 14px;
+  text-decoration: underline;
+}

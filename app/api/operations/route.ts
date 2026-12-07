@@ -72,6 +72,9 @@ export async function GET(request: Request) {
     ...data,
     lowStock: lowStock.error ? null : lowStock.data,
     purchaseOrders: purchaseOrders && !purchaseOrders.error ? purchaseOrders.data : null,
+    purchaseOrdersError: purchaseOrders?.error?.code === "PGRST202"
+      ? "The Purchase Orders migration needs to be applied in Supabase."
+      : null,
   });
 }
 
