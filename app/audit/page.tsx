@@ -63,11 +63,14 @@ export default function AuditPage() {
   const [loading, setLoading] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savingPdf, setSavingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   const load = useCallback(async (filters: AuditForm, targetPage: number) => {
     setLoading(true);
     setAccessDenied(false);
     setError(null);
+    setPdfError(null);
     setEntries([]);
     setHasMore(false);
 
@@ -120,6 +123,28 @@ export default function AuditPage() {
 
   const canExport = !loading && !accessDenied && !error && entries.length > 0;
 
+  async function savePdf() {
+    if (!canExport || savingPdf) return;
+    setSavingPdf(true);
+    setPdfError(null);
+
+    try {
+      const { downloadAuditPdf } = await import("@/lib/audit-pdf");
+      await downloadAuditPdf(entries.map((entry) => ({
+        when: formatTimestamp(entry.action_at),
+        table: entry.table_name,
+        action: entry.action,
+        record: entry.record_key ?? "—",
+        actor: entry.action_by,
+        changes: entry.changes,
+      })), page, appliedFilterSummary(appliedFilters));
+    } catch {
+      setPdfError("Could not download the audit PDF. Try again.");
+    } finally {
+      setSavingPdf(false);
+    }
+  }
+
   return (
     <ModuleWorkspace section="Audit">
       <div className={styles.page}>
@@ -131,8 +156,10 @@ export default function AuditPage() {
           {canExport && (
             <div className={styles.printActions} aria-label="Print or save audit results">
               <button type="button" onClick={() => window.print()}>Print</button>
-              <button type="button" onClick={() => window.print()}>Save as PDF</button>
-              <p>Prints the current page. Choose “Save as PDF” in the browser dialog to download it.</p>
+              <button type="button" disabled={savingPdf} onClick={() => void savePdf()}>
+                {savingPdf ? "Preparing PDF…" : "Save as PDF"}
+              </button>
+              {pdfError && <p className={styles.pdfError} role="alert">{pdfError}</p>}
             </div>
           )}
         </div>
@@ -294,7 +321,7 @@ export default function AuditPage() {
                   <button className={workspaceStyles.secondary} type="button" disabled={!hasMore || loading} onClick={() => void load(appliedFilters, page + 1)}>Next</button>
                 </div>
               </div>
-              <p className={styles.exportNote}>No changes can be made here. Print and PDF include only this page and the redacted values returned by the audit view.</p>
+              <p className={styles.exportNote}>Print and PDF include this results page with redacted change details.</p>
             </>
           )}
         </section>
