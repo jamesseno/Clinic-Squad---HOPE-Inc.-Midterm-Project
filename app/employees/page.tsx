@@ -1,14 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import styles from "@/components/ModuleWorkspace.module.css";
 import EmployeeTable, { type EmployeeListItem } from "./EmployeeTable";
+import EmployeeForm from "./EmployeeForm";
+import EmployeeHistory from "./EmployeeHistory";
 
 interface EmployeePermissions {
   canViewMetadata: boolean;
   canViewDeleted: boolean;
+  add: boolean;
+  edit: boolean;
+  archive: boolean;
+  history: boolean;
 }
 
 interface EmployeeResponse {
@@ -16,6 +22,9 @@ interface EmployeeResponse {
   permissions?: EmployeePermissions;
   error?: string;
 }
+
+type EmployeePanel = { type: "add" }
+  | { type: "edit" | "history" | "archive"; employee: EmployeeListItem };
 
 export default function EmployeesPage() {
   const router = useRouter();
@@ -26,6 +35,12 @@ export default function EmployeesPage() {
   const [status, setStatus] = useState("active");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [panel, setPanel] = useState<EmployeePanel | null>(null);
+  const [notice, setNotice] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const panelArea = useRef<HTMLDivElement>(null);
 
   const loadEmployees = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -34,6 +49,7 @@ export default function EmployeesPage() {
       const params = new URLSearchParams({ q: query, gender, status });
       const response = await fetch(`/api/employees?${params}`, { cache: "no-store", signal });
       const body = await response.json() as EmployeeResponse;
+      if (signal?.aborted) return;
       if (!response.ok) {
         setEmployees([]);
         setPermissions(null);
@@ -59,14 +75,109 @@ export default function EmployeesPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronize the employee list with its filters
     void loadEmployees(controller.signal);
     return () => controller.abort();
-  }, [loadEmployees]);
+  }, [loadEmployees, revision]);
+
+  useEffect(() => {
+    if (panel) panelArea.current?.focus();
+  }, [panel]);
+
+  function saved(message: string) {
+    setPanel(null);
+    setNotice(message);
+    setRevision((current) => current + 1);
+  }
+
+  function openPanel(next: EmployeePanel) {
+    setNotice("");
+    setActionError("");
+    setPanel(next);
+  }
+
+  async function changeStatus(employee: EmployeeListItem) {
+    if (busy) return;
+    setBusy(true);
+    setActionError("");
+    const restore = employee.is_deleted === true;
+    try {
+      const response = await fetch(`/api/employees/${encodeURIComponent(employee.empno)}`, {
+        method: restore ? "POST" : "DELETE",
+      });
+      if (response.status === 401) {
+        router.replace("/");
+        return;
+      }
+      if (!response.ok) {
+        const body = await response.json() as { error?: string };
+        setActionError(body.error ?? "Could not update employee status.");
+        return;
+      }
+      saved(restore ? "Employee restored." : "Employee archived.");
+    } catch {
+      setActionError("Could not confirm the update. Refresh the employee list before trying again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const hasRowActions = permissions?.edit || permissions?.archive || permissions?.history;
+  const actions = hasRowActions ? (employee: EmployeeListItem) => (
+    <>
+      {permissions?.edit && !employee.is_deleted && (
+        <button className={styles.smallButton} type="button" disabled={busy || panel !== null} onClick={() => openPanel({ type: "edit", employee })}>Edit</button>
+      )}
+      {permissions?.history && (
+        <button className={styles.smallButton} type="button" disabled={busy || panel !== null} onClick={() => openPanel({ type: "history", employee })}>Job History</button>
+      )}
+      {permissions?.archive && (!employee.is_deleted || permissions.canViewDeleted) && (
+        <button className={employee.is_deleted ? styles.smallButton : styles.danger} type="button" disabled={busy || panel !== null} onClick={() => openPanel({ type: "archive", employee })}>
+          {employee.is_deleted ? "Restore" : "Archive"}
+        </button>
+      )}
+    </>
+  ) : undefined;
 
   return (
     <ModuleWorkspace section="Employees">
       <div className={styles.heading}>
         <div><h1>Employees</h1><p>Find employees and view their current job and department.</p></div>
+        {permissions?.add && (
+          <button className={styles.primary} type="button" disabled={busy || panel !== null} onClick={() => openPanel({ type: "add" })}>Add Employee</button>
+        )}
       </div>
       {error && <p className={styles.error} role="alert">{error}</p>}
+      {notice && <p className={styles.notice} role="status">{notice}</p>}
+      {panel && (
+        <div ref={panelArea} tabIndex={-1}>
+          {(panel.type === "add" || panel.type === "edit") && (
+            <EmployeeForm
+              key={panel.type === "edit" ? panel.employee.empno : "new"}
+              empno={panel.type === "edit" ? panel.employee.empno : undefined}
+              onClose={() => setPanel(null)}
+              onSaved={saved}
+            />
+          )}
+          {panel.type === "history" && (
+            <EmployeeHistory key={panel.employee.empno} employee={panel.employee} onClose={() => setPanel(null)} />
+          )}
+          {panel.type === "archive" && (
+            <section className={styles.card} aria-labelledby="employee-status-action">
+              <div className={styles.cardHeading}>
+                <div>
+                  <h2 id="employee-status-action">{panel.employee.is_deleted ? "Restore" : "Archive"} employee</h2>
+                  <p>{[panel.employee.firstname, panel.employee.lastname].filter(Boolean).join(" ")} · {panel.employee.empno}</p>
+                </div>
+              </div>
+              {actionError && <p className={styles.error} role="alert">{actionError}</p>}
+              <div className={styles.toolbar}>
+                <button className={styles.secondary} type="button" disabled={busy} onClick={() => setPanel(null)}>Cancel</button>
+                <button className={styles.primary} type="button" disabled={busy} onClick={() => void changeStatus(panel.employee)}>
+                  {busy ? "Updating…" : panel.employee.is_deleted ? "Confirm restore" : "Confirm archive"}
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
+      )}
       <section className={styles.card} aria-label="Employee list">
         <div className={styles.toolbar}>
           <label className={styles.field} htmlFor="employee-search">Search employees
@@ -86,7 +197,7 @@ export default function EmployeesPage() {
         </div>
         {loading ? <p className={styles.empty} role="status">Loading employees…</p> : employees.length === 0 ? (
           <p className={styles.empty}>{query || gender || status !== "active" ? "No records match these filters." : "No active employees yet."}</p>
-        ) : <EmployeeTable employees={employees} canViewMetadata={permissions?.canViewMetadata ?? false} />}
+        ) : <EmployeeTable employees={employees} canViewMetadata={permissions?.canViewMetadata ?? false} renderActions={actions} />}
       </section>
     </ModuleWorkspace>
   );
