@@ -9,8 +9,8 @@ interface Product {
   prodcode: string;
   description: string | null;
   unit: "pc" | "ea" | "mtr" | "pkg" | "ltr" | null;
-  is_deleted: boolean;
-  stamp: string | null;
+  is_deleted?: boolean;
+  stamp?: string | null;
   currentPrice: { effdate: string; unitprice: number } | null;
 }
 
@@ -19,6 +19,7 @@ interface ProductPermissions {
   edit: boolean;
   delete: boolean;
   canViewDeleted: boolean;
+  showMetadata: boolean;
   canViewPrices: boolean;
   addPrice: boolean;
   editPrice: boolean;
@@ -36,8 +37,8 @@ interface Price {
   prodcode: string;
   effdate: string;
   unitprice: number;
-  is_deleted: boolean;
-  stamp: string | null;
+  is_deleted?: boolean;
+  stamp?: string | null;
 }
 
 interface ProductResponse {
@@ -50,7 +51,7 @@ interface ProductResponse {
 
 interface PriceResponse {
   prices?: Price[];
-  permissions?: Pick<ProductPermissions, "addPrice" | "editPrice" | "deletePrice">;
+  permissions?: Pick<ProductPermissions, "addPrice" | "editPrice" | "deletePrice" | "canViewDeleted" | "showMetadata">;
   error?: string;
   fieldErrors?: Record<string, string>;
 }
@@ -73,6 +74,7 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [productForm, setProductForm] = useState<ProductForm>(emptyProduct);
@@ -82,6 +84,7 @@ export default function ProductsPage() {
   const [prices, setPrices] = useState<Price[]>([]);
   const [pricePermissions, setPricePermissions] = useState<PriceResponse["permissions"] | null>(null);
   const [priceLoading, setPriceLoading] = useState(false);
+  const [includeDeletedPrices, setIncludeDeletedPrices] = useState(false);
   const [priceForm, setPriceForm] = useState<PriceForm>({ effdate: today, unitprice: "" });
   const [editingPriceDate, setEditingPriceDate] = useState<string | null>(null);
   const [priceFormOpen, setPriceFormOpen] = useState(false);
@@ -89,7 +92,7 @@ export default function ProductsPage() {
 
   const loadProducts = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setListError(null);
     try {
       const params = new URLSearchParams({ asOf });
       if (query.trim()) params.set("q", query.trim());
@@ -101,13 +104,13 @@ export default function ProductsPage() {
           router.replace("/");
           return;
         }
-        setError(body.error ?? "Could not load products.");
+        setListError(body.error ?? "Could not load products.");
         return;
       }
       setProducts(body.products ?? []);
       setPermissions(body.permissions ?? null);
     } catch {
-      setError("Could not reach the product service.");
+      setListError("Could not reach the product service.");
     } finally {
       setLoading(false);
     }
@@ -119,12 +122,12 @@ export default function ProductsPage() {
     void loadProducts();
   }, [loadProducts]);
 
-  async function loadPrices(product: Product) {
+  async function loadPrices(product: Product, showDeleted = includeDeletedPrices) {
     setPriceLoading(true);
     setPriceError(null);
     setPrices([]);
     try {
-      const params = includeDeleted ? "?includeDeleted=true" : "";
+      const params = showDeleted ? "?includeDeleted=true" : "";
       const response = await fetch(
         `/api/products/${encodeURIComponent(product.prodcode)}/prices${params}`,
         { cache: "no-store" },
@@ -221,7 +224,9 @@ export default function ProductsPage() {
     setEditingPriceDate(null);
     setPriceForm({ effdate: today, unitprice: "" });
     setPriceError(null);
-    void loadPrices(product);
+    setIncludeDeletedPrices(false);
+    setPricePermissions(null);
+    void loadPrices(product, false);
   }
 
   function startPriceCreate() {
@@ -322,10 +327,10 @@ export default function ProductsPage() {
               placeholder="Code or description"
             />
           </label>
-          <label className={styles.field} htmlFor="price-as-of">
+          {permissions?.canViewPrices && <label className={styles.field} htmlFor="price-as-of">
             Price as of
             <input id="price-as-of" type="date" value={asOf} onChange={(event) => setAsOf(event.target.value)} />
-          </label>
+          </label>}
           {permissions?.canViewDeleted && (
             <label className={styles.checkLabel}>
               <input
@@ -341,6 +346,8 @@ export default function ProductsPage() {
         {error && <p className={styles.error} role="alert">{error}</p>}
         {loading ? (
           <p className={styles.empty}>Loading products...</p>
+        ) : listError ? (
+          <p className={styles.error} role="alert">{listError}</p>
         ) : products.length === 0 ? (
           <p className={styles.empty}>No products match your search.</p>
         ) : (
@@ -351,8 +358,8 @@ export default function ProductsPage() {
                   <th scope="col">Code</th>
                   <th scope="col">Product</th>
                   <th scope="col">Unit</th>
-                  <th scope="col">Price as of {asOf}</th>
-                  <th scope="col">Audit stamp</th>
+                  {permissions?.canViewPrices && <th scope="col">Price as of {asOf}</th>}
+                  {permissions?.showMetadata && <><th scope="col">Status</th><th scope="col">Audit stamp</th></>}
                   <th scope="col"><span className={styles.srOnly}>Actions</span></th>
                 </tr>
               </thead>
@@ -362,12 +369,15 @@ export default function ProductsPage() {
                     <td><strong>{product.prodcode}</strong></td>
                     <td>{product.description || <span className={styles.muted}>Not provided</span>}</td>
                     <td>{product.unit ?? "—"}</td>
-                    <td>
+                    {permissions?.canViewPrices && <td>
                       {product.currentPrice
                         ? `${Number(product.currentPrice.unitprice).toFixed(2)} (${product.currentPrice.effdate})`
                         : "—"}
-                    </td>
-                    <td className={styles.muted}>{product.stamp ?? "—"}</td>
+                    </td>}
+                    {permissions?.showMetadata && <>
+                      <td>{product.is_deleted ? "Inactive" : "Active"}</td>
+                      <td className={styles.muted}>{product.stamp ?? "—"}</td>
+                    </>}
                     <td>
                       <div className={styles.actions}>
                         {permissions?.canViewPrices && (
@@ -380,7 +390,7 @@ export default function ProductsPage() {
                             Edit
                           </button>
                         )}
-                        {product.is_deleted && permissions?.delete ? (
+                        {product.is_deleted && permissions?.canRestore ? (
                           <button className={styles.smallButton} type="button" onClick={() => void changeProductStatus(product, true)}>
                             Restore
                           </button>
@@ -468,7 +478,20 @@ export default function ProductsPage() {
             </div>
             {priceError && <p className={styles.error} role="alert">{priceError}</p>}
             <div className={styles.cardHeading}>
-              <div><p>Effective-dated prices are retained as history.</p></div>
+              {pricePermissions?.canViewDeleted && (
+                <label className={styles.checkLabel}>
+                  <input
+                    type="checkbox"
+                    checked={includeDeletedPrices}
+                    disabled={priceLoading}
+                    onChange={(event) => {
+                      setIncludeDeletedPrices(event.target.checked);
+                      void loadPrices(selectedProduct, event.target.checked);
+                    }}
+                  />
+                  Include deleted prices
+                </label>
+              )}
               {pricePermissions?.addPrice && (
                 <button className={styles.primary} type="button" onClick={startPriceCreate}>Add price</button>
               )}
@@ -484,7 +507,7 @@ export default function ProductsPage() {
                     <tr>
                       <th scope="col">Effective date</th>
                       <th scope="col">Unit price</th>
-                      <th scope="col">Audit stamp</th>
+                      {pricePermissions?.showMetadata && <><th scope="col">Status</th><th scope="col">Audit stamp</th></>}
                       <th scope="col"><span className={styles.srOnly}>Actions</span></th>
                     </tr>
                   </thead>
@@ -493,7 +516,10 @@ export default function ProductsPage() {
                       <tr key={`${price.prodcode}-${price.effdate}`}>
                         <td>{price.effdate}</td>
                         <td>{Number(price.unitprice).toFixed(2)}</td>
-                        <td className={styles.muted}>{price.stamp ?? "—"}</td>
+                        {pricePermissions?.showMetadata && <>
+                          <td>{price.is_deleted ? "Inactive" : "Active"}</td>
+                          <td className={styles.muted}>{price.stamp ?? "—"}</td>
+                        </>}
                         <td>
                           <div className={styles.actions}>
                             {!price.is_deleted && pricePermissions?.editPrice && (
@@ -501,7 +527,7 @@ export default function ProductsPage() {
                                 Edit
                               </button>
                             )}
-                            {price.is_deleted && pricePermissions?.deletePrice ? (
+                            {price.is_deleted && pricePermissions?.canViewDeleted ? (
                               <button className={styles.smallButton} type="button" onClick={() => void changePriceStatus(price, true)}>
                                 Restore
                               </button>

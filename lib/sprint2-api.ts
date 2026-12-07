@@ -38,7 +38,7 @@ export function canReadCustomer(access: BusinessAccess) {
 }
 
 export function canReadProducts(access: BusinessAccess) {
-  return [
+  return isManager(access) || [
     "add_product",
     "edit_product",
     "delete_product",
@@ -49,7 +49,7 @@ export function canReadProducts(access: BusinessAccess) {
 }
 
 export function canReadPrices(access: BusinessAccess) {
-  return ["add_price", "edit_price", "delete_price"].some((right) =>
+  return isManager(access) || ["add_price", "edit_price", "delete_price"].some((right) =>
     access.rights.has(right as BusinessRight),
   );
 }
