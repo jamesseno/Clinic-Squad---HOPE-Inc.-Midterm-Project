@@ -251,3 +251,27 @@ test("Sales Detail API maps invalid SQL parameters to a client error", async () 
   const response = await detailsRoute.POST(request("POST", { prodcode: "PR0001", quantity: "1" }), detailsContext);
   assert.equal(response.status, 400);
 });
+
+test("Payment rights unlock only the granted payment features without revealing Sale Detail", async () => {
+  assert.ok(detailsRoute?.GET && detailsRoute?.POST);
+  for (const right of ["view_payment", "add_payment"]) {
+    const { calls } = makeContext([right]);
+    const response = await detailsRoute.GET(request("GET"), detailsContext);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      sale: null,
+      lines: [],
+      permissions: {
+        view: false,
+        add: false,
+        edit: false,
+        delete: false,
+        viewAmounts: false,
+        payments: { view: right === "view_payment", add: right === "add_payment" },
+      },
+    });
+    const addLine = await detailsRoute.POST(request("POST", { prodcode: "P02001", quantity: 1 }), detailsContext);
+    assert.equal(addLine.status, 403);
+    assert.deepEqual(calls, []);
+  }
+});

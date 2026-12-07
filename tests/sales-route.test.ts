@@ -441,3 +441,19 @@ test("POST maps create_sale errors to safe responses", async () => {
     assert.deepEqual(calls.from, []);
   }
 });
+
+test("a payment-only account can open a known sale without reading the Sales list", async () => {
+  const operator = makeContext(["add_payment"]);
+  setApiContext(operator.context);
+  const response = await GET(new Request("http://localhost/api/sales"));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    sales: [],
+    permissions: { add: false, canOpenDetail: true, canManageLifecycle: false },
+    canViewList: false,
+    hasMore: false,
+    nextOffset: null,
+  });
+  assert.deepEqual(operator.calls.rpc, []);
+  assert.deepEqual(operator.calls.from, []);
+});

@@ -13,7 +13,7 @@ This compares the checked-out HOPE ERP with the 18-page *Hope, Inc. ERP — Stud
 | Sales (§3.6, pp. 11–13) | Automatically numbered sale headers, customer and employee selections, line items with historical prices, totals, and void/restore. | The saved sale header is read-only in the current interface. |
 | Reports (§3.7, pp. 13–15) | All seven SQL report functions and rights existed. | Added a Reports page with permission-based selection, ranking dates and Top N, employee-number lookup for job history, and browser printing or PDF export of the displayed page. |
 | User management (§3.8, pp. 15–17) | Account actions, block/unblock, approvals, and per-module rights. HOPE also supports employee offboarding through account removal. | The existing role boundaries and individually assigned rights continue to apply. |
-| Payments (§4.2, p. 17) | Payment database functions and an API for receipts and balances. Operations can display collections and outstanding balances. | There is still no screen for entering an official receipt number, date, and amount on a sale. |
+| Payments (§4.2, p. 17) | Payment database functions and an API for receipts and balances. Operations can display collections and outstanding balances. | Sale Detail now lets accounts with Add Payment enter an official receipt number, date, and amount. View Payment shows receipts and the current balance. |
 | System Settings (§1.2, §3.2, pp. 2, 7) | Superadmin account management and Audit history. | The guide shows a Superadmin-only System Settings menu but gives no settings or behaviors for it. The current app has no dedicated settings screen. |
 
 ## Reports access

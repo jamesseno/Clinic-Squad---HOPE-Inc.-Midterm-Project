@@ -54,7 +54,9 @@ function permissions(context: Sprint2ApiContext) {
       hasRight(context, "view_sale_detail")
       || hasRight(context, "add_sale_detail")
       || hasRight(context, "edit_sale_detail")
-      || hasRight(context, "delete_sale_detail"),
+      || hasRight(context, "delete_sale_detail")
+      || hasRight(context, "view_payment")
+      || hasRight(context, "add_payment"),
     canManageLifecycle,
   };
 }
@@ -249,11 +251,7 @@ export async function POST(request: Request) {
     {
       sale: { transno },
       permissions: {
-        canOpenDetail:
-          hasRight(context, "view_sale_detail")
-          || hasRight(context, "add_sale_detail")
-          || hasRight(context, "edit_sale_detail")
-          || hasRight(context, "delete_sale_detail"),
+        canOpenDetail: permissions(context).canOpenDetail,
       },
     },
     { status: 201, headers: noStore },
