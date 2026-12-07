@@ -52,8 +52,13 @@
   font-weight: 700;
 }
 
-.printActions button:hover {
+.printActions button:hover:not(:disabled) {
   background: light-dark(#f5f3fb, var(--purple-soft));
+}
+
+.printActions button:disabled {
+  cursor: default;
+  opacity: .65;
 }
 
 .printActions button:focus-visible,
@@ -65,11 +70,11 @@
   outline-offset: 2px;
 }
 
-.printActions p {
+.pdfError {
   flex-basis: 100%;
   margin: 0;
-  color: light-dark(#777283, var(--muted));
-  font-size: 11px;
+  color: light-dark(#991b1b, var(--workspace-danger-text));
+  font-size: 12px;
   text-align: right;
 }
 
@@ -308,7 +313,7 @@
     justify-content: flex-start;
   }
 
-  .printActions p {
+  .pdfError {
     text-align: left;
   }
 
