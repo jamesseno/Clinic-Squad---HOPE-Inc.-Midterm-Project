@@ -68,8 +68,8 @@ BEGIN
         RAISE EXCEPTION 'Expected 40 rights, found %', actual_right_count;
     END IF;
 
-    -- Superadmin has all 40; Admin has the 9 Customer,
-    -- Product, and Price rights; User has no role-level module rights.
+    -- Superadmin has all 40. Admin has the Customer, Product, and Price rights
+    -- plus View Sale Detail. User has no role-level module rights.
     IF EXISTS (
         WITH expected(role_code, right_id) AS (
             SELECT 'superadmin', rc.right_id
@@ -79,6 +79,7 @@ BEGIN
             FROM public.rights_catalog AS rc
             JOIN public.module AS m USING (module_id)
             WHERE m.module_code IN ('customer', 'product')
+               OR (m.module_code = 'sales' AND rc.right_code = 'view_sale_detail')
         ),
         actual AS (
             SELECT r.role_code, rp.right_id
@@ -97,7 +98,7 @@ BEGIN
             SELECT role_code, right_id FROM expected
         ) AS extra
     ) THEN
-        RAISE EXCEPTION 'Default role permissions do not match the Sprint 2 matrix';
+        RAISE EXCEPTION 'Default role permissions do not match the seeded defaults';
     END IF;
 END $$;
 

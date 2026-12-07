@@ -206,19 +206,18 @@
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) 180px 180px;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(115px, 180px) minmax(115px, 180px);
+  gap: var(--form-gap);
   padding: 0 24px 16px;
 }
 
 .filters label {
   display: grid;
-  gap: 5px;
+  gap: var(--field-gap);
+  min-width: 0;
   color: light-dark(#626a78, var(--muted));
-  font-size: 11px;
+  font-size: var(--field-label-size);
   font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .filters input,
@@ -226,13 +225,16 @@
 .field input,
 .field select {
   width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
   border: 1px solid light-dark(#dfe2e8, var(--line));
   border-radius: 8px;
   padding: 10px 12px;
   background: light-dark(white, var(--surface));
   color: light-dark(#1e2430, var(--ink));
   font: inherit;
-  font-size: 13px;
+  font-size: var(--control-font-size);
+  font-weight: 500;
 }
 
 .tableWrap {

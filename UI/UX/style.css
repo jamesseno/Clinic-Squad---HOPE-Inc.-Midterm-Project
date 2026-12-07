@@ -1388,9 +1388,9 @@ button {
 }
 
 .field-label {
-  margin-bottom: 7px;
+  margin-bottom: var(--field-gap, 8px);
   color: #514752;
-  font-size: 12px;
+  font-size: var(--field-label-size, 13px);
   font-weight: 700;
 }
 
@@ -1402,7 +1402,7 @@ button {
 }
 
 .field-hint {
-  margin: -8px 0 14px;
+  margin: 0 0 14px;
   line-height: 1.5;
 }
 
@@ -1444,7 +1444,7 @@ button {
   display: flex;
   height: 45px;
   align-items: center;
-  margin-bottom: 15px;
+  margin-bottom: var(--form-gap, 16px);
   border: 1px solid #e9e2dd;
   border-radius: 8px;
   background: #fff;
@@ -1477,7 +1477,7 @@ button {
   outline: 0;
   background: transparent;
   color: #363247;
-  font-size: 13px;
+  font-size: var(--control-font-size, 15px);
 }
 
 .input-wrap input:focus-visible {

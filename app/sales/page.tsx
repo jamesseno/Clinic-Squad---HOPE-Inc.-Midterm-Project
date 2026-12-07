@@ -230,7 +230,7 @@ export default function SalesPage() {
         <div className={styles.cardHeading}>
           <div>
             <h2 id="sales-title">Sales</h2>
-            <p>{sales.length} record{sales.length === 1 ? "" : "s"} shown</p>
+            {!error && canViewList && <p>{sales.length} record{sales.length === 1 ? "" : "s"} shown</p>}
           </div>
         </div>
 

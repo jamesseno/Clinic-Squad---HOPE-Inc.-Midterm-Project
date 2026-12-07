@@ -4,7 +4,7 @@ This compares the checked-out HOPE ERP with the 18-page *Hope, Inc. ERP — Stud
 
 | Area | What HOPE already had | What changed or is still missing |
 | --- | --- | --- |
-| Sign-in and roles (§1.2, §3.1, pp. 2, 6–7) | Registration, approval, Supabase sign-in, password reset, blocking, and three account roles. | The guide shows Admin with broad access. HOPE grants Admin Customer and Product access by default and uses individually assigned rights for other modules. |
+| Sign-in and roles (§1.2, §3.1, pp. 2, 6–7) | Registration, approval, Supabase sign-in, password reset, blocking, and three account roles. | The guide shows Admin with broad access. HOPE grants Admin Customer and Product access plus Sales viewing by default. Other rights can be assigned individually. |
 | Overview (§3.2, p. 7) | Role- and rights-based navigation, workspace counts, and Operations summaries backed by the database. | The guide's customer, product, open-order, and revenue cards are absent from Overview. Some of those figures are available in Operations. |
 | Customers (§3.3, p. 8) | Search, add, edit, soft delete, restore, and privileged Status and Stamp. | The core workflow is present. |
 | Products and prices (§3.4, pp. 8–9) | Product management, current price, effective-dated price history, and permission-based actions. | The core workflow is present. |

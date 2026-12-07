@@ -189,6 +189,10 @@ export async function GET(request: Request) {
       });
   const { data, error } = listResult;
   if (error) {
+    if (error.code === "42501" && (context.access.roleCode === "admin" || context.access.roleCode === "superadmin")) {
+      console.error("Sales list database access denied for manager:", error.message);
+      return fail("The database denied the Sales list. Check the Supabase Sales permissions migration.", 503);
+    }
     const mapped = mapError(error, "sales list");
     return fail(mapped.error, mapped.status);
   }

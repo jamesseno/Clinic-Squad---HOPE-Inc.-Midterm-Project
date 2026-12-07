@@ -28,12 +28,12 @@
 
 .form {
   display: grid;
-  gap: 16px;
+  gap: var(--form-gap);
 }
 
 .row {
   display: grid;
-  gap: 16px;
+  gap: var(--form-gap);
 }
 
 @media (min-width: 560px) {
@@ -44,7 +44,7 @@
 
 .field {
   display: grid;
-  gap: 6px;
+  gap: var(--field-gap);
 }
 
 .label {
@@ -54,7 +54,9 @@
 
 .input {
   width: 100%;
+  min-height: var(--control-height);
   padding: 10px 12px;
+  font-size: var(--control-font-size);
   border: 1px solid var(--border, #dbe3ef);
   border-radius: 9px;
   background: #ffffff;

@@ -176,6 +176,11 @@ export async function getBusinessAccess(
     );
   }
 
+  // The database recognizes the same manager default for Sales reads.
+  if (role.role_code === "admin" || role.role_code === "superadmin") {
+    rights.add("view_sale_detail");
+  }
+
   return {
     ok: true,
     access: {

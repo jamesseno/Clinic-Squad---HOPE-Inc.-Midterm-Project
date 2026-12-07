@@ -1,7 +1,7 @@
 INSERT INTO public.app_role (role_code, role_name, description)
 VALUES
     ('superadmin', 'Superadmin', 'Full access to all modules and actions.'),
-    ('admin', 'Admin', 'Manages users and has full Customer, Product, and Price access.'),
+    ('admin', 'Admin', 'Manages users, customers, products, and prices and can view sales.'),
     ('user', 'User', 'Standard account; module rights are granted per user.')
 ON CONFLICT (role_code) DO UPDATE
 SET role_name = EXCLUDED.role_name,
@@ -99,9 +99,8 @@ SET right_name = EXCLUDED.right_name,
     display_order = EXCLUDED.display_order,
     is_active = EXCLUDED.is_active;
 
--- Sprint 2 grants Admin the full Customer, Product, and Price action set.
--- Other Admin/User module rights remain individually assigned. Individual
--- user_permission rows are never touched by this seed.
+-- Admin defaults include Customer, Product, and Price actions plus Sales viewing.
+-- The seed keeps individual grants in user_permission.
 DELETE FROM public.role_permission AS rp
 USING public.app_role AS r
 WHERE rp.role_id = r.role_id
@@ -115,7 +114,8 @@ WHERE rp.role_id = r.role_id
   AND rp.right_id = rc.right_id
   AND rc.module_id = m.module_id
   AND r.role_code = 'admin'
-  AND m.module_code NOT IN ('customer', 'product');
+  AND m.module_code NOT IN ('customer', 'product')
+  AND NOT (m.module_code = 'sales' AND rc.right_code = 'view_sale_detail');
 
 INSERT INTO public.role_permission (role_id, right_id)
 SELECT r.role_id, rc.right_id
@@ -127,11 +127,13 @@ ON CONFLICT (role_id, right_id) DO NOTHING;
 INSERT INTO public.role_permission (role_id, right_id)
 SELECT r.role_id, rc.right_id
 FROM public.app_role AS r
-JOIN public.module AS m
-  ON m.module_code IN ('customer', 'product')
-JOIN public.rights_catalog AS rc
-  ON rc.module_id = m.module_id
+CROSS JOIN public.rights_catalog AS rc
+JOIN public.module AS m USING (module_id)
 WHERE r.role_code = 'admin'
+  AND (
+      m.module_code IN ('customer', 'product')
+      OR (m.module_code = 'sales' AND rc.right_code = 'view_sale_detail')
+  )
 ON CONFLICT (role_id, right_id) DO NOTHING;
 
 -- Fictional, non-production HR fixtures for Sprint 3. Birth dates are omitted;
