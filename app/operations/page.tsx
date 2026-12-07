@@ -32,6 +32,7 @@ type Snapshot = {
   overdue?: { transno: string; due_date: string }[];
   customers?: { custno: string; custname: string | null; payterm: string | null }[];
   inventory?: Stock[];
+  lowStock?: { count: number; products: Stock[] } | null;
   movements?: { movement_id: number; prodcode: string; kind: string; quantity: number; note: string }[];
   accounts?: { id: string; empno: string | null; first_name: string; last_name: string }[];
   pendingAccounts?: number;
@@ -63,6 +64,7 @@ export default function OperationsPage() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [unpaid, setUnpaid] = useState(false);
+  const [lowStockOnly, setLowStockOnly] = useState(false);
   const [kind, setKind] = useState<"price" | "void">("void");
   const [stockProduct, setStockProduct] = useState("");
   const [account, setAccount] = useState("");
@@ -127,7 +129,13 @@ export default function OperationsPage() {
   const sales = data?.sales ?? [];
   const requestKind = kind === "void" && data?.canVoid ? "void" : data?.canPrice ? "price" : "void";
   const selectedAccount = data?.accounts?.find(entry => entry.id === account);
-  const selectedStock = data?.inventory?.find(product => product.prodcode === stockProduct);
+  const lowStockCount = data?.lowStock?.count ?? 0;
+  const inventory = lowStockOnly && data?.lowStock ? data.lowStock.products : data?.inventory ?? [];
+  const stockOptions = lowStockOnly
+    ? [...inventory, ...(data?.inventory ?? []).filter(product => product.prodcode === stockProduct
+        && !inventory.some(item => item.prodcode === stockProduct))]
+    : inventory;
+  const selectedStock = stockOptions.find(product => product.prodcode === stockProduct);
   const pending = data?.approvals.filter(request => request.status === "pending") ?? [];
 
   return (
@@ -153,7 +161,12 @@ export default function OperationsPage() {
             {!!data.pendingAccounts && <li><Link href="/users">{data.pendingAccounts} accounts awaiting approval</Link></li>}
             {!!pending.length && <li><a href="#operations-approvals">{pending.length} change requests pending</a></li>}
             {data.overdue?.map(sale => <li key={sale.transno}><Link href={`/sales/${encodeURIComponent(sale.transno)}`}>Sale {sale.transno} overdue</Link> since {sale.due_date}</li>)}
-            {!data.pendingAccounts && !pending.length && !data.overdue?.length && <li>No notifications.</li>}
+            {lowStockCount > 0 && <li>
+              <a href="#operations-inventory" onClick={() => setLowStockOnly(true)}>
+                {lowStockCount} {lowStockCount === 1 ? "product needs" : "products need"} reordering
+              </a>
+            </li>}
+            {!data.pendingAccounts && !pending.length && !data.overdue?.length && !lowStockCount && <li>No notifications.</li>}
           </ul>
         </section>
 
@@ -192,10 +205,18 @@ export default function OperationsPage() {
         {data.inventory && <section className={styles.card} aria-labelledby="operations-inventory">
           <div className={styles.cardHeading}><h2 id="operations-inventory">Inventory</h2></div>
           <p className={styles.notice}>Record an opening count as an adjustment to start tracking a product. Sale lines update tracked stock automatically. Use manual movements for receipts, physical returns, and count corrections.</p>
+          {data.lowStock && <div className={styles.toolbar}>
+            <label><input type="checkbox" checked={lowStockOnly} onChange={event => {
+              setLowStockOnly(event.target.checked);
+              setStockProduct("");
+            }} /> Low stock only</label>
+            {lowStockOnly && <span role="status">Showing {inventory.length} of {lowStockCount} low-stock products across inventory.</span>}
+          </div>}
+          {data.lowStock === null && <p className={styles.notice}>Low Stock notifications are unavailable.</p>}
           {data.canStock && <form className={styles.form} onSubmit={event => void submitForm(event, "movement", "Stock movement recorded.")}>
             <label className={styles.field}>Product<select name="reference" required value={stockProduct} onChange={event => setStockProduct(event.target.value)}>
               <option value="">Choose a product</option>
-              {data.inventory.map(p => <option key={p.prodcode} value={p.prodcode}>{p.prodcode} · {p.description}</option>)}
+              {stockOptions.map(p => <option key={p.prodcode} value={p.prodcode}>{p.prodcode} · {p.description}</option>)}
             </select></label>
             <label className={styles.field}>Movement<select name="kind"><option value="received">Received</option><option value="returned">Returned</option><option value="adjustment">Adjustment (+/−)</option></select></label>
             <label className={styles.field}>Quantity<input name="quantity" type="number" step="0.01" required /></label>
@@ -205,12 +226,12 @@ export default function OperationsPage() {
           </form>}
           <div className={styles.tableWrap}><table className={styles.table}>
             <thead><tr><th scope="col">Product</th><th scope="col">On hand</th><th scope="col">Reorder level</th><th scope="col">Status</th></tr></thead>
-            <tbody>{data.inventory.map(p => <tr key={p.prodcode}>
+            <tbody>{inventory.map(p => <tr key={p.prodcode}>
               <th scope="row">{p.prodcode} · {p.description}</th><td>{p.on_hand ?? "—"} {p.unit}</td><td>{p.reorder_level ?? "—"}</td>
               <td>{p.on_hand === null || p.reorder_level === null ? "No count recorded" : p.on_hand <= p.reorder_level ? "Reorder" : "In stock"}</td>
             </tr>)}</tbody>
           </table></div>
-          {!data.inventory.length && <p className={styles.empty}>No matching products.</p>}
+          {!inventory.length && <p className={styles.empty}>{lowStockOnly && data.lowStock ? "No products need reordering." : "No matching products."}</p>}
           {!!data.movements?.length && <div className={styles.tableWrap}><table className={styles.table}>
             <caption>Latest stock movements</caption>
             <thead><tr><th scope="col">Product</th><th scope="col">Movement</th><th scope="col">Change</th><th scope="col">Note</th></tr></thead>
