@@ -181,7 +181,9 @@ export async function GET() {
 
     const rights = rightsResult.data ?? [];
     const moduleIds = new Set(rights.map((row) => row.module_id));
-    visibleModules = visibleModules.filter((module) => moduleIds.has(module.module_id));
+    visibleModules = visibleModules.filter((module) =>
+      moduleIds.has(module.module_id) || (roleCode === "admin" && module.module_code === "product"),
+    );
     hrRightCodes = rights.map((row) => row.right_code);
   }
 

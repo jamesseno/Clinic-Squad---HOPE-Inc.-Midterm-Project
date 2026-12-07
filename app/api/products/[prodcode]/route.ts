@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getSprint2ApiContext, hasRight, mapBusinessDatabaseError } from "@/lib/sprint2-api";
+import { productView } from "@/lib/product-api";
+import { getSprint2ApiContext, hasRight, isManager, mapBusinessDatabaseError } from "@/lib/sprint2-api";
 import { validateProductEditInput } from "@/lib/sprint2-validation";
 
 export const runtime = "nodejs";
@@ -33,7 +34,7 @@ async function updateDeleteState(
     const mapped = mapBusinessDatabaseError(lookupError, "product lookup");
     return fail(mapped.error, mapped.status);
   }
-  if (!current) return fail("Product not found.", 404);
+  if (!current || (current.is_deleted && !isManager(context.access))) return fail("Product not found.", 404);
   if (current.is_deleted === isDeleted) {
     return fail(isDeleted ? "Product is already deleted." : "Product is already active.", 409);
   }
@@ -58,7 +59,7 @@ async function updateDeleteState(
     console.error("Product status verification failed:", verifyError?.message ?? "No updated row.");
     return fail("The product status could not be verified.", 500);
   }
-  return NextResponse.json({ product: updated }, { headers: noStore });
+  return NextResponse.json({ product: productView(context.access, updated) }, { headers: noStore });
 }
 
 export async function PATCH(request: Request, route: RouteContext) {
@@ -89,7 +90,7 @@ export async function PATCH(request: Request, route: RouteContext) {
     return fail(mapped.error, mapped.status);
   }
   if (!data) return fail("Product not found.", 404);
-  return NextResponse.json({ product: data }, { headers: noStore });
+  return NextResponse.json({ product: productView(context.access, data) }, { headers: noStore });
 }
 
 export async function DELETE(_request: Request, route: RouteContext) {
@@ -104,6 +105,6 @@ export async function POST(_request: Request, route: RouteContext) {
   const { prodcode } = await route.params;
   const context = await getSprint2ApiContext();
   if (!context.ok) return fail(context.error, context.status);
-  if (!hasRight(context, "delete_product")) return fail("You cannot restore products.", 403);
+  if (!isManager(context.access) || !hasRight(context, "delete_product")) return fail("You cannot restore products.", 403);
   return updateDeleteState(context, prodcode, false);
 }

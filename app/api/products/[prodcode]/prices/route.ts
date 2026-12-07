@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { canReadPrices, getSprint2ApiContext, hasRight, mapBusinessDatabaseError } from "@/lib/sprint2-api";
+import { productView } from "@/lib/product-api";
+import { canReadPrices, getSprint2ApiContext, hasRight, isManager, mapBusinessDatabaseError } from "@/lib/sprint2-api";
 import { validatePriceInput } from "@/lib/sprint2-validation";
 
 export const runtime = "nodejs";
@@ -25,8 +26,10 @@ export async function GET(request: Request, route: RouteContext) {
   if (!canReadPrices(context.access)) return fail("You do not have Price access.", 403);
 
   const includeDeleted = new URL(request.url).searchParams.get("includeDeleted") === "true";
-  if (includeDeleted && !hasRight(context, "delete_price")) {
-    return fail("You need the delete-price right to view deleted prices.", 403);
+  const showMetadata = isManager(context.access);
+  const canViewDeleted = showMetadata && hasRight(context, "delete_price");
+  if (includeDeleted && !canViewDeleted) {
+    return fail("Only managers with the delete-price right may view deleted prices.", 403);
   }
 
   const { data: product, error: productError } = await context.admin
@@ -39,13 +42,15 @@ export async function GET(request: Request, route: RouteContext) {
     const mapped = mapBusinessDatabaseError(productError, "price product lookup");
     return fail(mapped.error, mapped.status);
   }
-  if (!product || (product.is_deleted && !includeDeleted)) return fail("Product not found.", 404);
+  if (!product || (product.is_deleted && !(showMetadata && hasRight(context, "delete_product")))) return fail("Product not found.", 404);
 
-  const { data, error } = await context.admin
+  const priceQuery = context.admin
     .from("pricehist")
     .select("prodcode, effdate, unitprice, is_deleted, stamp")
     .eq("prodcode", prodcode)
     .order("effdate", { ascending: false });
+  if (!includeDeleted) priceQuery.eq("is_deleted", false);
+  const { data, error } = await priceQuery;
 
   if (error) {
     const mapped = mapBusinessDatabaseError(error, "price history list");
@@ -54,9 +59,11 @@ export async function GET(request: Request, route: RouteContext) {
 
   return NextResponse.json(
     {
-      prices: (data ?? []).filter((row) => includeDeleted || !row.is_deleted),
+      prices: (data ?? []).map((row) => productView(context.access, row)),
       permissions: {
-        addPrice: hasRight(context, "add_price"),
+        showMetadata,
+        canViewDeleted,
+        addPrice: !product.is_deleted && hasRight(context, "add_price"),
         editPrice: hasRight(context, "edit_price"),
         deletePrice: hasRight(context, "delete_price"),
       },
@@ -105,5 +112,5 @@ export async function POST(request: Request, route: RouteContext) {
     return fail(mapped.error, mapped.status);
   }
 
-  return NextResponse.json({ price: data }, { status: 201, headers: noStore });
+  return NextResponse.json({ price: productView(context.access, data) }, { status: 201, headers: noStore });
 }

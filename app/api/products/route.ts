@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { productView } from "@/lib/product-api";
 import { hasAnyBusinessRight } from "@/lib/business-access";
-import { canReadPrices, canReadProducts, getSprint2ApiContext, hasRight, mapBusinessDatabaseError } from "@/lib/sprint2-api";
+import { canReadPrices, canReadProducts, getSprint2ApiContext, hasRight, isManager, mapBusinessDatabaseError } from "@/lib/sprint2-api";
 import { validateProductInput } from "@/lib/sprint2-validation";
 
 export const runtime = "nodejs";
@@ -33,23 +34,29 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const includeDeleted = url.searchParams.get("includeDeleted") === "true";
-  if (includeDeleted && !hasRight(context, "delete_product")) {
-    return fail("You need the delete-product right to view deleted products.", 403);
+  const showMetadata = isManager(context.access);
+  const canViewDeleted = showMetadata && hasRight(context, "delete_product");
+  if (includeDeleted && !canViewDeleted) {
+    return fail("Only managers with the delete-product right may view deleted products.", 403);
   }
 
   const rawAsOf = url.searchParams.get("asOf") ?? new Date().toISOString().slice(0, 10);
   if (!isIsoDate(rawAsOf)) return fail("Enter a valid as-of date.", 400);
 
+  const showPrices = canReadPrices(context.access);
+  const productQuery = context.admin.from("product")
+    .select("prodcode, description, unit, is_deleted, stamp")
+    .order("prodcode", { ascending: true })
+    .limit(500);
+  if (!includeDeleted) productQuery.eq("is_deleted", false);
+
   const [productsResult, pricesResult] = await Promise.all([
-    context.admin
-      .from("product")
-      .select("prodcode, description, unit, is_deleted, stamp")
-      .order("prodcode", { ascending: true })
-      .limit(500),
-    canReadPrices(context.access)
+    productQuery,
+    showPrices
       ? context.admin
           .from("pricehist")
-          .select("prodcode, effdate, unitprice, is_deleted")
+          .select("prodcode, effdate, unitprice")
+          .eq("is_deleted", false)
           .lte("effdate", rawAsOf)
           .order("prodcode", { ascending: true })
           .order("effdate", { ascending: false })
@@ -60,13 +67,17 @@ export async function GET(request: Request) {
   if (productsResult.error || pricesResult.error) {
     const error = productsResult.error ?? pricesResult.error;
     if (!error) return fail("Could not load products.", 500);
+    if (error.code === "42501") {
+      console.error("Product list database access denied:", error.message);
+      return fail("The database denied the product lookup. Ask your workspace administrator to check the database setup.", 503);
+    }
     const mapped = mapBusinessDatabaseError(error, "product list");
     return fail(mapped.error, mapped.status);
   }
 
   const currentPriceByCode = new Map<string, { effdate: string; unitprice: number }>();
   for (const price of pricesResult.data ?? []) {
-    if (price.is_deleted || currentPriceByCode.has(price.prodcode)) continue;
+    if (currentPriceByCode.has(price.prodcode)) continue;
     currentPriceByCode.set(price.prodcode, {
       effdate: price.effdate,
       unitprice: Number(price.unitprice),
@@ -75,12 +86,11 @@ export async function GET(request: Request) {
 
   const query = (url.searchParams.get("q") ?? "").trim().toLocaleLowerCase();
   const products = (productsResult.data ?? []).filter((product) => {
-    if (!includeDeleted && product.is_deleted) return false;
     if (!query) return true;
     return [product.prodcode, product.description]
       .some((value) => value?.toLocaleLowerCase().includes(query));
   }).map((product) => ({
-    ...product,
+    ...productView(context.access, product),
     currentPrice: currentPriceByCode.get(product.prodcode) ?? null,
   }));
 
@@ -92,12 +102,13 @@ export async function GET(request: Request) {
         add: hasRight(context, "add_product"),
         edit: hasRight(context, "edit_product"),
         delete: hasRight(context, "delete_product"),
-        canViewDeleted: hasRight(context, "delete_product"),
-        canViewPrices: canReadPrices(context.access),
+        showMetadata,
+        canViewDeleted,
+        canViewPrices: showPrices,
         addPrice: hasRight(context, "add_price"),
         editPrice: hasRight(context, "edit_price"),
         deletePrice: hasRight(context, "delete_price"),
-        canRestore: hasRight(context, "delete_product") && includeDeleted,
+        canRestore: canViewDeleted && includeDeleted,
       },
     },
     { headers: noStore },
@@ -133,5 +144,5 @@ export async function POST(request: Request) {
     return fail(mapped.error, mapped.status);
   }
 
-  return NextResponse.json({ product: data }, { status: 201, headers: noStore });
+  return NextResponse.json({ product: productView(context.access, data) }, { status: 201, headers: noStore });
 }
