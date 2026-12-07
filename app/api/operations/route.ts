@@ -36,6 +36,19 @@ export async function GET(request: Request) {
   if (!user) return reply({ error: "Sign in to continue." }, 401);
 
   const params = new URL(request.url).searchParams;
+  if (params.has("deliveryOrder")) {
+    const offset = Number(params.get("offset") ?? 0);
+    if (!Number.isInteger(offset) || offset < 0 || offset > 2147483647) {
+      return reply({ error: "Invalid delivery history page." }, 400);
+    }
+    const { data, error } = await session.rpc("workspace_purchase_deliveries", {
+      p_order: params.get("deliveryOrder"),
+      p_offset: offset,
+    });
+    if (error?.code === "P0002") return reply({ error: "Purchase order not found." }, 404);
+    if (error?.code === "PGRST202") return reply({ error: "The delivery history migration has not been applied." }, 503);
+    return error ? databaseError(error) : reply(data);
+  }
   const { data, error } = await session.rpc("workspace_operations", {
     p_from: params.get("from"),
     p_to: params.get("to"),

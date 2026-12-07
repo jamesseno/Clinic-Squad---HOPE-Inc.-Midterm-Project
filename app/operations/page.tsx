@@ -6,6 +6,7 @@ import ModuleWorkspace from "@/components/ModuleWorkspace";
 import { formatSaleTotal as formatMoney } from "@/lib/sales-display";
 import styles from "@/components/ModuleWorkspace.module.css";
 import local from "./Operations.module.css";
+import DeliveryHistory from "./DeliveryHistory";
 
 type Sale = {
   transno: string;
@@ -78,6 +79,7 @@ export default function OperationsPage() {
   const [kind, setKind] = useState<"price" | "void">("void");
   const [stockProduct, setStockProduct] = useState("");
   const [orderProduct, setOrderProduct] = useState("");
+  const [historyOrderId, setHistoryOrderId] = useState<string | null>(null);
   const pendingOrder = useRef<{ id: string; signature: string } | null>(null);
   const pendingReceipts = useRef(new Map<string, { id: string; quantity: number }>());
   const [account, setAccount] = useState("");
@@ -187,6 +189,7 @@ export default function OperationsPage() {
         && !inventory.some(item => item.prodcode === stockProduct))]
     : inventory;
   const selectedStock = stockOptions.find(product => product.prodcode === stockProduct);
+  const historyOrder = data?.purchaseOrders?.find(order => order.order_id === historyOrderId);
   const pending = data?.approvals.filter(request => request.status === "pending") ?? [];
 
   return (
@@ -317,7 +320,16 @@ export default function OperationsPage() {
                 const received = order.received_quantity ?? (order.status === "received" ? order.quantity : 0);
                 const remaining = Number((order.quantity - received).toFixed(2));
                 return <tr key={order.order_id}>
-                  <th scope="row">PO-{order.order_no}</th><td>{order.prodcode}</td><td>{order.supplier}</td>
+                  <th scope="row">
+                    PO-{order.order_no}
+                    <button id={`delivery-button-${order.order_id}`} type="button" className={`${styles.secondary} ${local.deliveryButton}`}
+                      aria-label={`View deliveries for PO-${order.order_no}`}
+                      aria-expanded={historyOrderId === order.order_id}
+                      aria-controls={historyOrderId === order.order_id ? "purchase-delivery-history" : undefined}
+                      onClick={() => setHistoryOrderId(previous => previous === order.order_id ? null : order.order_id)}>
+                      View deliveries
+                    </button>
+                  </th><td>{order.prodcode}</td><td>{order.supplier}</td>
                   <td>{order.quantity}</td><td>{received}</td><td>{order.status === "cancelled" ? "—" : remaining}</td>
                   <td>{order.status === "ordered" && received > 0 ? "Partially received" :
                     { ordered: "Ordered", received: "Received", cancelled: "Cancelled" }[order.status]}</td>
@@ -337,6 +349,16 @@ export default function OperationsPage() {
                 </tr>;
               })}</tbody>
             </table></div> : <p className={styles.empty}>No matching purchase orders.</p>}
+            {historyOrder && <DeliveryHistory
+              key={`${historyOrder.order_id}:${historyOrder.received_quantity}`}
+              orderId={historyOrder.order_id}
+              orderNo={historyOrder.order_no}
+              onClose={() => {
+                setHistoryOrderId(null);
+                document.getElementById(`delivery-button-${historyOrder.order_id}`)?.focus();
+              }}
+              receivedQuantity={historyOrder.received_quantity ?? (historyOrder.status === "received" ? historyOrder.quantity : 0)}
+            />}
             {data.purchaseOrders.length === 100 && <p className={styles.notice}>Showing up to 100 orders. Search by order number, product code, or supplier.</p>}
           </> : <p className={styles.notice}>Purchase orders are unavailable.</p>}
         </section>}
