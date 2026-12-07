@@ -174,7 +174,24 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <p className={styles.operationsLink}><Link href="/operations">Operations</Link></p>
+          {isManager ? (
+            <section className={`${styles.modulesCard} ${styles.operationsCard}`} aria-labelledby="manager-operations-title">
+              <div className={styles.cardHeading}><h2 id="manager-operations-title">Operations</h2></div>
+              <div className={styles.moduleGrid}>
+                <Link className={styles.moduleTile} href="/operations#operations-purchase-orders">
+                  <span className={styles.moduleIcon} aria-hidden="true">PO</span>
+                  <span><strong>Purchase Orders &amp; Deliveries</strong><small>Record orders, receive stock in parts, and view delivery history.</small></span>
+                  <span aria-hidden="true">→</span>
+                </Link>
+                <Link className={styles.moduleTile} href="/operations#operations-inventory">
+                  <span className={styles.moduleIcon} aria-hidden="true">IN</span>
+                  <span><strong>Inventory &amp; Low Stock</strong><small>Check balances and find products to reorder.</small></span>
+                  <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+              <Link className={styles.allOperationsLink} href="/operations">Open all Operations tools</Link>
+            </section>
+          ) : <p className={styles.operationsLink}><Link href="/operations">Operations</Link></p>}
 
           <section className={styles.summary} aria-label="Workspace summary">
             <article className={styles.summaryCard}>

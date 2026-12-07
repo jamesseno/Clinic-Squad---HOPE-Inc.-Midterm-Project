@@ -44,6 +44,7 @@ type Snapshot = {
   inventory?: Stock[];
   lowStock?: { count: number; products: Stock[] } | null;
   purchaseOrders?: PurchaseOrder[] | null;
+  purchaseOrdersError?: string | null;
   movements?: { movement_id: number; prodcode: string; kind: string; quantity: number; note: string }[];
   accounts?: { id: string; empno: string | null; first_name: string; last_name: string }[];
   pendingAccounts?: number;
@@ -63,6 +64,25 @@ function downloadCsv(name: string, headings: string[], rows: (string | number | 
   link.download = name + ".csv";
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function OperationsNavigation({ data }: { data: Snapshot }) {
+  useEffect(() => {
+    // The workspace and its data load after the initial page navigation.
+    const anchor = window.location.hash.slice(1);
+    if (anchor.startsWith("operations-")) document.getElementById(anchor)?.scrollIntoView();
+  }, []);
+
+  return (
+    <nav className={`${styles.toolbar} ${local.sectionLinks}`} aria-label="Operations sections">
+      <a className={styles.secondary} href="#operations-alerts">Notifications</a>
+      {data.totals && <a className={styles.secondary} href="#operations-sales">Sales and collections</a>}
+      {data.inventory && <a className={styles.secondary} href="#operations-inventory">Inventory</a>}
+      {(data.canStock || data.manager) && <a className={styles.secondary} href="#operations-purchase-orders">Purchase Orders &amp; Deliveries</a>}
+      <a className={styles.secondary} href="#operations-approvals">Approvals</a>
+      {data.manager && <a className={styles.secondary} href="#operations-offboarding">Offboarding</a>}
+    </nav>
+  );
 }
 
 export default function OperationsPage() {
@@ -197,6 +217,7 @@ export default function OperationsPage() {
       <div className={styles.heading}>
         <div><h1>Operations</h1><p>Track collections, inventory, approvals and employee offboarding.</p></div>
       </div>
+      {data && <OperationsNavigation data={data} />}
       <form className={`${styles.form} ${local.filters}`} onSubmit={applyFilters}>
         <label className={styles.field}>Sales and payment dates from<input name="from" type="date" defaultValue={filters.from} required /></label>
         <label className={styles.field}>To<input name="to" type="date" defaultValue={filters.to} required /></label>
@@ -298,10 +319,10 @@ export default function OperationsPage() {
           </table></div>}
         </section>}
 
-        {data.canStock && <section className={styles.card} aria-labelledby="operations-purchase-orders">
-          <div className={styles.cardHeading}><h2 id="operations-purchase-orders">Purchase orders</h2></div>
+        {(data.canStock || data.manager) && <section className={styles.card} aria-labelledby="operations-purchase-orders">
+          <div className={styles.cardHeading}><h2 id="operations-purchase-orders">Purchase Orders &amp; Deliveries</h2></div>
           {data.purchaseOrders ? <>
-            <p className={styles.notice}>Record one product per order. Enter the quantity that arrived for each delivery to add it to stock.</p>
+            <p className={styles.notice}>Record one product per order. Enter the quantity that arrived for each delivery to add it to stock. To see past receipts, click View deliveries below an order number.</p>
             <form className={styles.form} onSubmit={createPurchaseOrder}>
               <label className={styles.field}>Product code<input name="reference" maxLength={6} value={orderProduct}
                 onChange={event => setOrderProduct(event.target.value)} required /></label>
@@ -348,7 +369,10 @@ export default function OperationsPage() {
                   </div>}</td>
                 </tr>;
               })}</tbody>
-            </table></div> : <p className={styles.empty}>No matching purchase orders.</p>}
+            </table></div> : <p className={styles.empty}>
+              {filters.search.trim() ? "No orders match your search. Clear the search and apply the filters to see all orders."
+                : "No purchase orders yet. Record an order here or start one from a low-stock product."}
+            </p>}
             {historyOrder && <DeliveryHistory
               key={`${historyOrder.order_id}:${historyOrder.received_quantity}`}
               orderId={historyOrder.order_id}
@@ -360,7 +384,10 @@ export default function OperationsPage() {
               receivedQuantity={historyOrder.received_quantity ?? (historyOrder.status === "received" ? historyOrder.quantity : 0)}
             />}
             {data.purchaseOrders.length === 100 && <p className={styles.notice}>Showing up to 100 orders. Search by order number, product code, or supplier.</p>}
-          </> : <p className={styles.notice}>Purchase orders are unavailable.</p>}
+          </> : <p className={styles.notice}>
+            {!data.canStock ? "This account needs Edit Product access to use Purchase Orders and view deliveries."
+              : data.purchaseOrdersError ?? "Purchase orders are unavailable. Refresh the page to try again."}
+          </p>}
         </section>}
 
         <section className={styles.card} aria-labelledby="operations-approvals">

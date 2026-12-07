@@ -63,3 +63,12 @@
 .deliveryHistory h3 {
   font-weight: 700;
 }
+
+.sectionLinks {
+  padding-inline: 0;
+}
+
+.sectionLinks a {
+  text-align: center;
+  white-space: normal;
+}
