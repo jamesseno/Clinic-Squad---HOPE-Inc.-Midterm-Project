@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
+import styles from "@/components/ModuleWorkspace.module.css";
 
 interface Department { deptcode: string; deptname: string; is_deleted?: boolean; stamp?: string | null; }
 
@@ -72,47 +73,93 @@ export default function DepartmentsPage() {
 
   const page = (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+      <div className={styles.heading}>
         <h1>Departments</h1>
-        {permissions?.add && <button onClick={() => { setEditing(null); setForm({ deptcode: "", deptname: "" }); setFormError(null); setFormOpen(true); }}>Add Department</button>}
+        {permissions?.add && <button className={styles.primary} type="button" onClick={() => { setEditing(null); setForm({ deptcode: "", deptname: "" }); setFormError(null); setFormOpen(true); }}>Add Department</button>}
       </div>
-      {notice && <p style={{ color: "light-dark(green, var(--workspace-success-text))" }}>{notice}</p>}
-      {error && <p style={{ color: "light-dark(red, var(--workspace-danger-text))" }}>{error}</p>}
-      <div style={{ marginBottom: 12 }}>
-        <input placeholder="Search..." value={query} onChange={(e) => setQuery(e.target.value)} />
-        {permissions?.canViewDeleted && <label style={{ marginLeft: 12 }}><input type="checkbox" checked={includeDeleted} onChange={(e) => setIncludeDeleted(e.target.checked)} /> Show deleted</label>}
-      </div>
-      {loading ? <p>Loading...</p> : (
-        <div style={{ overflowX: "auto" }}>
-          <table border={1} cellPadding={6}>
-            <thead><tr><th>Code</th><th>Name</th>{permissions?.showMetadata && <><th>Status</th><th>Stamp</th></>}<th>Actions</th></tr></thead>
-            <tbody>
-              {departments.map((d) => (
-                <tr key={d.deptcode} style={{ opacity: d.is_deleted ? 0.5 : 1 }}>
-                  <td>{d.deptcode}</td><td>{d.deptname}</td>
-                  {permissions?.showMetadata && <><td>{d.is_deleted ? "Inactive" : "Active"}</td><td>{d.stamp ?? "—"}</td></>}
-                  <td>
-                    {!d.is_deleted && permissions?.edit && <button onClick={() => { setEditing(d.deptcode); setForm({ deptcode: d.deptcode, deptname: d.deptname }); setFormError(null); setFormOpen(true); }}>Edit</button>}
-                    {!d.is_deleted && permissions?.delete && <button onClick={() => changeStatus(d, false)} style={{ marginLeft: 4 }}>Delete</button>}
-                    {d.is_deleted && permissions?.canRestore && <button onClick={() => changeStatus(d, true)}>Restore</button>}
-                  </td>
+      <section className={styles.card} aria-label="Department records">
+        {notice && <p className={styles.notice} role="status">{notice}</p>}
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        <div className={styles.cardHeading}>
+          <h2>Department records</h2>
+        </div>
+        <div className={styles.toolbar}>
+          <label className={styles.field}>
+            Search departments
+            <input type="search" placeholder="Code or name" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          {permissions?.canViewDeleted && (
+            <label className={styles.checkLabel}>
+              <input type="checkbox" checked={includeDeleted} onChange={(e) => setIncludeDeleted(e.target.checked)} />
+              Show deleted
+            </label>
+          )}
+        </div>
+        {loading ? <p className={styles.empty} role="status">Loading departments…</p> : (
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Code</th>
+                  <th scope="col">Name</th>
+                  {permissions?.showMetadata && <><th scope="col">Status</th><th scope="col">Stamp</th></>}
+                  <th scope="col">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {departments.map((d) => (
+                  <tr key={d.deptcode} style={{ opacity: d.is_deleted ? 0.5 : 1 }}>
+                    <td>{d.deptcode}</td>
+                    <td>{d.deptname}</td>
+                    {permissions?.showMetadata && <><td>{d.is_deleted ? "Inactive" : "Active"}</td><td>{d.stamp ?? "—"}</td></>}
+                    <td>
+                      <div className={styles.actions}>
+                        {!d.is_deleted && permissions?.edit && (
+                          <button className={styles.smallButton} type="button" onClick={() => {
+                            setEditing(d.deptcode);
+                            setForm({ deptcode: d.deptcode, deptname: d.deptname });
+                            setFormError(null);
+                            setFormOpen(true);
+                          }}>Edit</button>
+                        )}
+                        {!d.is_deleted && permissions?.delete && (
+                          <button className={styles.danger} type="button" onClick={() => changeStatus(d, false)}>Delete</button>
+                        )}
+                        {d.is_deleted && permissions?.canRestore && (
+                          <button className={styles.smallButton} type="button" onClick={() => changeStatus(d, true)}>Restore</button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
       {formOpen && (
-        <div style={{ marginTop: 16, padding: 12, border: "1px solid light-dark(#ccc, var(--line))" }}>
-          <h3>{editing ? "Edit Department" : "Add Department"}</h3>
-          {formError && <p style={{ color: "light-dark(red, var(--workspace-danger-text))" }}>{formError}</p>}
-          <form onSubmit={save}>
-            {!editing && <div><label>Code: <input value={form.deptcode} onChange={(e) => setForm({ ...form, deptcode: e.target.value })} required maxLength={3} /></label></div>}
-            <div><label>Name: <input value={form.deptname} onChange={(e) => setForm({ ...form, deptname: e.target.value })} required maxLength={20} /></label></div>
-            <button type="submit" disabled={saving}>{saving ? "Saving..." : "Save"}</button>
-            <button type="button" onClick={() => setFormOpen(false)} style={{ marginLeft: 8 }}>Cancel</button>
+        <section className={styles.card} aria-labelledby="department-form-heading">
+          <div className={styles.cardHeading}>
+            <h2 id="department-form-heading">{editing ? "Edit Department" : "Add Department"}</h2>
+          </div>
+          {formError && <p className={styles.error} role="alert">{formError}</p>}
+          <form className={styles.form} onSubmit={save}>
+            {!editing && (
+              <label className={styles.field}>
+                Department code
+                <input value={form.deptcode} onChange={(e) => setForm({ ...form, deptcode: e.target.value })} required maxLength={3} />
+              </label>
+            )}
+            <label className={styles.field}>
+              Department name
+              <input value={form.deptname} onChange={(e) => setForm({ ...form, deptname: e.target.value })} required maxLength={20} />
+            </label>
+            <div className={styles.formActions}>
+              <button className={styles.secondary} type="button" onClick={() => setFormOpen(false)}>Cancel</button>
+              <button className={styles.primary} type="submit" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
+            </div>
           </form>
-        </div>
+        </section>
       )}
     </div>
   );

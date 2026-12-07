@@ -2,6 +2,12 @@
 @import "../UI/UX/style.css";
 
 :root {
+  --form-gap: 16px;
+  --field-gap: 8px;
+  --control-height: 44px;
+  --control-font-size: 0.9375rem;
+  --field-label-size: 0.8125rem;
+  --panel-padding: clamp(16px, 3vw, 24px);
   --workspace-raised: #352e39;
   --workspace-accent-border: #605064;
   --workspace-danger-text: #f5acb4;
@@ -13,4 +19,10 @@
   --workspace-warning-text: #ebcb92;
   --workspace-warning-bg: #41362a;
   --workspace-warning-border: #76613e;
+}
+
+@media (max-width: 600px) {
+  :root {
+    --control-font-size: 1rem;
+  }
 }

@@ -86,8 +86,8 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(110px, 1fr)) auto;
   align-items: end;
-  gap: 12px;
-  padding: 0 22px 20px;
+  gap: var(--form-gap);
+  padding: 0 var(--panel-padding) 22px;
 }
 
 .filterForm input,

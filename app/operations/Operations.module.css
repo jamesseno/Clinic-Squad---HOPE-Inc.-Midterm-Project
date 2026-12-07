@@ -42,12 +42,12 @@
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--form-gap);
 }
 
 .receiptForm label {
-  min-width: 125px;
-  max-width: 150px;
+  min-width: min(100%, 150px);
+  max-width: 220px;
 }
 
 .deliveryButton {

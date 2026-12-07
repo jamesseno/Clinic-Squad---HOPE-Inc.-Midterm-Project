@@ -36,8 +36,8 @@
   display: grid;
   grid-template-columns: minmax(220px, 1.5fr) minmax(140px, 0.7fr) minmax(150px, 0.8fr) auto;
   align-items: end;
-  gap: 12px;
-  padding: 0 22px 20px;
+  gap: var(--form-gap);
+  padding: 0 var(--panel-padding) 22px;
 }
 
 .withoutPrice {
@@ -272,8 +272,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
   align-items: end;
-  gap: 12px;
-  padding: 0 22px 20px;
+  gap: var(--form-gap);
+  padding: 0 var(--panel-padding) 22px;
 }
 
 .paymentForm label {

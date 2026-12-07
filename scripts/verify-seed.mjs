@@ -101,6 +101,10 @@ check(
   "Admin must receive all Customer, Product, and Price rights.",
 );
 check(
+  /WHERE r\.role_code = 'admin'\s+AND \(\s+m\.module_code IN \('customer', 'product'\)\s+OR \(m\.module_code = 'sales' AND rc\.right_code = 'view_sale_detail'\)/.test(seed),
+  "Admin must receive View Sale Detail for Sales list access.",
+);
+check(
   !/r\.role_code = 'user'\s+AND rc\.right_code/.test(seed),
   "Do not seed an invented User module-right matrix; rights are assigned per user.",
 );
@@ -129,6 +133,6 @@ console.table([
   { check: "Reports rights", expected: 7, actual: rightsByModule.get("reports").length },
   { check: "Total rights", expected: 40, actual: totalRights },
   { check: "Superadmin grants", expected: 40, actual: totalRights },
-  { check: "Admin grants", expected: 9, actual: 9 },
+  { check: "Admin grants", expected: 10, actual: 10 },
   { check: "User grants", expected: 0, actual: 0 },
 ]);
