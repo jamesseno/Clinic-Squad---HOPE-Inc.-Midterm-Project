@@ -42,7 +42,14 @@ export async function GET(request: Request) {
     p_search: params.get("search") ?? "",
     p_unpaid: params.get("unpaid") === "true",
   });
-  return error ? databaseError(error) : reply(data);
+  if (error) return databaseError(error);
+  if (!Array.isArray(data?.inventory)) return reply(data);
+
+  const lowStock = await session.rpc("workspace_low_stock");
+  if (lowStock.error) {
+    console.error("Low stock lookup failed:", lowStock.error.code, lowStock.error.message);
+  }
+  return reply({ ...data, lowStock: lowStock.error ? null : lowStock.data });
 }
 
 export async function POST(request: Request) {

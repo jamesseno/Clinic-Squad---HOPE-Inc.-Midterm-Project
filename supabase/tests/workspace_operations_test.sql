@@ -37,6 +37,11 @@ BEGIN
         RAISE EXCEPTION 'Standard account received data outside its rights';
     END IF;
     BEGIN
+        PERFORM public.workspace_low_stock();
+        RAISE EXCEPTION 'Unauthorized low-stock read succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
         PERFORM public.record_inventory_movement('OP0001','received',5,2,'Test');
         RAISE EXCEPTION 'Unauthorized movement succeeded';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
@@ -59,16 +64,30 @@ BEGIN
        OR (v->>'pendingAccounts')::integer < 1 THEN
         RAISE EXCEPTION 'Inventory or approval notifications are wrong: %', v;
     END IF;
+    v := public.workspace_low_stock();
+    IF (v->>'count')::integer <> 1
+       OR v->'products'->0->>'prodcode' IS DISTINCT FROM 'OP0001' THEN
+        RAISE EXCEPTION 'Product at its reorder level was not reported: %', v;
+    END IF;
     BEGIN
         PERFORM public.record_inventory_movement('OP0001','adjustment',-3,2,'Negative adjustment');
         RAISE EXCEPTION 'Negative stock succeeded';
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
+    v := public.workspace_operations('2026-01-01','2026-01-31','OP0001',false);
     BEGIN
         PERFORM public.review_workspace_approval((v->'approvals'->0->>'request_id')::uuid,true);
         RAISE EXCEPTION 'Self-approval succeeded';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
+END;
+$$;
+SELECT public.record_inventory_movement('OP0001','received',1,2,'Restock');
+DO $$
+BEGIN
+    IF (public.workspace_low_stock()->>'count')::integer <> 0 THEN
+        RAISE EXCEPTION 'Restocked product should no longer appear in low-stock alerts';
+    END IF;
 END;
 $$;
 SELECT public.offboard_employee_account('0ff1ce00-0000-4000-8000-000000000003', (now() AT TIME ZONE 'Asia/Manila')::date, 'D9201');
