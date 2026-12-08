@@ -6,17 +6,22 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import styles from "./ModuleWorkspace.module.css";
 import ThemeSwitch from "./ThemeSwitch";
 import WorkspaceNavIcon from "./WorkspaceNavIcon";
+import WorkspaceBrand from "@/components/WorkspaceBrand";
+import type { WorkspaceBranding } from "@/lib/workspace-branding";
 import { getWorkspaceModuleHref, type WorkspaceModule } from "@/lib/workspace-navigation";
 
 interface WorkspaceData {
   user: { firstName: string; lastName: string; email: string };
   role: "superadmin" | "admin" | "user";
   modules: WorkspaceModule[];
+  branding?: WorkspaceBranding;
 }
 
 interface ModuleWorkspaceProps {
   section: string;
   children: ReactNode;
+  branding?: WorkspaceBranding;
+  superadminOnly?: boolean;
 }
 
 function initials(name: string) {
@@ -28,7 +33,7 @@ function initials(name: string) {
     .join("");
 }
 
-export default function ModuleWorkspace({ section, children }: ModuleWorkspaceProps) {
+export default function ModuleWorkspace({ section, children, branding, superadminOnly }: ModuleWorkspaceProps) {
   const router = useRouter();
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,10 +77,7 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
   return (
       <div className={styles.page} data-workspace-shell>
         <aside className={styles.sidebar} aria-label="Workspace sidebar" data-workspace-sidebar>
-        <Link className={styles.brand} href="/dashboard" aria-label="Hope dashboard">
-          <span className={styles.brandMark} aria-hidden="true">H</span>
-          <span>hope.</span>
-        </Link>
+        <WorkspaceBrand className={styles.brand} markClassName={styles.brandMark} branding={branding ?? data.branding} />
         <nav className={styles.nav} aria-label="Workspace navigation">
           <p className={styles.navLabel}>WORKSPACE</p>
           <Link className={styles.navLink} href="/dashboard">
@@ -138,6 +140,16 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
                 <WorkspaceNavIcon className={styles.navIcon} code="users" />
                 User management
               </Link>
+              {data.role === "superadmin" && (
+                <Link
+                    className={`${styles.navLink} ${section === "System Settings" ? styles.navLinkActive : ""}`}
+                    href="/settings"
+                    aria-current={section === "System Settings" ? "page" : undefined}
+                  >
+                  <WorkspaceNavIcon className={styles.navIcon} code="settings" />
+                  System Settings
+                </Link>
+              )}
             </>
           )}
         </nav>
@@ -172,7 +184,9 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
               ))}
             </nav>
           )}
-          {children}
+          {superadminOnly && data.role !== "superadmin"
+            ? <p className={styles.error} role="alert">System Settings requires a Superadmin account.</p>
+            : children}
         </main>
       </div>
     </div>
