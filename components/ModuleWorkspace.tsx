@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import styles from "./ModuleWorkspace.module.css";
 import ThemeSwitch from "./ThemeSwitch";
+import WorkspaceNavIcon from "./WorkspaceNavIcon";
 import { getWorkspaceModuleHref, type WorkspaceModule } from "@/lib/workspace-navigation";
 
 interface WorkspaceData {
@@ -25,10 +26,6 @@ function initials(name: string) {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join("");
-}
-
-function moduleInitials(code: string) {
-  return code.split("_").map((part) => part[0]?.toUpperCase()).join("").slice(0, 2);
 }
 
 export default function ModuleWorkspace({ section, children }: ModuleWorkspaceProps) {
@@ -82,11 +79,11 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
         <nav className={styles.nav} aria-label="Workspace navigation">
           <p className={styles.navLabel}>WORKSPACE</p>
           <Link className={styles.navLink} href="/dashboard">
-            <span className={styles.navIcon} aria-hidden="true">OV</span>
+            <WorkspaceNavIcon className={styles.navIcon} code="overview" />
             Overview
           </Link>
           <Link className={`${styles.navLink} ${section === "Operations" ? styles.navLinkActive : ""}`} aria-current={section === "Operations" ? "page" : undefined} href="/operations">
-            <span className={styles.navIcon} aria-hidden="true">OP</span>
+            <WorkspaceNavIcon className={styles.navIcon} code="operations" />
             Operations
           </Link>
           {data.modules.map((module) => {
@@ -98,7 +95,7 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
                 key={module.id}
                 aria-current={section === module.name ? "page" : undefined}
               >
-                <span className={styles.navIcon} aria-hidden="true">{moduleInitials(module.code)}</span>
+                <WorkspaceNavIcon className={styles.navIcon} code={module.code} />
                 {module.name}
               </Link>
             ) : null;
@@ -111,7 +108,7 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
                 href="/audit"
                 aria-current={section === "Audit" ? "page" : undefined}
               >
-                <span className={styles.navIcon} aria-hidden="true">AU</span>
+                <WorkspaceNavIcon className={styles.navIcon} code="audit" />
                 Audit history
               </Link>
             </>
@@ -125,7 +122,7 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
                 key={route.code}
                 aria-current={section === route.name ? "page" : undefined}
               >
-                <span className={styles.navIcon} aria-hidden="true">{moduleInitials(route.name)}</span>
+                <WorkspaceNavIcon className={styles.navIcon} code={route.code} />
                 {route.name}
               </Link>
             ))}
@@ -138,7 +135,7 @@ export default function ModuleWorkspace({ section, children }: ModuleWorkspacePr
                 href="/users"
                 aria-current={section === "User management" ? "page" : undefined}
               >
-                <span className={styles.navIcon} aria-hidden="true">US</span>
+                <WorkspaceNavIcon className={styles.navIcon} code="users" />
                 User management
               </Link>
             </>
