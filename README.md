@@ -96,7 +96,7 @@ Three roles ship by default:
 | Role | Default rights |
 | --- | --- |
 | `superadmin` | All 40 rights across all five modules |
-| `admin` | All nine Customer, Product, and Price rights plus View Sale Detail |
+| `admin` | All nine Customer, Product, and Price rights plus View Sale Detail and Employee management |
 | `user` | No module rights until an administrator grants them |
 
 Rights are stored in `rights_catalog` (40 codes: the 36 guide rights plus four S4 Payment rights across Customer, Product, Human Resources, Sales, and Reports), granted to roles through `role_permission`, and granted to individual users through `user_permission`. Effective access is the union of both, so an administrator can extend a user's access without changing their role. The Rights dialog at `/users` manages the per-user grants and records every change in `audit_log`.

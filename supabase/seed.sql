@@ -1,7 +1,7 @@
 INSERT INTO public.app_role (role_code, role_name, description)
 VALUES
     ('superadmin', 'Superadmin', 'Full access to all modules and actions.'),
-    ('admin', 'Admin', 'Manages users, customers, products, and prices and can view sales.'),
+    ('admin', 'Admin', 'Manages users, customers, products, prices, and employees and can view sales.'),
     ('user', 'User', 'Standard account; module rights are granted per user.')
 ON CONFLICT (role_code) DO UPDATE
 SET role_name = EXCLUDED.role_name,
@@ -99,7 +99,7 @@ SET right_name = EXCLUDED.right_name,
     display_order = EXCLUDED.display_order,
     is_active = EXCLUDED.is_active;
 
--- Admin defaults include Customer, Product, and Price actions plus Sales viewing.
+-- Admin defaults include Customer, Product, Price, and Employee actions plus Sales viewing.
 -- The seed keeps individual grants in user_permission.
 DELETE FROM public.role_permission AS rp
 USING public.app_role AS r
@@ -115,7 +115,8 @@ WHERE rp.role_id = r.role_id
   AND rc.module_id = m.module_id
   AND r.role_code = 'admin'
   AND m.module_code NOT IN ('customer', 'product')
-  AND NOT (m.module_code = 'sales' AND rc.right_code = 'view_sale_detail');
+  AND NOT (m.module_code = 'sales' AND rc.right_code = 'view_sale_detail')
+  AND NOT (m.module_code = 'human_resources' AND rc.right_code IN ('add_employee', 'edit_employee', 'delete_employee'));
 
 INSERT INTO public.role_permission (role_id, right_id)
 SELECT r.role_id, rc.right_id
@@ -133,6 +134,7 @@ WHERE r.role_code = 'admin'
   AND (
       m.module_code IN ('customer', 'product')
       OR (m.module_code = 'sales' AND rc.right_code = 'view_sale_detail')
+      OR (m.module_code = 'human_resources' AND rc.right_code IN ('add_employee', 'edit_employee', 'delete_employee'))
   )
 ON CONFLICT (role_id, right_id) DO NOTHING;
 

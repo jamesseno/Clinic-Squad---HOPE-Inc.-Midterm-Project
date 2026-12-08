@@ -28,6 +28,10 @@ function fail(error: string, status: number) {
 }
 
 function databaseFailure(error: { code?: string; message?: string }, operation: string) {
+  if (error.code === "42501") {
+    console.error(`Employee database access denied during ${operation}:`, error.message);
+    return fail("Employees could not load because the database is missing read permissions.", 503);
+  }
   const mapped = mapBusinessDatabaseError(error, operation);
   return fail(mapped.error, mapped.status);
 }
