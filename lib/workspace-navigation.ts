@@ -4,7 +4,7 @@ export type WorkspaceModuleRoute =
   | { code: "departments"; name: "Departments"; href: "/departments" };
 
 export interface WorkspaceModule {
-  id: number;
+  id: number | string;
   code: string;
   name: string;
   description: string | null;

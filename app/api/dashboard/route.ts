@@ -74,6 +74,7 @@ export async function GET() {
   }
 
   const roleCode = roleResult.data.role_code as "superadmin" | "admin" | "user";
+  const isManager = roleCode === "admin" || roleCode === "superadmin";
 
   const allModulesResult = await admin
     .from("module")
@@ -198,8 +199,18 @@ export async function GET() {
     hrRightCodes,
   );
 
+  // Sales already allows managers to read transactions independently of the module catalogue.
+  if (isManager && !workspaceModules.some((module) => module.code === "sales")) {
+    workspaceModules.push({
+      id: "sales",
+      code: "sales",
+      name: "Sales",
+      description: "Sales records and transactions.",
+    });
+  }
+
   let pendingApprovals: number | null = null;
-  if (roleCode === "superadmin" || roleCode === "admin") {
+  if (isManager) {
     const pendingResult = await admin
       .from("app_user")
       .select("id", { count: "exact", head: true })
