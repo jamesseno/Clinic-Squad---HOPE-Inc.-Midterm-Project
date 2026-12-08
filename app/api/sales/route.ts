@@ -52,6 +52,7 @@ function permissions(context: Sprint2ApiContext) {
     add: hasRight(context, "add_sale"),
     canOpenDetail:
       hasRight(context, "view_sale_detail")
+      || hasRight(context, "edit_sale")
       || hasRight(context, "add_sale_detail")
       || hasRight(context, "edit_sale_detail")
       || hasRight(context, "delete_sale_detail")
@@ -80,8 +81,8 @@ function isIsoDate(value: string) {
 }
 
 async function getHeaderOptions(context: Sprint2ApiContext, searchParams: URLSearchParams) {
-  if (!hasRight(context, "add_sale")) {
-    return fail("You cannot create sales.", 403);
+  if (!hasRight(context, "add_sale") && !hasRight(context, "edit_sale")) {
+    return fail("You cannot load Sales options.", 403);
   }
 
   const customerSearch = (searchParams.get("customerSearch") ?? "").trim();
