@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import styles from "./Dashboard.module.css";
 import DashboardSummary from "./DashboardSummary";
 import ThemeSwitch from "@/components/ThemeSwitch";
+import WorkspaceNavIcon from "@/components/WorkspaceNavIcon";
 import { getWorkspaceModuleHref, type WorkspaceModule } from "@/lib/workspace-navigation";
 
 interface DashboardData {
@@ -96,11 +97,11 @@ export default function DashboardPage() {
         <nav className={styles.nav} aria-label="Workspace navigation">
           <p className={styles.navLabel}>WORKSPACE</p>
           <Link className={`${styles.navLink} ${styles.navLinkActive}`} href="/dashboard" aria-current="page">
-            <span className={styles.navIcon} aria-hidden="true">OV</span>
+            <WorkspaceNavIcon className={styles.navIcon} code="overview" />
             Overview
           </Link>
           <Link className={styles.navLink} href="/operations">
-            <span className={styles.navIcon} aria-hidden="true">OP</span>
+            <WorkspaceNavIcon className={styles.navIcon} code="operations" />
             Operations
           </Link>
           {data.modules.map((module) => {
@@ -112,7 +113,7 @@ export default function DashboardPage() {
                 href={href}
                 key={module.id}
               >
-                <span className={styles.navIcon} aria-hidden="true">{moduleInitials(module.code)}</span>
+                <WorkspaceNavIcon className={styles.navIcon} code={module.code} />
                 {module.name}
               </Link>
             ) : (
@@ -122,7 +123,7 @@ export default function DashboardPage() {
                 key={module.id}
                 onClick={() => setModuleNotice(unavailableModuleMessage(module))}
               >
-                <span className={styles.navIcon} aria-hidden="true">{moduleInitials(module.code)}</span>
+                <WorkspaceNavIcon className={styles.navIcon} code={module.code} />
                 {module.name}
               </button>
             );
@@ -131,7 +132,7 @@ export default function DashboardPage() {
             <p className={styles.navLabel}>HUMAN RESOURCES</p>
             {hrRoutes.map((route) => (
               <Link className={styles.navLink} href={route.href} key={route.code}>
-                <span className={styles.navIcon} aria-hidden="true">{moduleInitials(route.name)}</span>
+                <WorkspaceNavIcon className={styles.navIcon} code={route.code} />
                 {route.name}
               </Link>
             ))}
@@ -141,7 +142,7 @@ export default function DashboardPage() {
             <>
               <p className={styles.navLabel}>ADMINISTRATION</p>
               <Link className={styles.navLink} href="/users">
-                <span className={styles.navIcon} aria-hidden="true">US</span>
+                <WorkspaceNavIcon className={styles.navIcon} code="users" />
                 User management
               </Link>
             </>

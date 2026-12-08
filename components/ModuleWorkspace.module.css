@@ -86,8 +86,6 @@
   border-radius: 5px;
   background: light-dark(#f4f1f5, var(--purple-soft));
   color: light-dark(#5b4bd8, var(--purple));
-  font-size: 9px;
-  font-weight: 800;
 }
 
 .footer {
