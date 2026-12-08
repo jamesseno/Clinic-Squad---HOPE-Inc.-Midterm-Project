@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const routePath = path.join(process.cwd(), "app/api/dashboard/route.ts");
 
-function setup({ role = "user", roleRights = [], userRights = [], employeeRightsError = false } = {}) {
+function setup({ role = "user", roleRights = [], userRights = [], employeeRightsError = false, salesModuleActive } = {}) {
   const codes = [...new Set([...roleRights, ...userRights, "add_employee", "edit_employee", "delete_employee", "view_job_history"])];
   const rightIds = new Map(codes.map((code, index) => [code, index + 1]));
   const tables = {
@@ -17,6 +17,9 @@ function setup({ role = "user", roleRights = [], userRights = [], employeeRights
     app_role: [{ role_id: 1, role_code: role }],
     module: [
       { module_id: 1, module_code: "customer", module_name: "Customers", description: "Customer module", is_active: true, display_order: 1 },
+      ...(salesModuleActive === undefined ? [] : [
+        { module_id: 4, module_code: "sales", module_name: "Sales", description: "Sales module", is_active: salesModuleActive, display_order: 4 },
+      ]),
       { module_id: 5, module_code: "human_resources", module_name: "Human Resources", description: "HR module", is_active: true, display_order: 5 },
     ],
     role_permission: roleRights.map((code) => ({ role_id: 1, right_id: rightIds.get(code) })),
@@ -99,7 +102,7 @@ test("Superadmin retains all active modules but receives no Employee link withou
   const hr = data.modules.find((module) => module.code === "human_resources");
   assert.ok(hr);
   assert.deepEqual(hr.routes, []);
-  assert.deepEqual(data.modules.map((module) => module.code), ["customer", "human_resources"]);
+  assert.deepEqual(data.modules.map((module) => module.code), ["customer", "human_resources", "sales"]);
 });
 
 test("Superadmin Employee link follows the same action-right set as the Employee API", async () => {
@@ -117,7 +120,7 @@ test("Superadmin Dashboard remains available when the Employee-right lookup fail
   } finally {
     console.error = originalError;
   }
-  assert.deepEqual(data.modules.map((module) => module.code), ["customer", "human_resources"]);
+  assert.deepEqual(data.modules.map((module) => module.code), ["customer", "human_resources", "sales"]);
   assert.deepEqual(data.modules.find((module) => module.code === "human_resources").routes, []);
 });
 
@@ -131,4 +134,23 @@ test("non-Superadmin HR module remains visible while only Employee action rights
   const hr = otherHRRight.modules.find((module) => module.code === "human_resources");
   assert.ok(hr);
   assert.deepEqual(hr.routes, []);
+});
+
+test("both manager roles have one Sales link even when the catalogue row is missing or inactive", async () => {
+  for (const role of ["admin", "superadmin"]) {
+    for (const salesModuleActive of [undefined, false, true]) {
+      const data = await dashboard({ role, salesModuleActive });
+      const sales = data.modules.filter((module) => module.code === "sales");
+      assert.equal(sales.length, 1);
+      assert.equal(sales[0].name, "Sales");
+      assert.equal(sales[0].id, salesModuleActive ? 4 : "sales");
+    }
+  }
+});
+
+test("regular users without a Sales grant do not get the Sales link", async () => {
+  for (const salesModuleActive of [undefined, false, true]) {
+    const data = await dashboard({ salesModuleActive });
+    assert.equal(data.modules.some((module) => module.code === "sales"), false);
+  }
 });
