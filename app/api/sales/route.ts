@@ -45,14 +45,18 @@ function fail(error: string, status: number, fieldErrors?: Record<string, string
 }
 
 function permissions(context: Sprint2ApiContext) {
-  const canManageLifecycle = ["admin", "superadmin"].includes(context.access.roleCode)
+  const editHeader = hasRight(context, "edit_sale");
+  const manager = ["admin", "superadmin"].includes(context.access.roleCode);
+  const canManageLifecycle = manager
     && hasRight(context, "delete_sale")
     && hasRight(context, "view_sale_detail");
   return {
     add: hasRight(context, "add_sale"),
+    ...(editHeader ? { editHeader } : {}),
+    ...(manager && !editHeader ? { editHeaderNeedsGrant: true } : {}),
     canOpenDetail:
       hasRight(context, "view_sale_detail")
-      || hasRight(context, "edit_sale")
+      || editHeader
       || hasRight(context, "add_sale_detail")
       || hasRight(context, "edit_sale_detail")
       || hasRight(context, "delete_sale_detail")

@@ -90,7 +90,7 @@ function employeeLabel(sale: SaleHeader) {
   return sale.empno && name !== sale.empno ? `${sale.empno} — ${name}` : name;
 }
 
-export default function SalesDetailClient({ transno }: { transno: string }) {
+export default function SalesDetailClient({ transno, openHeaderEditor }: { transno: string; openHeaderEditor: boolean }) {
   const router = useRouter();
   const [sale, setSale] = useState<SaleHeader | null>(null);
   const [lines, setLines] = useState<SaleDetailLine[]>([]);
@@ -112,7 +112,7 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [editingHeader, setEditingHeader] = useState(false);
+  const [editingHeader, setEditingHeader] = useState(openHeaderEditor);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 

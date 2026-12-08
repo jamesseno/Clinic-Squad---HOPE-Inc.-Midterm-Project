@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import styles from "@/components/ModuleWorkspace.module.css";
 
@@ -33,6 +33,11 @@ export default function SaleHeaderEditor({ transno, sale, onCancel, onSaved }: {
   const [optionError, setOptionError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    formRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -88,7 +93,7 @@ export default function SaleHeaderEditor({ transno, sale, onCancel, onSaved }: {
       <div className={styles.cardHeading}><p>Changing the date recalculates line prices and the sale total.</p></div>
       {optionError && <p className={styles.error} role="alert">{optionError}</p>}
       {saveError && <p className={styles.error} role="alert">{saveError}</p>}
-      <form className={styles.form} aria-label="Edit sale header" onSubmit={save}>
+      <form ref={formRef} className={styles.form} aria-label="Edit sale header" tabIndex={-1} onSubmit={save}>
         <label className={styles.field}>Sale date
           <input type="date" required value={salesdate} disabled={saving} onChange={(event) => setSalesdate(event.target.value)} />
         </label>

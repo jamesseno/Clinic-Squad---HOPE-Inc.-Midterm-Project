@@ -457,3 +457,21 @@ test("a payment-only account can open a known sale without reading the Sales lis
   assert.deepEqual(operator.calls.rpc, []);
   assert.deepEqual(operator.calls.from, []);
 });
+
+test("Sales list reports Edit Sale access and flags missing manager grants", async () => {
+  for (const role of ["admin", "superadmin", "user"] as const) {
+    for (const editHeader of [false, true]) {
+      const rights = editHeader ? ["view_sale_detail", "edit_sale"] : ["view_sale_detail"];
+      const { context } = makeContext(rights, { sales_list_page: { data: [], error: null } }, {}, role);
+      setApiContext(context);
+
+      const response = await GET(new Request("http://localhost/api/sales"));
+      assert.equal(response.status, 200);
+      const body = await response.json() as {
+        permissions: { editHeader?: boolean; editHeaderNeedsGrant?: boolean };
+      };
+      assert.equal(body.permissions.editHeader, editHeader ? true : undefined);
+      assert.equal(body.permissions.editHeaderNeedsGrant, !editHeader && role !== "user" ? true : undefined);
+    }
+  }
+});
