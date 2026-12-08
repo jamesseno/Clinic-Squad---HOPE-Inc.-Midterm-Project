@@ -20,6 +20,8 @@ interface Sale {
 
 interface SalesPermissions {
   add: boolean;
+  editHeader?: boolean;
+  editHeaderNeedsGrant?: boolean;
   canOpenDetail: boolean;
   canManageLifecycle: boolean;
 }
@@ -267,6 +269,9 @@ export default function SalesPage() {
 
         {lifecycleNotice && <p className={styles.empty} role="status">{lifecycleNotice}</p>}
         {error && <p className={styles.error} role="alert">{error}</p>}
+        {!error && permissions?.editHeaderNeedsGrant && (
+          <p className={styles.empty} role="status">This account can view sales. Apply the Supabase Sales access migration to enable editing.</p>
+        )}
         {!loading && !canViewList && (
           <p className={styles.empty}>
             {permissions?.canOpenDetail
@@ -330,6 +335,15 @@ export default function SalesPage() {
                             aria-label={`Open Sale Detail for ${sale.transno}`}
                           >
                             <strong>{sale.transno}</strong>
+                          </Link>
+                        )}
+                        {!sale.is_deleted && permissions?.editHeader && (
+                          <Link
+                            className={`${detailStyles.transactionLink} ${detailStyles.editTransactionLink}`}
+                            href={`/sales/${encodeURIComponent(sale.transno)}?edit=header`}
+                            aria-label={`Edit sale ${sale.transno}`}
+                          >
+                            Edit sale
                           </Link>
                         )}
                       </td>

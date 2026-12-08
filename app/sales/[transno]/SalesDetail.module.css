@@ -176,6 +176,13 @@
   text-underline-offset: 3px;
 }
 
+.editTransactionLink {
+  display: block;
+  width: fit-content;
+  margin-top: 6px;
+  white-space: nowrap;
+}
+
 @media (max-width: 900px) {
   .lineForm {
     grid-template-columns: minmax(0, 1fr) minmax(140px, 0.5fr);
