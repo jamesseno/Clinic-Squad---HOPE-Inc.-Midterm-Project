@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import shared from "@/components/ModuleWorkspace.module.css";
 import { formatSaleTotal } from "@/lib/sales-display";
 import styles from "./SalesDetail.module.css";
+import SaleRecordHistory from "./SaleRecordHistory";
 
 export interface SalePaymentPermissions {
   view: boolean;
   add: boolean;
+  history?: boolean;
 }
 
 type Money = number | string | null;
@@ -164,9 +166,9 @@ export default function SalePayments({
                     <tbody>
                       {balance.payments.map((payment) => (
                         <tr key={payment.orno}>
-                          <td>{payment.orno}</td>
-                          <td>{payment.paydate ?? "—"}</td>
-                          <td>{paymentAmount(payment.amount)}</td>
+                          <td data-label="Official receipt">{payment.orno}</td>
+                          <td data-label="Date">{payment.paydate ?? "—"}</td>
+                          <td data-label="Amount">{paymentAmount(payment.amount)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -176,6 +178,13 @@ export default function SalePayments({
             </>
           )}
         </>
+      )}
+
+      {permissions.history && (
+        <SaleRecordHistory
+          transno={transno} kind="payments" revision={saleRevision + balanceRevision}
+          onChanged={() => setBalanceRevision((current) => current + 1)}
+        />
       )}
 
       {notice && <p className={`${styles.paymentFeedback} ${shared.notice}`} role="status">{notice}</p>}

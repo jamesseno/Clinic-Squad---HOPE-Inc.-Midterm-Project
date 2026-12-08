@@ -99,7 +99,7 @@ SET right_name = EXCLUDED.right_name,
     display_order = EXCLUDED.display_order,
     is_active = EXCLUDED.is_active;
 
--- Admin defaults include Customer, Product, Price, and Employee actions plus Sales viewing and header editing.
+-- Admin defaults include Customer, Product, Price, and Employee actions plus Sales and payment actions.
 -- The seed keeps individual grants in user_permission.
 DELETE FROM public.role_permission AS rp
 USING public.app_role AS r
@@ -115,7 +115,7 @@ WHERE rp.role_id = r.role_id
   AND rc.module_id = m.module_id
   AND r.role_code = 'admin'
   AND m.module_code NOT IN ('customer', 'product')
-  AND NOT (m.module_code = 'sales' AND rc.right_code IN ('view_sale_detail', 'edit_sale'))
+  AND NOT (m.module_code = 'sales' AND rc.right_code <> 'edit_payment')
   AND NOT (m.module_code = 'human_resources' AND rc.right_code IN ('add_employee', 'edit_employee', 'delete_employee'));
 
 INSERT INTO public.role_permission (role_id, right_id)
@@ -133,7 +133,7 @@ JOIN public.module AS m USING (module_id)
 WHERE r.role_code = 'admin'
   AND (
       m.module_code IN ('customer', 'product')
-      OR (m.module_code = 'sales' AND rc.right_code IN ('view_sale_detail', 'edit_sale'))
+      OR (m.module_code = 'sales' AND rc.right_code <> 'edit_payment')
       OR (m.module_code = 'human_resources' AND rc.right_code IN ('add_employee', 'edit_employee', 'delete_employee'))
   )
 ON CONFLICT (role_id, right_id) DO NOTHING;

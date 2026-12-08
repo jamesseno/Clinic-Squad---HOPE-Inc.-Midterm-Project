@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSprint2ApiContext, hasRight } from "@/lib/sprint2-api";
+import { getSprint2ApiContext, hasRight, isManager } from "@/lib/sprint2-api";
 import { validateSaleDetailInput } from "@/lib/sprint2-validation";
 import { mapSalesDetailDatabaseError } from "@/lib/sales-detail-api";
 
@@ -43,13 +43,20 @@ function mapError(error: { code?: string; message?: string }, operation: string)
 
 function currentPermissions(context: Awaited<ReturnType<typeof getSprint2ApiContext>>) {
   if (!context.ok) return null;
-  const payments = { view: hasRight(context, "view_payment"), add: hasRight(context, "add_payment") };
+  const manager = isManager(context.access);
+  const viewPayments = hasRight(context, "view_payment");
+  const payments = {
+    view: viewPayments,
+    add: hasRight(context, "add_payment"),
+    ...(manager && viewPayments ? { history: true } : {}),
+  };
   return {
     view: hasRight(context, "view_sale_detail"),
     add: hasRight(context, "add_sale_detail"),
     edit: hasRight(context, "edit_sale_detail"),
     delete: hasRight(context, "delete_sale_detail"),
     viewAmounts: hasRight(context, "view_sale_detail"),
+    ...(manager && hasRight(context, "view_sale_detail") ? { lineHistory: true } : {}),
     ...(hasRight(context, "edit_sale") ? { editHeader: true } : {}),
     ...(payments.view || payments.add ? { payments } : {}),
   };

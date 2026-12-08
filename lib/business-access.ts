@@ -159,6 +159,7 @@ export async function getBusinessAccess(
       "delete_price",
       "view_payment",
       "add_payment",
+      "delete_payment",
       "add_sale",
       "edit_sale",
       "delete_sale",

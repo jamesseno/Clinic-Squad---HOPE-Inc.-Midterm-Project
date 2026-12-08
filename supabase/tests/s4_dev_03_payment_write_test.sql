@@ -70,7 +70,7 @@ WHERE u.id IN (
     'dddddddd-0000-4000-8000-000000000097',
     'dddddddd-0000-4000-8000-000000000096'
 )
-  AND r.role_code = 'admin'
+  AND r.role_code = 'user'
 ON CONFLICT (id) DO UPDATE
 SET role_id = EXCLUDED.role_id,
     account_status = EXCLUDED.account_status,

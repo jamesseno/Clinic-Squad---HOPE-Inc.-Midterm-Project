@@ -295,3 +295,11 @@
 .paymentFeedback {
   margin: 0 22px 16px;
 }
+
+.historyTable td {
+  overflow-wrap: anywhere;
+}
+
+.historyTable tbody .inactiveRecord {
+  background: light-dark(#f6f3f7, var(--purple-soft));
+}
