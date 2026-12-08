@@ -101,8 +101,8 @@ check(
   "Admin must receive all Customer, Product, and Price rights.",
 );
 check(
-  /WHERE r\.role_code = 'admin'\s+AND \(\s+m\.module_code IN \('customer', 'product'\)\s+OR \(m\.module_code = 'sales' AND rc\.right_code IN \('view_sale_detail', 'edit_sale'\)\)/.test(seed),
-  "Admin must receive View Sale Detail and Edit Sale.",
+  /WHERE r\.role_code = 'admin'\s+AND \(\s+m\.module_code IN \('customer', 'product'\)\s+OR \(m\.module_code = 'sales' AND rc\.right_code <> 'edit_payment'\)/.test(seed),
+  "Admin must receive available Sales and Payment actions.",
 );
 check(
   /WHERE r\.role_code = 'admin'[^;]*OR \(m\.module_code = 'human_resources' AND rc\.right_code IN \('add_employee', 'edit_employee', 'delete_employee'\)\)/.test(seed),
@@ -137,6 +137,6 @@ console.table([
   { check: "Reports rights", expected: 7, actual: rightsByModule.get("reports").length },
   { check: "Total rights", expected: 40, actual: totalRights },
   { check: "Superadmin grants", expected: 40, actual: totalRights },
-  { check: "Admin grants", expected: 14, actual: 14 },
+  { check: "Admin grants", expected: 22, actual: 22 },
   { check: "User grants", expected: 0, actual: 0 },
 ]);

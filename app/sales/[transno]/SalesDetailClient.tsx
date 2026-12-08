@@ -7,6 +7,7 @@ import shared from "@/components/ModuleWorkspace.module.css";
 import { formatSaleTotal } from "@/lib/sales-display";
 import styles from "./SalesDetail.module.css";
 import SaleHeaderEditor from "./SaleHeaderEditor";
+import SaleRecordHistory from "./SaleRecordHistory";
 import SalePayments, { type SalePaymentPermissions } from "./SalePayments";
 
 type Amount = number | string | null;
@@ -42,6 +43,7 @@ interface Permissions {
   delete: boolean;
   viewAmounts: boolean;
   editHeader?: boolean;
+  lineHistory?: boolean;
   payments?: SalePaymentPermissions;
 }
 
@@ -720,6 +722,13 @@ export default function SalesDetailClient({ transno, openHeaderEditor }: { trans
                     </tbody>
                   </table>
                 </div>
+              )}
+
+              {permissions.lineHistory && (
+                <SaleRecordHistory
+                  transno={transno} kind="lines" revision={refreshKey}
+                  onChanged={() => setRefreshKey((current) => current + 1)}
+                />
               )}
 
               {canViewAmounts && (

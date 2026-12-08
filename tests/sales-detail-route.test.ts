@@ -4,6 +4,7 @@ import test from "node:test";
 
 const apiMockUrl = `data:text/javascript,${encodeURIComponent(`
 export async function getSprint2ApiContext() { return globalThis.__salesDetailContext; }
+export function isManager(access) { return access.roleCode === "admin" || access.roleCode === "superadmin"; }
 export function hasRight(context, right) { return context.access.rights.has(right); }
 export function mapBusinessDatabaseError(error) {
   return error.code === "42501"
@@ -31,6 +32,7 @@ const detailsRouteUrl = new URL("../app/api/sales/[transno]/details/route.ts", i
 const detailRouteUrl = new URL("../app/api/sales/[transno]/details/[prodcode]/route.ts", import.meta.url).href;
 const detailsRoute = await import(detailsRouteUrl).catch(() => null);
 const detailRoute = await import(detailRouteUrl).catch(() => null);
+const historyRoute = await import(new URL("../app/api/sales/[transno]/history/route.ts", import.meta.url).href);
 
 type QueryResult = {
   data: unknown[] | null;
@@ -40,11 +42,12 @@ type QueryResult = {
 function makeContext(
   rights: string[],
   result: QueryResult = { data: [{ transno: "TR020001", prodcode: "P02001" }], error: null },
+  roleCode = "user",
 ) {
   const calls: Array<{ name: string; params: unknown }> = [];
   const context = {
     ok: true,
-    access: { rights: new Set(rights) },
+    access: { roleCode, rights: new Set(rights) },
     session: {
       rpc: async (name: string, params: unknown) => {
         calls.push({ name, params });
@@ -274,4 +277,27 @@ test("Payment rights unlock only the granted payment features without revealing 
     assert.equal(addLine.status, 403);
     assert.deepEqual(calls, []);
   }
+});
+
+test("inactive sale record history and restores require both the manager role and matching rights", async () => {
+  const url = "http://localhost/api/sales/TR020001/history?kind=payments";
+  const patch = () => new Request(url, { method: "PATCH", body: JSON.stringify({ code: "OR000001", deleted: false }) });
+  const rights = ["view_payment", "delete_payment"];
+  const { calls: userCalls } = makeContext(rights);
+  assert.equal((await historyRoute.GET(new Request(url), detailsContext)).status, 403);
+  assert.equal((await historyRoute.PATCH(patch(), detailsContext)).status, 403);
+  assert.deepEqual(userCalls, []);
+
+  const { calls: readOnlyCalls } = makeContext(["view_payment"], { data: [], error: null }, "admin");
+  const list = await historyRoute.GET(new Request(url), detailsContext);
+  assert.deepEqual(await list.json(), { records: [], canChange: false });
+  assert.equal((await historyRoute.PATCH(patch(), detailsContext)).status, 403);
+  assert.deepEqual(readOnlyCalls.map(({ name }) => name), ["sale_record_history"]);
+
+  const { calls } = makeContext(rights, { data: null, error: { code: "P2011" } }, "superadmin");
+  assert.equal((await historyRoute.PATCH(patch(), detailsContext)).status, 409);
+  assert.deepEqual(calls, [{
+    name: "set_sale_record_deleted",
+    params: { p_transno: "TR020001", p_kind: "payments", p_code: "OR000001", p_deleted: false },
+  }]);
 });

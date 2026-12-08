@@ -4,6 +4,9 @@ export function mapSalesDetailDatabaseError(
   error: { code?: string; message?: string },
   operation: string,
 ) {
+  if (error.code === "P2010") {
+    return { status: 409, error: "This change would leave the sale total below recorded payments or incomplete." };
+  }
   if (error.code === "P2001") {
     return { status: 400, error: "Enter a quantity for this tracked product." };
   }
