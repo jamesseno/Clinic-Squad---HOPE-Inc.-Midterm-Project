@@ -34,10 +34,16 @@ function setup({ rights = [], role = "user", signedIn = true, blocked = false, a
     ],
   };
   const queries = [];
+  const calls = [];
 
   function client(isSession) {
     return {
       auth: { getUser: async () => ({ data: { user: signedIn ? { id: "u1", email: "user@example.com" } : null }, error: null }) },
+      async rpc(name, params) {
+        assert.equal(isSession, true);
+        calls.push({ name, params });
+        return { error: null };
+      },
       from(table) {
         let fields = null;
         let one = false;
@@ -93,7 +99,7 @@ function setup({ rights = [], role = "user", signedIn = true, blocked = false, a
     return loadedModule.exports;
   }
 
-  return { load, queries, employees };
+  return { load, queries, employees, calls };
 }
 
 async function get(fixture, query = "") {
@@ -233,4 +239,31 @@ test("Job History needs its own grant and omits archived rows and audit metadata
     { empno: "E001", jobcode: "DEV", effdate: "2023-01-01", salary: 80000, deptcode: "IT" },
   ]);
   assert.equal((await allowed.GET(request, { params: Promise.resolve({ empno: "E002" }) })).status, 404);
+});
+
+test("adding Job History requires its own right and keeps salary out of write-only responses", async () => {
+  const pathToRoute = path.join(process.cwd(), "app/api/employees/[empno]/jobs/route.ts");
+  const target = { params: Promise.resolve({ empno: "E001" }) };
+  const request = (values) => new Request("http://localhost/api/employees/E001/jobs", {
+    method: "POST",
+    body: JSON.stringify({ jobcode: "dev", effdate: "2026-12-01", salary: "100.50", deptcode: "", ...values }),
+  });
+  const viewer = setup({ rights: ["view_job_history"] });
+  assert.equal((await viewer.load(pathToRoute).POST(request(), target)).status, 403);
+  assert.deepEqual(viewer.calls, []);
+
+  const writer = setup({ rights: ["add_job_history"] });
+  const { POST } = writer.load(pathToRoute);
+  for (const values of [{ salary: "" }, { effdate: "2026-02-30" }, { salary: "1.001" }]) {
+    assert.equal((await POST(request(values), target)).status, 400);
+  }
+  const response = await POST(request(), target);
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), {
+    jobHistory: { empno: "E001", jobcode: "DEV", effdate: "2026-12-01", deptcode: null },
+  });
+  assert.deepEqual(writer.calls, [{
+    name: "add_employee_job_history",
+    params: { p_empno: "E001", p_jobcode: "DEV", p_effdate: "2026-12-01", p_salary: "100.50", p_deptcode: null },
+  }]);
 });

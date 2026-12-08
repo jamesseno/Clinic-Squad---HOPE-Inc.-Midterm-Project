@@ -138,6 +138,7 @@ export async function getBusinessAccess(
     const businessCodes = new Set<BusinessRight>([
       ...reports.map((report) => report.id),
       "view_job_history",
+      "add_job_history",
       "view_department",
       "add_department",
       "edit_department",

@@ -157,7 +157,7 @@ export default function EmployeesPage() {
             />
           )}
           {panel.type === "history" && (
-            <EmployeeHistory key={panel.employee.empno} employee={panel.employee} onClose={() => setPanel(null)} />
+            <EmployeeHistory key={panel.employee.empno} employee={panel.employee} onClose={() => setPanel(null)} onSaved={() => setRevision((current) => current + 1)} />
           )}
           {panel.type === "archive" && (
             <section className={styles.card} aria-labelledby="employee-status-action">
@@ -178,7 +178,7 @@ export default function EmployeesPage() {
           )}
         </div>
       )}
-      <section className={styles.card} aria-label="Employee list">
+      {!error && <section className={styles.card} aria-label="Employee list">
         <div className={styles.toolbar}>
           <label className={styles.field} htmlFor="employee-search">Search employees
             <input id="employee-search" className={styles.search} type="search" maxLength={100} value={query} placeholder="Employee No. or Name" onChange={(event) => setQuery(event.target.value)} />
@@ -198,7 +198,7 @@ export default function EmployeesPage() {
         {loading ? <p className={styles.empty} role="status">Loading employees…</p> : employees.length === 0 ? (
           <p className={styles.empty}>{query || gender || status !== "active" ? "No records match these filters." : "No active employees yet."}</p>
         ) : <EmployeeTable employees={employees} canViewMetadata={permissions?.canViewMetadata ?? false} renderActions={actions} />}
-      </section>
+      </section>}
     </ModuleWorkspace>
   );
 }

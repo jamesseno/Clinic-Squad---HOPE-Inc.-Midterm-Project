@@ -69,7 +69,7 @@ BEGIN
     END IF;
 
     -- Superadmin has all 40. Admin has the Customer, Product, and Price rights
-    -- plus View Sale Detail. User has no role-level module rights.
+    -- plus View Sale Detail and Employee management rights. User has no default grants.
     IF EXISTS (
         WITH expected(role_code, right_id) AS (
             SELECT 'superadmin', rc.right_id
@@ -80,6 +80,7 @@ BEGIN
             JOIN public.module AS m USING (module_id)
             WHERE m.module_code IN ('customer', 'product')
                OR (m.module_code = 'sales' AND rc.right_code = 'view_sale_detail')
+               OR (m.module_code = 'human_resources' AND rc.right_code IN ('add_employee', 'edit_employee', 'delete_employee'))
         ),
         actual AS (
             SELECT r.role_code, rp.right_id
