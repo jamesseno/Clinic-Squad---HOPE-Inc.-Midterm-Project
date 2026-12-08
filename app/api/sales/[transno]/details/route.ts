@@ -50,6 +50,7 @@ function currentPermissions(context: Awaited<ReturnType<typeof getSprint2ApiCont
     edit: hasRight(context, "edit_sale_detail"),
     delete: hasRight(context, "delete_sale_detail"),
     viewAmounts: hasRight(context, "view_sale_detail"),
+    ...(hasRight(context, "edit_sale") ? { editHeader: true } : {}),
     ...(payments.view || payments.add ? { payments } : {}),
   };
 }
@@ -106,11 +107,20 @@ export async function GET(
   }
 
   const permissions = currentPermissions(apiContext)!;
-  if (!permissions.view && !permissions.add && !permissions.edit && !permissions.delete && !permissions.payments) {
+  if (!permissions.view && !permissions.add && !permissions.edit && !permissions.delete && !permissions.payments && !permissions.editHeader) {
     return fail("You do not have Sale Detail access.", 403);
   }
   if (!permissions.view) {
-    return NextResponse.json({ sale: null, lines: [], permissions }, { headers: noStore });
+    if (!permissions.editHeader) {
+      return NextResponse.json({ sale: null, lines: [], permissions }, { headers: noStore });
+    }
+    const { data, error } = await apiContext.session.rpc("sale_header_for_edit", { p_transno: transno });
+    if (error) {
+      const mapped = mapError(error, "Sale header read");
+      return fail(mapped.error, mapped.status);
+    }
+    if (!data?.[0]) return fail("Sale not found or inactive.", 404);
+    return NextResponse.json({ sale: data[0], lines: [], permissions }, { headers: noStore });
   }
 
   const { data, error } = await apiContext.session.rpc("sales_detail_page_with_amounts", {

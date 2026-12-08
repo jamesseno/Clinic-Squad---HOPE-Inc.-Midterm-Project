@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import shared from "@/components/ModuleWorkspace.module.css";
 import { formatSaleTotal } from "@/lib/sales-display";
 import styles from "./SalesDetail.module.css";
+import SaleHeaderEditor from "./SaleHeaderEditor";
 import SalePayments, { type SalePaymentPermissions } from "./SalePayments";
 
 type Amount = number | string | null;
@@ -40,6 +41,7 @@ interface Permissions {
   edit: boolean;
   delete: boolean;
   viewAmounts: boolean;
+  editHeader?: boolean;
   payments?: SalePaymentPermissions;
 }
 
@@ -110,6 +112,7 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [editingHeader, setEditingHeader] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -348,8 +351,11 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
               <div className={shared.cardHeading}>
                 <div>
                   <h2 id="sale-summary-title">Transaction details</h2>
-                  <p>The saved header is read-only. Product prices use the Sales Date.</p>
+                  <p>Product prices use the Sales Date.</p>
                 </div>
+                {permissions?.editHeader && !editingHeader && (
+                  <button className={shared.secondary} type="button" onClick={() => setEditingHeader(true)}>Edit sale header</button>
+                )}
               </div>
               <dl className={styles.summaryGrid}>
                 <div className={styles.summaryItem}>
@@ -369,6 +375,13 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
                   <dd>{employeeLabel(sale)}</dd>
                 </div>
               </dl>
+              {editingHeader && permissions?.editHeader && (
+                <SaleHeaderEditor transno={transno} sale={sale} onCancel={() => setEditingHeader(false)} onSaved={() => {
+                  setEditingHeader(false);
+                  setNotice("Sale header updated.");
+                  setRefreshKey((value) => value + 1);
+                }} />
+              )}
             </section>
           )}
 
@@ -383,7 +396,7 @@ export default function SalesDetailClient({ transno }: { transno: string }) {
 
           {!permissions?.view && permissions && (permissions.add || permissions.edit || permissions.delete) && (
             <p className={shared.empty} role="status">
-              Sale header and saved lines are hidden because this account does not have Sale Detail viewing access.
+              Saved lines are hidden because this account does not have Sale Detail viewing access.
             </p>
           )}
 

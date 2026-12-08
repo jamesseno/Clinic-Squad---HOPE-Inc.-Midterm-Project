@@ -253,7 +253,7 @@ export function validatePaymentInput(payload: unknown): ValidationResult<Payment
   };
 }
 
-export function validateSaleHeaderInput(payload: unknown): ValidationResult<SaleHeaderInput> {
+export function validateSaleHeaderInput(payload: unknown, normalizeCodes = true): ValidationResult<SaleHeaderInput> {
   const record = getRecord(payload);
   if (!record) return failure({ form: "Invalid sale header data." });
 
@@ -267,8 +267,10 @@ export function validateSaleHeaderInput(payload: unknown): ValidationResult<Sale
 
   const fieldErrors: Record<string, string> = {};
   const salesdate = readText(record, "salesdate", 10, fieldErrors);
-  const custno = readText(record, "custno", 5, fieldErrors).toUpperCase();
-  const empno = readText(record, "empno", 5, fieldErrors).toUpperCase();
+  const customerCode = readText(record, "custno", 5, fieldErrors);
+  const employeeCode = readText(record, "empno", 5, fieldErrors);
+  const custno = normalizeCodes ? customerCode.toUpperCase() : customerCode;
+  const empno = normalizeCodes ? employeeCode.toUpperCase() : employeeCode;
 
   const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(salesdate);
   if (!dateParts || Number(dateParts[1]) === 0) {
@@ -279,10 +281,10 @@ export function validateSaleHeaderInput(payload: unknown): ValidationResult<Sale
       fieldErrors.salesdate = "Enter a valid sale date.";
     }
   }
-  if (custno && !/^[A-Z0-9_-]{1,5}$/.test(custno)) {
+  if (custno && !/^[A-Za-z0-9_-]{1,5}$/.test(custno)) {
     fieldErrors.custno = "Use up to 5 letters, numbers, hyphens, or underscores.";
   }
-  if (empno && !/^[A-Z0-9_-]{1,5}$/.test(empno)) {
+  if (empno && !/^[A-Za-z0-9_-]{1,5}$/.test(empno)) {
     fieldErrors.empno = "Use up to 5 letters, numbers, hyphens, or underscores.";
   }
   if (Object.keys(fieldErrors).length > 0) return failure(fieldErrors);
