@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import styles from "./Dashboard.module.css";
+import DashboardSummary from "./DashboardSummary";
 import ThemeSwitch from "@/components/ThemeSwitch";
 import { getWorkspaceModuleHref, type WorkspaceModule } from "@/lib/workspace-navigation";
 
@@ -173,6 +174,8 @@ export default function DashboardPage() {
               <p>A quick view of your workspace and available modules.</p>
             </div>
           </div>
+
+          <DashboardSummary />
 
           {isManager ? (
             <section className={`${styles.modulesCard} ${styles.operationsCard}`} aria-labelledby="manager-operations-title">
