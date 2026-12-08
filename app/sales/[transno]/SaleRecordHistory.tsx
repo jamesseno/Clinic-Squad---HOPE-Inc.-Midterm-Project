@@ -87,16 +87,17 @@ export default function SaleRecordHistory({ transno, kind, revision, onChanged }
   }
 
   return (
-    <div className={styles.paymentFeedback}>
-      <button className={shared.secondary} type="button" aria-expanded={open} aria-controls={`${kind}-record-history`}
+    <div className={styles.recordHistory}>
+      <button className={styles.historyToggle} type="button" aria-expanded={open} aria-controls={`${kind}-record-history`}
         onClick={() => { setOpen(!open); setError(""); setConfirm(null); }}>
         {title}
+        <span className={styles.historyChevron} aria-hidden="true" />
       </button>
-      <div id={`${kind}-record-history`} hidden={!open}>
+      <div id={`${kind}-record-history`} hidden={!open} className={styles.historyPanel}>
         {error && <p className={shared.error} role="alert">{error}</p>}
         {notice && <p className={shared.notice} role="status">{notice}</p>}
         {history ? (history.records.length > 0 ? (
-          <div className={styles.linesWrap} role="region" aria-label={title} tabIndex={0}>
+          <div className={`${styles.linesWrap} ${styles.historyTableWrap}`} role="region" aria-label={title} tabIndex={0}>
             <table className={`${styles.linesTable} ${styles.historyTable}`}>
               <thead><tr>
                 <th scope="col">{payments ? "Official receipt" : "Product"}</th>
@@ -112,8 +113,12 @@ export default function SaleRecordHistory({ transno, kind, revision, onChanged }
                     <td data-label={payments ? "Official receipt" : "Product"}><strong>{record.code}</strong>{!payments && <span className={styles.productDescription}>{record.description}</span>}</td>
                     {payments && <td data-label="Date">{record.description ?? "—"}</td>}
                     <td data-label={payments ? "Amount" : "Quantity"}>{payments ? formatSaleTotal(record.value === null ? null : Number(record.value)) : record.value ?? "—"}</td>
-                    <td data-label="Status">{record.is_deleted ? "Inactive" : "Active"}</td>
-                    <td data-label="Stamp">{record.stamp ?? "—"}</td>
+                    <td data-label="Status">
+                      <span className={record.is_deleted ? styles.inactiveStatus : styles.activeStatus}>
+                        {record.is_deleted ? "Inactive" : "Active"}
+                      </span>
+                    </td>
+                    <td data-label="Stamp" className={styles.historyStamp}>{record.stamp ?? "—"}</td>
                     {history.canChange && (
                       <td data-label="Actions" className={styles.rowActions}>
                         {(record.is_deleted || payments) && (confirm === record.code ? (
