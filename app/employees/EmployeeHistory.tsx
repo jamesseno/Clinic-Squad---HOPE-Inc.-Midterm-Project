@@ -22,19 +22,45 @@ export default function EmployeeHistory({ employee, onClose, onSaved }: {
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
   const [error, setError] = useState("");
   const [showSalary, setShowSalary] = useState(false);
-  const [canAdd, setCanAdd] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [permissions, setPermissions] = useState({ canAdd: false, canEdit: false, canArchive: false });
+  const [form, setForm] = useState<"add" | HistoryEntry | null>(null);
+  const [archiving, setArchiving] = useState<HistoryEntry | null>(null);
+  const [archiveError, setArchiveError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
   const url = `/api/employees/${encodeURIComponent(employee.empno)}/jobs`;
 
-  function saved() {
-    setAdding(false);
+  function saved(message: string) {
+    setForm(null);
+    setArchiving(null);
     setError("");
     setEntries(null);
-    setNotice("Assignment added.");
+    setNotice(message);
     setRevision((current) => current + 1);
     onSaved();
+  }
+
+  async function archive(entry: HistoryEntry) {
+    if (busy) return;
+    setBusy(true);
+    setArchiveError("");
+    try {
+      const response = await fetch(`${url}/${encodeURIComponent(entry.jobcode)}/${encodeURIComponent(entry.effdate)}`, {
+        method: "DELETE",
+      });
+      if (response.status === 401) { router.replace("/"); return; }
+      if (!response.ok) {
+        const body = await response.json();
+        setArchiveError(body.error ?? "Could not archive the assignment.");
+        return;
+      }
+      saved("Assignment archived.");
+    } catch {
+      setArchiveError("Could not confirm the archive. Reopen Job History before trying again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   useEffect(() => {
@@ -50,7 +76,7 @@ export default function EmployeeHistory({ employee, onClose, onSaved }: {
         }
         const body = await response.json() as {
           jobs?: HistoryEntry[];
-          permissions?: { canViewSalary: boolean; canAdd: boolean };
+          permissions?: { canViewSalary: boolean; canAdd: boolean; canEdit: boolean; canArchive: boolean };
           error?: string;
         };
         if (controller.signal.aborted) return;
@@ -60,7 +86,11 @@ export default function EmployeeHistory({ employee, onClose, onSaved }: {
         }
         setEntries(body.jobs ?? []);
         setShowSalary(body.permissions?.canViewSalary === true);
-        setCanAdd(body.permissions?.canAdd === true);
+        setPermissions({
+          canAdd: body.permissions?.canAdd === true,
+          canEdit: body.permissions?.canEdit === true,
+          canArchive: body.permissions?.canArchive === true,
+        });
       } catch {
         if (!controller.signal.aborted) setError("Could not reach the job history service.");
       }
@@ -77,12 +107,29 @@ export default function EmployeeHistory({ employee, onClose, onSaved }: {
           <p>{[employee.firstname, employee.lastname].filter(Boolean).join(" ")} · {employee.empno}</p>
         </div>
         <div className={styles.actions}>
-          {canAdd && !adding && <button className={styles.primary} type="button" onClick={() => setAdding(true)}>Add Job History</button>}
+          {permissions.canAdd && !form && !archiving && <button className={styles.primary} type="button" onClick={() => { setNotice(""); setForm("add"); }}>Add Job History</button>}
           <button className={styles.secondary} type="button" onClick={onClose}>Close</button>
         </div>
       </div>
       {notice && <p className={styles.notice} role="status">{notice}</p>}
-      {adding && <JobHistoryForm url={url} onSaved={saved} />}
+      {form && (
+        <JobHistoryForm
+          url={url}
+          entry={form === "add" ? undefined : form}
+          onSaved={() => saved(form === "add" ? "Assignment added." : "Assignment updated.")}
+          onCancel={() => setForm(null)}
+        />
+      )}
+      {archiving && (
+        <div>
+          <p className={styles.empty}>Archive the {archiving.jobcode} assignment effective {archiving.effdate}?</p>
+          {archiveError && <p className={styles.error} role="alert">{archiveError}</p>}
+          <div className={styles.toolbar}>
+            <button className={styles.secondary} type="button" disabled={busy} onClick={() => setArchiving(null)}>Cancel</button>
+            <button className={styles.danger} type="button" disabled={busy} onClick={() => void archive(archiving)}>Confirm archive</button>
+          </div>
+        </div>
+      )}
       {error && <p className={styles.error} role="alert">{error}</p>}
       {!error && !entries && <p className={styles.empty} role="status">Loading Job History…</p>}
       {entries?.length === 0 && <p className={styles.empty}>No job history recorded.</p>}
@@ -95,6 +142,7 @@ export default function EmployeeHistory({ employee, onClose, onSaved }: {
                 <th scope="col">Job code</th>
                 <th scope="col">Department code</th>
                 {showSalary && <th scope="col">Salary</th>}
+                {(permissions.canEdit || permissions.canArchive) && <th scope="col">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -106,6 +154,12 @@ export default function EmployeeHistory({ employee, onClose, onSaved }: {
                   {showSalary && <td>{entry.salary == null ? "—" : Number(entry.salary).toLocaleString("en-PH", {
                     minimumFractionDigits: 2, maximumFractionDigits: 2,
                   })}</td>}
+                  {(permissions.canEdit || permissions.canArchive) && <td>
+                    <div className={styles.actions}>
+                      {permissions.canEdit && <button className={styles.smallButton} type="button" disabled={Boolean(form || archiving)} onClick={() => { setNotice(""); setForm(entry); }}>Edit</button>}
+                      {permissions.canArchive && <button className={styles.danger} type="button" disabled={Boolean(form || archiving)} onClick={() => { setNotice(""); setArchiveError(""); setArchiving(entry); }}>Archive</button>}
+                    </div>
+                  </td>}
                 </tr>
               ))}
             </tbody>

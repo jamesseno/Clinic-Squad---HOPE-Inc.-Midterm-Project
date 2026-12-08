@@ -139,6 +139,8 @@ export async function getBusinessAccess(
       ...reports.map((report) => report.id),
       "view_job_history",
       "add_job_history",
+      "edit_job_history",
+      "delete_job_history",
       "view_department",
       "add_department",
       "edit_department",
