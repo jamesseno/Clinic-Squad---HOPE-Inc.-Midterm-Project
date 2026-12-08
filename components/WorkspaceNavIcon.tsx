@@ -10,6 +10,7 @@ const iconPaths: Readonly<Record<string, string>> = {
   jobs: "M3 8h18v12H3zM8 8V5h8v3M3 13c5 3 13 3 18 0m-9 1v3",
   departments: "M9 3h6v5H9zM3 16h6v5H3zm12 0h6v5h-6zM12 8v4m-6 4v-4h12v4",
   audit: "M12 7v5l3 2M3 9a9 9 0 1 1 1 9M3 4v5h5",
+  settings: "M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4",
   users: "M14 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM5 20v-2a4 4 0 0 1 4-4h3m6 0v6m-3-3h6",
 };
 

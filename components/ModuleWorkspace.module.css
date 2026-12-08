@@ -35,6 +35,11 @@
   flex: 0 0 auto;
 }
 
+.brand > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .brandMark {
   width: 34px;
   height: 34px;

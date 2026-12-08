@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { checkAppUserAccess } from "@/lib/auth-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { brandingColumns, mapWorkspaceBranding } from "@/lib/workspace-branding";
 import { attachHRRoutes, hrListRights } from "@/lib/workspace-navigation";
 
 export const runtime = "nodejs";
@@ -220,6 +221,9 @@ export async function GET() {
     if (!pendingResult.error) pendingApprovals = pendingResult.count;
   }
 
+  const { data: branding } = await supabase.from("workspace_branding")
+    .select(brandingColumns).eq("singleton", true).maybeSingle();
+
   return NextResponse.json(
     {
       user: {
@@ -231,6 +235,7 @@ export async function GET() {
       role: roleCode,
       modules: workspaceModules,
       pendingApprovals,
+      ...(branding ? { branding: mapWorkspaceBranding(branding) } : {}),
     },
     { status: 200, headers: noStore },
   );

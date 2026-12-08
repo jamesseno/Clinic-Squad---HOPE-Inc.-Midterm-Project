@@ -7,6 +7,8 @@ import styles from "./Dashboard.module.css";
 import DashboardSummary from "./DashboardSummary";
 import ThemeSwitch from "@/components/ThemeSwitch";
 import WorkspaceNavIcon from "@/components/WorkspaceNavIcon";
+import WorkspaceBrand from "@/components/WorkspaceBrand";
+import type { WorkspaceBranding } from "@/lib/workspace-branding";
 import { getWorkspaceModuleHref, type WorkspaceModule } from "@/lib/workspace-navigation";
 
 interface DashboardData {
@@ -18,6 +20,7 @@ interface DashboardData {
   };
   role: "superadmin" | "admin" | "user";
   modules: WorkspaceModule[];
+  branding?: WorkspaceBranding;
   pendingApprovals: number | null;
 }
 
@@ -89,10 +92,7 @@ export default function DashboardPage() {
   return (
     <main className={styles.page}>
       <aside className={styles.sidebar} aria-label="Workspace sidebar">
-        <Link className={styles.brand} href="/dashboard" aria-label="Hope dashboard">
-          <span className={styles.brandMark} aria-hidden="true">H</span>
-          <span>hope.</span>
-        </Link>
+        <WorkspaceBrand className={styles.brand} markClassName={styles.brandMark} branding={data.branding} />
 
         <nav className={styles.nav} aria-label="Workspace navigation">
           <p className={styles.navLabel}>WORKSPACE</p>
@@ -145,6 +145,12 @@ export default function DashboardPage() {
                 <WorkspaceNavIcon className={styles.navIcon} code="users" />
                 User management
               </Link>
+              {data.role === "superadmin" && (
+                <Link className={styles.navLink} href="/settings">
+                  <WorkspaceNavIcon className={styles.navIcon} code="settings" />
+                  System Settings
+                </Link>
+              )}
             </>
           )}
         </nav>
@@ -162,6 +168,9 @@ export default function DashboardPage() {
         <header className={styles.topbar}>
           <p className={styles.breadcrumb}>Workspace <span aria-hidden="true">/</span> <strong>Overview</strong></p>
           <div className={styles.topbarActions}>
+            {data.role === "superadmin" && (
+              <Link className={`${styles.navLink} ${styles.mobileSettingsLink}`} href="/settings">System Settings</Link>
+            )}
             <ThemeSwitch />
             <span>{name}</span>
           </div>
