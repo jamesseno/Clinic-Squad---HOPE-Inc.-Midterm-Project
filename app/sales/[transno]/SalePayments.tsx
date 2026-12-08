@@ -134,7 +134,6 @@ export default function SalePayments({
       <div className={shared.cardHeading}>
         <div>
           <h2 id="sale-payments-title">Payments</h2>
-          <p>Transaction {transno}</p>
         </div>
       </div>
 
@@ -149,14 +148,14 @@ export default function SalePayments({
           )}
           {balance && (
             <>
-              <dl className={styles.summaryGrid} aria-live="polite">
+              <dl className={`${styles.summaryGrid} ${styles.paymentSummary}`} aria-live="polite">
                 <div className={styles.summaryItem}>
                   <dt>Total paid</dt>
                   <dd>{paymentAmount(balance.payments_total)}</dd>
                 </div>
                 <div className={styles.summaryItem}>
                   <dt>Balance</dt>
-                  <dd>{paymentAmount(balance.balance)}</dd>
+                  <dd className={styles.balanceValue}>{paymentAmount(balance.balance)}</dd>
                 </div>
               </dl>
               {balance.payments.length > 0 ? (
