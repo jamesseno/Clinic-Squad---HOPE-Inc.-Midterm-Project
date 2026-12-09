@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import AgreementLinks from "@/components/AgreementLinks";
 import ThemeSwitch from "@/components/ThemeSwitch";
 import { useState, type FormEvent, type ReactNode } from "react";
 
@@ -653,11 +654,22 @@ export default function HomePage() {
                     <PasswordIcon />
                   </button>
                 </div>
-                <label className="remember-option terms-option">
-                  <input type="checkbox" name="terms" required />
-                  <span className="custom-checkbox" aria-hidden="true" />
-                  <span>I agree to the Terms and Privacy Policy.</span>
-                </label>
+                <div className="remember-option terms-option">
+                  <label htmlFor="register-terms">
+                    <input
+                      id="register-terms"
+                      type="checkbox"
+                      name="terms"
+                      aria-labelledby="register-agreement"
+                      required
+                    />
+                    <span className="custom-checkbox" aria-hidden="true" />
+                  </label>
+                  <span id="register-agreement">
+                    <label htmlFor="register-terms">I agree to the</label>{" "}
+                    <AgreementLinks />.
+                  </span>
+                </div>
                 <p className="field-hint">Your organization manages account access and role assignment.</p>
                 <button className="button button-primary auth-submit" type="submit">Register <span aria-hidden="true">→</span></button>
                 <p className={`form-message${formMessage && authView === "register" ? " is-visible" : ""}${formMessage.startsWith("Please") && authView === "register" ? " is-error" : ""}`} role="status" aria-live="polite">{authView === "register" ? formMessage : ""}</p>

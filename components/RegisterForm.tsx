@@ -5,7 +5,8 @@
  * to the API. The repository's current UI is intentionally left unchanged.
  * Copy this file together with RegisterForm.module.css to use it.
  */
-import { useMemo, useState, type FormEvent } from "react";
+import { useId, useMemo, useState, type FormEvent } from "react";
+import AgreementLinks from "@/components/AgreementLinks";
 import {
   getPasswordStrength,
   validateRegistration,
@@ -56,6 +57,8 @@ export default function RegisterForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState<RegisterSuccessResponse | null>(null);
 
+  const termsId = useId();
+  const agreementId = useId();
   const strength = useMemo(() => getPasswordStrength(values.password), [values.password]);
 
   function setField<K extends keyof FormValues>(field: K, value: FormValues[K]) {
@@ -229,14 +232,19 @@ export default function RegisterForm({
           </div>
         </div>
 
-        <label className={styles.terms}>
+        <div className={styles.terms}>
           <input
+            id={termsId}
             type="checkbox"
+            aria-labelledby={agreementId}
             checked={values.terms}
             onChange={(event) => setField("terms", event.target.checked)}
           />
-          <span>I agree to the Terms and Privacy Policy.</span>
-        </label>
+          <span id={agreementId}>
+            <label htmlFor={termsId}>I agree to the</label>{" "}
+            <AgreementLinks />.
+          </span>
+        </div>
         {errorFor("terms") && <p className={styles.errorText}>{errorFor("terms")}</p>}
 
         <button className={styles.submit} type="submit" disabled={isSubmitting}>
