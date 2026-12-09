@@ -176,6 +176,8 @@ try {
   const manager = await makeUser("admin", "admin");
   const standard = await makeUser("user", "user");
   const pending = await makeUser("pending", "user", "pending");
+  const pendingForAdmin = await makeUser("pendingforadmin", "user", "pending");
+  const pendingPrivileged = await makeUser("pendingprivileged", "admin", "pending");
   const pendingAdmin = await makeUser("pendingadmin", "user", "pending");
   const pendingBlocked = await makeUser("blockedpending", "user", "pending", true);
 
@@ -190,15 +192,50 @@ try {
 
   const managerSession = await signIn(manager.email);
   assert(managerSession.result.status === 200, "admin signs in (HTTP 200)");
-  const adminApprove = await api(`/api/users/${pending.id}/approve`, {
+  const adminDesignation = await api(`/api/users/${pendingForAdmin.id}/approve`, {
+    method: "POST",
+    body: { role: "admin" },
+    jar: managerSession.jar,
+  });
+  assert(adminDesignation.status === 403, "admin cannot approve an account as Admin (HTTP 403)");
+  assert(
+    (await profileFor(pendingForAdmin.id)).account_status === "pending",
+    "denied designation leaves the account pending",
+  );
+  const adminPrivilegedApproval = await api(`/api/users/${pendingPrivileged.id}/approve`, {
     method: "POST",
     body: {},
     jar: managerSession.jar,
   });
-  assert(adminApprove.status === 403, "admin cannot approve (HTTP 403)");
+  assert(adminPrivilegedApproval.status === 404, "admin cannot approve a pending Admin (HTTP 404)");
   assert(
-    (await profileFor(pending.id)).account_status === "pending",
-    "failed approval attempts leave the account pending",
+    (await profileFor(pendingPrivileged.id)).account_status === "pending",
+    "pending Admin account stays pending",
+  );
+  const adminBlockedApproval = await api(`/api/users/${pendingBlocked.id}/approve`, {
+    method: "POST",
+    body: { role: "user" },
+    jar: managerSession.jar,
+  });
+  assert(adminBlockedApproval.status === 409, "admin cannot approve a blocked pending user (HTTP 409)");
+
+  const adminApprove = await api(`/api/users/${pendingForAdmin.id}/approve`, {
+    method: "POST",
+    body: { role: "user" },
+    jar: managerSession.jar,
+  });
+  assert(
+    adminApprove.status === 200 && adminApprove.json.user.role === "user",
+    "admin can approve a pending standard user (HTTP 200)",
+  );
+  const approvedByAdmin = await profileFor(pendingForAdmin.id);
+  assert(
+    approvedByAdmin.account_status === "active" && approvedByAdmin.roleCode === "user",
+    "admin approval activates the account and preserves the User role",
+  );
+  assert(
+    (await signIn(pendingForAdmin.email)).result.status === 200,
+    "user approved by Admin can sign in (HTTP 200)",
   );
 
   const pendingLogin = await signIn(pending.email);

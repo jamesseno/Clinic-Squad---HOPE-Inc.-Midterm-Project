@@ -491,9 +491,9 @@ export default function UsersPage() {
                   <td>{formatDate(user.updatedAt)}</td>
                   <td>
                     <div className={styles.actions}>
-                      {managerRole === "superadmin" &&
-                      user.accountStatus === "pending" &&
-                      !user.isBlocked ? (
+                      {user.accountStatus === "pending" &&
+                      !user.isBlocked &&
+                      (managerRole === "superadmin" || (managerRole === "admin" && user.role === "user")) ? (
                         <>
                           <button
                             className={styles.approve}
@@ -503,14 +503,16 @@ export default function UsersPage() {
                           >
                             Approve
                           </button>
-                          <button
-                            className={styles.approveAdmin}
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void approveUser(user, "admin")}
-                          >
-                            Approve as Admin
-                          </button>
+                          {managerRole === "superadmin" && (
+                            <button
+                              className={styles.approveAdmin}
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void approveUser(user, "admin")}
+                            >
+                              Approve as Admin
+                            </button>
+                          )}
                         </>
                       ) : null}
                       <button className={styles.linkButton} type="button" onClick={() => openEdit(user)}>

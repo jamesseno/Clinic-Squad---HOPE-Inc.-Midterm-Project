@@ -15,6 +15,8 @@ The **HOPE Inc. ERP web application**, built by Clinic Squad for our midterm pro
 | Sales | `/sales`, `/sales/new` | Search transactions, view calculated totals, and create a sale header with active customer and employee choices |
 | Administration | `/users` | Approve pending accounts, block/unblock or delete users, assign per-user rights |
 
+Admins can approve pending standard Users. Superadmins can also approve accounts as Admins.
+
 Every customer, product, and price action is checked against the signed-in user's effective rights (role grants plus per-user grants) on the server **and** enforced again by Postgres Row Level Security.
 
 ## Operations
