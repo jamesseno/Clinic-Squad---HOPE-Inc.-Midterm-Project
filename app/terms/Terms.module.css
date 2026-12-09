@@ -1,0 +1,47 @@
+.page {
+  width: min(100% - 32px, 760px);
+  margin-inline: auto;
+  padding-block: clamp(24px, 6vw, 72px);
+}
+
+.document {
+  margin-top: 16px;
+  padding: clamp(20px, 5vw, 40px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  line-height: 1.65;
+}
+
+.document h1 {
+  margin: 0 0 12px;
+  font-size: clamp(28px, 5vw, 40px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.document h2 {
+  margin-bottom: 8px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.document section {
+  margin-top: 24px;
+}
+
+.document p + p {
+  margin-top: 10px;
+}
+
+.document ul {
+  padding-inline-start: 22px;
+  list-style: disc;
+}
+
+.link {
+  color: var(--purple);
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
