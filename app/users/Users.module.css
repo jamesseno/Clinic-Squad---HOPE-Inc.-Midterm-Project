@@ -19,7 +19,6 @@
 .page,
 .workspacePage {
   color: light-dark(#1e2430, var(--ink));
-  font-family: "DM Sans", system-ui, sans-serif;
 }
 
 .header {
@@ -42,7 +41,6 @@
 
 .title {
   margin: 0;
-  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: clamp(32px, 4vw, 46px);
   font-weight: 600;
   line-height: 1.05;
@@ -60,12 +58,17 @@
 .approve,
 .approveAdmin,
 .linkButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
   border-radius: 8px;
   cursor: pointer;
   font: inherit;
   font-size: 13px;
   font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
   transition: transform 120ms ease, opacity 120ms ease, background 120ms ease;
 }
 
@@ -309,8 +312,13 @@
 
 .actions {
   display: flex;
+  align-items: center;
   gap: 6px;
   justify-content: flex-end;
+}
+
+.actions button {
+  white-space: nowrap;
 }
 
 .footer {
@@ -392,7 +400,6 @@
 
 .modal h2 {
   margin: 0 0 16px;
-  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: 28px;
   font-weight: 600;
 }

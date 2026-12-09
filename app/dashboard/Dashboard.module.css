@@ -4,7 +4,6 @@
   grid-template-columns: 232px minmax(0, 1fr);
   background: #f7f6f9;
   color: #25232d;
-  font-family: "DM Sans", system-ui, sans-serif;
 }
 
 .sidebar {
@@ -21,7 +20,6 @@
   gap: 9px;
   margin: 0 8px 34px;
   color: #25232d;
-  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: 25px;
   font-weight: 700;
   text-decoration: none;
@@ -194,7 +192,6 @@
 
 .heading h1 {
   margin: 0;
-  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: clamp(34px, 4vw, 46px);
   line-height: 1;
 }
@@ -236,7 +233,6 @@
 
 .summaryCard strong {
   margin: 7px 0 3px;
-  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: 28px;
 }
 
@@ -258,7 +254,6 @@
 
 .cardHeading h2 {
   margin: 0;
-  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: 24px;
 }
 
@@ -342,7 +337,6 @@
 
 .empty h3 {
   margin: 12px 0 6px;
-  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: 24px;
 }
 
@@ -360,7 +354,6 @@
   place-items: center;
   background: #f7f6f9;
   color: #666270;
-  font-family: "DM Sans", system-ui, sans-serif;
 }
 
 .mobileSettingsLink {
