@@ -21,7 +21,7 @@ interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-/** Superadmin-only approval of a pending account, optionally as an Admin. */
+/** Approve a pending account within the manager's role scope. */
 export async function POST(request: Request, context: RouteContext) {
   const { id: targetId } = await context.params;
 
@@ -48,13 +48,13 @@ export async function POST(request: Request, context: RouteContext) {
   const access = await getManagerContext(supabase, admin);
   if (!access.ok) return fail(access.error, access.status);
 
-  if (access.context.roleCode !== "superadmin") {
-    return fail("Only a Superadmin can approve accounts.", 403);
-  }
-
+  const isSuperadmin = access.context.roleCode === "superadmin";
   const validation = validateApproveUser(rawPayload);
   if (!validation.ok) return fail(validation.error, 400, validation.fieldErrors);
   const { role: designateRole } = validation.value;
+  if (!isSuperadmin && designateRole === "admin") {
+    return fail("Only a Superadmin can approve an account as Admin.", 403);
+  }
 
   const { data: target, error: targetError } = await admin
     .from("app_user")
@@ -68,12 +68,19 @@ export async function POST(request: Request, context: RouteContext) {
   }
   if (!target) return fail("User not found.", 404);
 
-  const { data: targetRole } = await admin
+  const { data: targetRole, error: targetRoleError } = await admin
     .from("app_role")
     .select("role_code")
     .eq("role_id", target.role_id)
     .maybeSingle();
-  const targetRoleCode = (targetRole?.role_code ?? "user") as ManagedRole;
+  if (targetRoleError || !targetRole) {
+    console.error("Approval role lookup failed:", targetRoleError?.message ?? "No role row.");
+    return fail("Could not verify that user's role.", 500);
+  }
+  const targetRoleCode = targetRole.role_code as ManagedRole;
+  if (!isSuperadmin && targetRoleCode !== "user") {
+    return fail("User not found.", 404);
+  }
 
   if (target.account_status === "active") {
     return fail("That account is already active.", 409);
@@ -92,14 +99,22 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   // The session client keeps RLS and the app_user guard trigger authoritative.
-  const { error: updateError } = await supabase
+  const { data: approved, error: updateError } = await supabase
     .from("app_user")
     .update(update)
-    .eq("id", targetId);
+    .eq("id", targetId)
+    .eq("role_id", target.role_id)
+    .eq("account_status", "pending")
+    .eq("is_blocked", false)
+    .select("id")
+    .maybeSingle();
 
   if (updateError) {
     console.error("User approval failed:", updateError.message);
     return fail("Could not approve that user.", 500);
+  }
+  if (!approved) {
+    return fail("That account changed before it could be approved. Refresh and try again.", 409);
   }
 
   return NextResponse.json(
