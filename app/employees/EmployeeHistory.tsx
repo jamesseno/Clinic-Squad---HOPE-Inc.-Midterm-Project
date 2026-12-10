@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import styles from "@/components/ModuleWorkspace.module.css";
+import NumberedPagination from "@/components/NumberedPagination";
 import JobHistoryForm from "./JobHistoryForm";
 import type { EmployeeListItem } from "./EmployeeTable";
 
@@ -11,6 +12,8 @@ interface HistoryEntry {
   deptcode: string | null;
   effdate: string;
   salary: string | number | null;
+  job?: { jobdesc: string | null } | null;
+  department?: { deptname: string | null } | null;
 }
 
 export default function EmployeeHistory({ employee, onClose, onSaved }: {
@@ -29,6 +32,8 @@ export default function EmployeeHistory({ employee, onClose, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(10);
   const url = `/api/employees/${encodeURIComponent(employee.empno)}/jobs`;
 
   function saved(message: string) {
@@ -36,6 +41,7 @@ export default function EmployeeHistory({ employee, onClose, onSaved }: {
     setArchiving(null);
     setError("");
     setEntries(null);
+    setPage(1);
     setNotice(message);
     setRevision((current) => current + 1);
     onSaved();
@@ -139,18 +145,18 @@ export default function EmployeeHistory({ employee, onClose, onSaved }: {
             <thead>
               <tr>
                 <th scope="col">Effective date</th>
-                <th scope="col">Job code</th>
-                <th scope="col">Department code</th>
+                <th scope="col">Job</th>
+                <th scope="col">Department</th>
                 {showSalary && <th scope="col">Salary</th>}
                 {(permissions.canEdit || permissions.canArchive) && <th scope="col">Actions</th>}
               </tr>
             </thead>
             <tbody>
-              {entries.map((entry) => (
+              {entries.slice((page - 1) * size, page * size).map((entry) => (
                 <tr key={`${entry.effdate}-${entry.jobcode}`}>
                   <td>{entry.effdate}</td>
-                  <td>{entry.jobcode}</td>
-                  <td>{entry.deptcode ?? "—"}</td>
+                  <td>{entry.job?.jobdesc || entry.jobcode}</td>
+                  <td>{entry.department?.deptname || entry.deptcode || "—"}</td>
                   {showSalary && <td>{entry.salary == null ? "—" : Number(entry.salary).toLocaleString("en-PH", {
                     minimumFractionDigits: 2, maximumFractionDigits: 2,
                   })}</td>}
@@ -166,6 +172,8 @@ export default function EmployeeHistory({ employee, onClose, onSaved }: {
           </table>
         </div>
       )}
+      {entries && entries.length > 0 && <NumberedPagination label="assignments" total={entries.length} page={page} size={size}
+        onPage={setPage} onSize={nextSize => { setSize(nextSize); setPage(1); }} />}
     </section>
   );
 }

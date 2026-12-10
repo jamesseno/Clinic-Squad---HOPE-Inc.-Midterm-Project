@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { collectPages } from "@/lib/collect-pages";
 import { isAssignmentDate, isAssignmentSalary, mapJobHistoryError } from "@/lib/job-history-api";
 import { getSprint2ApiContext, hasRight, isManager, mapBusinessDatabaseError } from "@/lib/sprint2-api";
 
@@ -46,13 +47,14 @@ export async function GET(request: Request, route: RouteContext) {
     return NextResponse.json({ jobs: jobs.data ?? [], departments: departments.data ?? [] }, { headers: noStore });
   }
 
-  const { data, error } = await context.admin
+  const entries = context.admin
     .from("jobhistory")
-    .select("empno, jobcode, effdate, salary, deptcode")
+    .select("empno, jobcode, effdate, salary, deptcode, job(jobdesc), department(deptname)")
     .eq("empno", empno.toUpperCase())
     .eq("is_deleted", false)
     .order("effdate", { ascending: false })
     .order("jobcode", { ascending: true });
+  const { data, error } = await collectPages((first, last) => entries.range(first, last));
 
   if (error) { const m = mapBusinessDatabaseError(error, "job history list"); return fail(m.error, m.status); }
 

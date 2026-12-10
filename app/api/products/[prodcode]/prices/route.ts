@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { collectPages } from "@/lib/collect-pages";
 import { productView } from "@/lib/product-api";
 import { canReadPrices, getSprint2ApiContext, hasRight, isManager, mapBusinessDatabaseError } from "@/lib/sprint2-api";
 import { validatePriceInput } from "@/lib/sprint2-validation";
@@ -50,7 +51,7 @@ export async function GET(request: Request, route: RouteContext) {
     .eq("prodcode", prodcode)
     .order("effdate", { ascending: false });
   if (!includeDeleted) priceQuery.eq("is_deleted", false);
-  const { data, error } = await priceQuery;
+  const { data, error } = await collectPages((first, last) => priceQuery.range(first, last));
 
   if (error) {
     const mapped = mapBusinessDatabaseError(error, "price history list");

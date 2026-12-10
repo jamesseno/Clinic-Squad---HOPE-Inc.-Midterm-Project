@@ -15,8 +15,10 @@ import {
 import { DashboardForm, FormDialog, PriceForm, ProductForm, RuleForm, StockForm, WorkspaceSettings } from "./ManagementForms";
 import styles from "./Management.module.css";
 import PriceQuote from "./PriceQuote";
+import ProductPriceHistory from "./ProductPriceHistory";
 
 type Editor = { kind: "product" | "price" | "rule" | "layout" | "quote" | "stock"; row?: ManagementRow; skus?: string[] }
+  | { kind: "history"; row: ManagementRow }
   | {kind:"confirm"; title:string; label:string; description?:string; payload:Record<string,unknown>};
 const sectionTabs = {
   dashboards: { label: "Dashboards", icon: "overview" },
@@ -309,6 +311,8 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
                     {section === "catalog" && !archived && caps?.edit && <button className={shared.smallButton} onClick={() => setEditor({kind:"product",row})}>Update product</button>}
                     {section === "catalog" && !archived && canUpdatePricing &&
                       <button className={shared.secondary} onClick={() => setEditor({kind:"price",row,skus:[key]})}>Update pricing</button>}
+                    {productSection && !rules && sections.includes("pricing") &&
+                      <button className={shared.smallButton} onClick={() => setEditor({kind:"history",row})}>Price history</button>}
                     {section === "catalog" && selectRows && <button className={archived ? shared.smallButton : shared.danger}
                       aria-label={`${archived ? "Restore" : "Delete"} ${display(row.name ?? key)}`}
                       disabled={loading || busy} onClick={() => confirmProductStatus([key], display(row.name ?? key))}>
@@ -335,10 +339,12 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
           <NumberedPagination page={page} size={size} total={data.total ?? 0} label={section === "orders" ? "orders" : rules ? "pricing rules" : "products"}
             onPage={choosePage} onSize={value => {setSize(value);resetSelection();}} />
         </section>}
-        {editor && data && <FormDialog title={editor.kind === "confirm" ? editor.title : {product:editor.row ? "Update product" : "Add product",price:"Update pricing",rule:"Pricing rule",layout:"Edit dashboard layout",quote:"Price calculator",stock:"Update stock"}[editor.kind]} close={() => setEditor(null)}>
+        {editor && data && <FormDialog title={editor.kind === "confirm" ? editor.title : {product:editor.row ? "Update product" : "Add product",price:"Update pricing",history:"Price history",rule:"Pricing rule",layout:"Edit dashboard layout",quote:"Price calculator",stock:"Update stock"}[editor.kind]} close={() => setEditor(null)}>
           {error && <p className={shared.error} role="alert">{error}</p>}
           {editor.kind === "product" && <ProductForm row={editor.row} data={data} save={save} busy={busy} close={() => setEditor(null)} />}
           {editor.kind === "price" && <PriceForm row={editor.row} skus={editor.skus ?? []} save={payload => save({...payload,section:"pricing"})} busy={busy} close={() => setEditor(null)} />}
+          {editor.kind === "history" && <ProductPriceHistory sku={recordKey(editor.row)}
+            name={display(editor.row.name ?? editor.row.sku)} close={() => setEditor(null)} />}
           {editor.kind === "stock" && editor.row && <StockForm row={editor.row} save={save} busy={busy} close={() => setEditor(null)} />}
           {editor.kind === "quote" && <PriceQuote close={() => setEditor(null)} />}
           {editor.kind === "rule" && <RuleForm row={editor.row} save={save} busy={busy} close={() => setEditor(null)} />}
