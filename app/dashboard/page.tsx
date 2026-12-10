@@ -143,6 +143,16 @@ export default function DashboardPage() {
         <header className={styles.topbar}>
           <p className={styles.breadcrumb}>Workspace <span aria-hidden="true">/</span> <strong>Overview</strong></p>
           <span>{name}</span>
+          <div className={styles.topbarActions}>
+            <div className={styles.userProfile}>
+              <span className={styles.userInitials}>{initials(name)}</span>
+              <span className={styles.userName}>{name}</span>
+              <span className={styles.userRole}>{data.role}</span>
+            </div>
+            <button className={styles.logoutBtn} onClick={logout}>
+              Log out
+            </button>
+          </div>
         </header>
 
         <div className={styles.content}>

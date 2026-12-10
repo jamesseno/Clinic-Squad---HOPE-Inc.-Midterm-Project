@@ -156,6 +156,53 @@
   background: #fff;
 }
 
+.userProfile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.userInitials {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  background: #efedfb;
+  color: #5b4bd8;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.userName {
+  font-size: 13px;
+  color: #25232d;
+  font-weight: 600;
+}
+
+.userRole {
+  font-size: 11px;
+  color: #777283;
+  text-transform: capitalize;
+}
+
+.logoutBtn {
+  padding: 6px 12px;
+  border: 1px solid #e2dee8;
+  border-radius: 7px;
+  background: #fff;
+  color: #656070;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.logoutBtn:hover {
+  border-color: #5b4bd8;
+  color: #5b4bd8;
+}
+
 .breadcrumb {
   color: #898594;
   font-size: 13px;
