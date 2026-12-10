@@ -11,7 +11,7 @@ export interface WorkspaceModule {
   routes?: WorkspaceModuleRoute[];
 }
 
-export const employeeListRights = ["add_employee", "edit_employee", "delete_employee"] as const;
+export const employeeListRights = ["add_employee", "edit_employee", "delete_employee", "view_job_history"] as const;
 
 export const jobListRights = ["add_job", "edit_job", "delete_job"] as const;
 export const departmentListRights = ["view_department", "add_department", "edit_department", "delete_department"] as const;
