@@ -56,6 +56,18 @@ export async function GET(request: Request) {
     p_unpaid: params.get("unpaid") === "true",
   });
   if (error) return databaseError(error);
+  if (params.get("suggest") === "true") {
+    const orders = data?.canStock && Array.isArray(data.inventory)
+      ? await session.rpc("workspace_purchase_orders", { p_search: params.get("search") ?? "" })
+      : null;
+    return reply({
+      inventory: data?.inventory,
+      sales: data?.sales,
+      customers: data?.customers,
+      accounts: data?.accounts,
+      purchaseOrders: orders?.data ?? null,
+    });
+  }
   if (!Array.isArray(data?.inventory)) return reply(data);
 
   const [lowStock, purchaseOrders] = await Promise.all([

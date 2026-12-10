@@ -150,6 +150,10 @@
   box-shadow: var(--workspace-panel-shadow);
 }
 
+.card:has([role="combobox"][aria-expanded="true"]) {
+  overflow: visible;
+}
+
 .cardHeading {
   display: flex;
   align-items: center;

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
 import styles from "@/components/ModuleWorkspace.module.css";
 
 interface Fields {
@@ -27,6 +28,10 @@ export default function SaleHeaderEditor({ transno, sale, onCancel, onSaved }: {
   const [salesdate, setSalesdate] = useState(sale.salesdate ?? "");
   const [customerSearch, setCustomerSearch] = useState("");
   const [employeeSearch, setEmployeeSearch] = useState("");
+  const customerQuery = useDebouncedSearch(customerSearch.trim());
+  const employeeQuery = useDebouncedSearch(employeeSearch.trim());
+  const requestKey = new URLSearchParams({ mode: "header", customerSearch: customerQuery, employeeSearch: employeeQuery, salesDate: salesdate }).toString();
+  const [loadedKey, setLoadedKey] = useState("");
   const [custno, setCustno] = useState(sale.custno ?? "");
   const [empno, setEmpno] = useState(sale.empno ?? "");
   const [options, setOptions] = useState<Options>({});
@@ -42,9 +47,8 @@ export default function SaleHeaderEditor({ transno, sale, onCancel, onSaved }: {
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
-      const params = new URLSearchParams({ mode: "header", customerSearch, employeeSearch, salesDate: salesdate });
       try {
-        const response = await fetch(`/api/sales?${params}`, { signal: controller.signal });
+        const response = await fetch(`/api/sales?${requestKey}`, { signal: controller.signal });
         if (response.status === 401) { router.replace("/"); return; }
         const body = await response.json();
         if (controller.signal.aborted) return;
@@ -56,11 +60,13 @@ export default function SaleHeaderEditor({ transno, sale, onCancel, onSaved }: {
           setOptions({});
           setOptionError(cause instanceof Error ? cause.message : "Could not load options.");
         }
+      } finally {
+        if (!controller.signal.aborted) setLoadedKey(requestKey);
       }
     }
     void load();
     return () => controller.abort();
-  }, [customerSearch, employeeSearch, router, salesdate]);
+  }, [requestKey, router]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -97,9 +103,27 @@ export default function SaleHeaderEditor({ transno, sale, onCancel, onSaved }: {
         <label className={styles.field}>Sale date
           <input type="date" required value={salesdate} disabled={saving} onChange={(event) => setSalesdate(event.target.value)} />
         </label>
-        <label className={styles.field}>Find customer
-          <input type="search" value={customerSearch} maxLength={100} disabled={saving} onChange={(event) => setCustomerSearch(event.target.value)} />
-        </label>
+        <SearchAutocomplete
+          id="edit-sale-search-customer"
+          label="Find customer"
+          fieldClassName={styles.field}
+          value={customerSearch}
+          onValueChange={setCustomerSearch}
+          onSelect={(item) => {
+            setCustno(item.value);
+            setCustomerSearch(item.value);
+          }}
+          loading={loadedKey !== requestKey || customerSearch.trim() !== customerQuery}
+          unavailable={Boolean(optionError)}
+          disabled={saving}
+          serverFiltered
+          suggestions={(options.customers ?? []).map((row) => ({
+            id: row.custno,
+            value: row.custno,
+            label: row.custname || row.custno,
+            detail: row.custno,
+          }))}
+        />
         <label className={styles.field} htmlFor="edit-sale-customer">Customer
           <select id="edit-sale-customer" value={custno} required disabled={saving} onChange={(event) => setCustno(event.target.value)}>
             <option value="">Choose customer</option>
@@ -108,9 +132,27 @@ export default function SaleHeaderEditor({ transno, sale, onCancel, onSaved }: {
           </select>
           {options.customerHasMore && <small>Search for more customers.</small>}
         </label>
-        <label className={styles.field}>Find employee
-          <input type="search" value={employeeSearch} maxLength={100} disabled={saving} onChange={(event) => setEmployeeSearch(event.target.value)} />
-        </label>
+        <SearchAutocomplete
+          id="edit-sale-search-employee"
+          label="Find employee"
+          fieldClassName={styles.field}
+          value={employeeSearch}
+          onValueChange={setEmployeeSearch}
+          onSelect={(item) => {
+            setEmpno(item.value);
+            setEmployeeSearch(item.value);
+          }}
+          loading={loadedKey !== requestKey || employeeSearch.trim() !== employeeQuery}
+          unavailable={Boolean(optionError)}
+          disabled={saving}
+          serverFiltered
+          suggestions={(options.employees ?? []).map((row) => ({
+            id: row.empno,
+            value: row.empno,
+            label: [row.firstname, row.lastname].filter(Boolean).join(" ") || row.empno,
+            detail: row.empno,
+          }))}
+        />
         <label className={styles.field} htmlFor="edit-sale-employee">Employee
           <select id="edit-sale-employee" value={empno} required disabled={saving} onChange={(event) => setEmpno(event.target.value)}>
             <option value="">Choose employee</option>

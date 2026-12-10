@@ -1,0 +1,113 @@
+.field {
+  display: grid;
+  min-width: 0;
+  min-inline-size: 0;
+  gap: var(--field-gap, 6px);
+}
+
+.control {
+  position: relative;
+  min-width: 0;
+}
+
+.control > .input {
+  width: 100%;
+  padding-inline-end: 2.75rem;
+}
+
+.input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.clear {
+  position: absolute;
+  inset-inline-end: 0.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: light-dark(#625a73, var(--muted));
+  font: 1.3rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.clear:hover,
+.clear:focus-visible,
+.option[aria-selected="true"] {
+  background: light-dark(#f0ecfa, var(--purple-soft));
+}
+
+.dropdown {
+  position: absolute;
+  z-index: 12;
+  inset-inline: 0;
+  top: calc(100% + 6px);
+  border: 1px solid light-dark(#e2dbea, var(--line));
+  border-radius: 10px;
+  background: light-dark(#fff, var(--surface));
+  color: light-dark(#25232d, var(--ink));
+  box-shadow: 0 12px 26px rgb(36 23 64 / 15%);
+}
+
+.options {
+  margin: 0;
+  padding: 4px;
+  max-height: min(17rem, 40vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.options:empty { padding: 0; }
+
+.option {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.title { font-weight: 650; }
+
+.detail,
+.status {
+  color: light-dark(#625a73, var(--muted));
+  font-size: 0.84em;
+  font-weight: 500;
+}
+
+.match {
+  background: none;
+  color: light-dark(#4d36a6, var(--purple));
+  font-weight: 800;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+}
+
+.spinner {
+  width: 0.9em;
+  height: 0.9em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(1turn); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+}

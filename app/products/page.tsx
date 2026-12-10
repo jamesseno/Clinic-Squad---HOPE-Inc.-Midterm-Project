@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import styles from "@/components/ModuleWorkspace.module.css";
+import { formatSaleTotal } from "@/lib/sales-display";
 import { useRouter } from "next/navigation";
 
 interface Product {
@@ -69,6 +71,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [permissions, setPermissions] = useState<ProductPermissions | null>(null);
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedSearch(query.trim());
   const [asOf, setAsOf] = useState(today);
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -90,15 +93,21 @@ export default function ProductsPage() {
   const [priceFormOpen, setPriceFormOpen] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
 
+  const listRequest = useRef<AbortController | null>(null);
+
   const loadProducts = useCallback(async () => {
+    listRequest.current?.abort();
+    const controller = new AbortController();
+    listRequest.current = controller;
     setLoading(true);
     setListError(null);
     try {
       const params = new URLSearchParams({ asOf });
-      if (query.trim()) params.set("q", query.trim());
+      if (debouncedQuery) params.set("q", debouncedQuery);
       if (includeDeleted) params.set("includeDeleted", "true");
-      const response = await fetch(`/api/products?${params.toString()}`, { cache: "no-store" });
+      const response = await fetch(`/api/products?${params.toString()}`, { cache: "no-store", signal: controller.signal });
       const body = (await response.json()) as ProductResponse;
+      if (controller.signal.aborted) return;
       if (!response.ok) {
         if (response.status === 401) {
           router.replace("/");
@@ -110,16 +119,17 @@ export default function ProductsPage() {
       setProducts(body.products ?? []);
       setPermissions(body.permissions ?? null);
     } catch {
-      setListError("Could not reach the product service.");
+      if (!controller.signal.aborted) setListError("Could not reach the product service.");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [asOf, includeDeleted, query, router]);
+  }, [asOf, includeDeleted, debouncedQuery, router]);
 
   useEffect(() => {
     // Load records after the page mounts and whenever filters change.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadProducts();
+    return () => listRequest.current?.abort();
   }, [loadProducts]);
 
   async function loadPrices(product: Product, showDeleted = includeDeletedPrices) {
@@ -316,17 +326,24 @@ export default function ProductsPage() {
           </div>
         </div>
         <div className={styles.toolbar}>
-          <label className={styles.field} htmlFor="product-search">
-            Search products
-            <input
-              className={styles.search}
-              id="product-search"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Code or description"
-            />
-          </label>
+          <SearchAutocomplete
+            id="product-search"
+            label="Search products"
+            fieldClassName={styles.field}
+            inputClassName={styles.search}
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Code or description"
+            loading={loading || query.trim() !== debouncedQuery}
+            unavailable={Boolean(listError)}
+            serverFiltered
+            suggestions={products.map((product) => ({
+              id: product.prodcode,
+              value: product.prodcode,
+              label: product.description || product.prodcode,
+              detail: [product.prodcode, product.unit, permissions?.canViewPrices && product.currentPrice ? formatSaleTotal(product.currentPrice.unitprice) : null, product.is_deleted ? "Archived" : null].filter(Boolean).join(" · "),
+            }))}
+          />
           {permissions?.canViewPrices && <label className={styles.field} htmlFor="price-as-of">
             Price as of
             <input id="price-as-of" type="date" value={asOf} onChange={(event) => setAsOf(event.target.value)} />

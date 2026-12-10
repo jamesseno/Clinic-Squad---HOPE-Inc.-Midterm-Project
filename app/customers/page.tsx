@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import styles from "@/components/ModuleWorkspace.module.css";
 import { useRouter } from "next/navigation";
@@ -44,6 +45,7 @@ export default function CustomersPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [permissions, setPermissions] = useState<CustomerPermissions | null>(null);
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedSearch(query.trim());
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -54,15 +56,21 @@ export default function CustomersPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
 
+  const listRequest = useRef<AbortController | null>(null);
+
   const loadCustomers = useCallback(async () => {
+    listRequest.current?.abort();
+    const controller = new AbortController();
+    listRequest.current = controller;
     setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams();
-      if (query.trim()) params.set("q", query.trim());
+      if (debouncedQuery) params.set("q", debouncedQuery);
       if (includeDeleted) params.set("includeDeleted", "true");
-      const response = await fetch(`/api/customers?${params.toString()}`, { cache: "no-store" });
+      const response = await fetch(`/api/customers?${params.toString()}`, { cache: "no-store", signal: controller.signal });
       const body = (await response.json()) as CustomerResponse;
+      if (controller.signal.aborted) return;
       if (!response.ok) {
         if (response.status === 401) {
           router.replace("/");
@@ -74,16 +82,17 @@ export default function CustomersPage() {
       setCustomers(body.customers ?? []);
       setPermissions(body.permissions ?? null);
     } catch {
-      setError("Could not reach the customer service.");
+      if (!controller.signal.aborted) setError("Could not reach the customer service.");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [includeDeleted, query, router]);
+  }, [includeDeleted, debouncedQuery, router]);
 
   useEffect(() => {
     // Load records after the page mounts and whenever filters change.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadCustomers();
+    return () => listRequest.current?.abort();
   }, [loadCustomers]);
 
   function startCreate() {
@@ -181,17 +190,24 @@ export default function CustomersPage() {
           </div>
         </div>
         <div className={styles.toolbar}>
-          <label className={styles.field} htmlFor="customer-search">
-            Search customers
-            <input
-              className={styles.search}
-              id="customer-search"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Code, name, or address"
-            />
-          </label>
+          <SearchAutocomplete
+            id="customer-search"
+            label="Search customers"
+            fieldClassName={styles.field}
+            inputClassName={styles.search}
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Code, name, or address"
+            loading={loading || query.trim() !== debouncedQuery}
+            unavailable={Boolean(error)}
+            serverFiltered
+            suggestions={customers.map((customer) => ({
+              id: customer.custno,
+              value: customer.custno,
+              label: customer.custname || customer.custno,
+              detail: [customer.custno, customer.address, customer.payterm].filter(Boolean).join(" · "),
+            }))}
+          />
           {permissions?.canViewDeleted && (
             <label className={styles.checkLabel}>
               <input

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import styles from "@/components/ModuleWorkspace.module.css";
 import EmployeeTable, { type EmployeeListItem } from "./EmployeeTable";
@@ -31,6 +32,7 @@ export default function EmployeesPage() {
   const [employees, setEmployees] = useState<EmployeeListItem[]>([]);
   const [permissions, setPermissions] = useState<EmployeePermissions | null>(null);
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedSearch(query.trim());
   const [gender, setGender] = useState("");
   const [status, setStatus] = useState("active");
   const [loading, setLoading] = useState(true);
@@ -46,7 +48,7 @@ export default function EmployeesPage() {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams({ q: query, gender, status });
+      const params = new URLSearchParams({ q: debouncedQuery, gender, status });
       const response = await fetch(`/api/employees?${params}`, { cache: "no-store", signal });
       const body = await response.json() as EmployeeResponse;
       if (signal?.aborted) return;
@@ -68,7 +70,7 @@ export default function EmployeesPage() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [query, gender, status, router]);
+  }, [debouncedQuery, gender, status, router]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -180,9 +182,24 @@ export default function EmployeesPage() {
       )}
       {!error && <section className={styles.card} aria-label="Employee list">
         <div className={styles.toolbar}>
-          <label className={styles.field} htmlFor="employee-search">Search employees
-            <input id="employee-search" className={styles.search} type="search" maxLength={100} value={query} placeholder="Employee No. or Name" onChange={(event) => setQuery(event.target.value)} />
-          </label>
+          <SearchAutocomplete
+            id="employee-search"
+            label="Search employees"
+            fieldClassName={styles.field}
+            inputClassName={styles.search}
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Employee No. or Name"
+            loading={loading || query.trim() !== debouncedQuery}
+            unavailable={Boolean(error)}
+            serverFiltered
+            suggestions={employees.map((employee) => ({
+              id: employee.empno,
+              value: employee.empno,
+              label: [employee.firstname, employee.lastname].filter(Boolean).join(" ") || employee.empno,
+              detail: [employee.empno, employee.department, employee.currentJob].filter(Boolean).join(" · "),
+            }))}
+          />
           <label className={styles.field} htmlFor="employee-gender">Gender
             <select id="employee-gender" value={gender} onChange={(event) => setGender(event.target.value)}>
               <option value="">All</option><option value="F">Female</option><option value="M">Male</option>
