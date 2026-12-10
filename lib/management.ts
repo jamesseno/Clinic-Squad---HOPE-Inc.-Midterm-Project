@@ -43,6 +43,7 @@ export interface ManagementResponse {
   role: ManagementRole;
   sections: ManagementSection[];
   departments: DepartmentOption[];
+  jobs?: DepartmentOption[];
   modules?: { code: string; name: string }[];
   rows?: ManagementRow[];
   total?: number;

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import DepartmentFilter from "@/components/DepartmentFilter";
+import DepartmentFilter, { JobFilter } from "@/components/DepartmentFilter";
 import NumberedPagination from "@/components/NumberedPagination";
 import type { DepartmentOption } from "@/lib/management";
 import SearchAutocomplete, { type SearchSuggestion } from "@/components/SearchAutocomplete";
@@ -21,6 +21,7 @@ interface AuditEntry {
   action_at: string;
   actor_role?: string | null;
   department_code?: string | null;
+  job_code?: string | null;
 }
 
 interface AuditResponse {
@@ -29,6 +30,7 @@ interface AuditResponse {
   hasMore?: boolean;
   total?: number;
   departments?: DepartmentOption[];
+  jobs?: DepartmentOption[];
   error?: string;
 }
 
@@ -39,9 +41,10 @@ interface AuditForm {
   table: string;
   actor: string;
   department: string;
+  job: string;
 }
 
-const emptyForm: AuditForm = { from: "", to: "", action: "", table: "", actor: "", department:"" };
+const emptyForm: AuditForm = { from: "", to: "", action: "", table: "", actor: "", department:"", job: "" };
 
 function formatTimestamp(value: string) {
   const timestamp = new Date(value);
@@ -57,6 +60,7 @@ function appliedFilterSummary(filters: AuditForm) {
     filters.action && filters.action.toLowerCase(),
     filters.table && `table ${filters.table}`,
     filters.department && `department ${filters.department}`,
+    filters.job && `job ${filters.job}`,
     filters.actor && `actor contains “${filters.actor}”`,
   ].filter((part): part is string => Boolean(part));
 
@@ -73,6 +77,7 @@ export default function AuditPage() {
   const [total,setTotal] = useState(0);
   const [size,setSize] = useState(10);
   const [departments,setDepartments] = useState<DepartmentOption[]>([]);
+  const [jobs, setJobs] = useState<DepartmentOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +118,7 @@ export default function AuditPage() {
       setPage(body.page ?? targetPage);
       setTotal(body.total ?? nextEntries.length);
       setDepartments(body.departments ?? []);
+      setJobs(body.jobs ?? []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not reach the audit history service.");
     } finally {
@@ -138,14 +144,14 @@ export default function AuditPage() {
     void load(emptyForm, 1,size);
   }
 
-  const { from, to, action, department } = appliedFilters;
+  const { from, to, action, department, job } = appliedFilters;
   const loadAuditSuggestions = useCallback(async (field: "table" | "actor", query: string, signal: AbortSignal) => {
-    const params = new URLSearchParams({ suggest: field, [field]: query, from, to, action, department });
+    const params = new URLSearchParams({ suggest: field, [field]: query, from, to, action, department, job });
     const response = await fetch(`/api/audit?${params}`, { signal, cache: "no-store" });
     if (!response.ok) throw new Error("Could not load audit suggestions.");
     const body = await response.json() as { suggestions: SearchSuggestion[] };
     return body.suggestions;
-  }, [action, from, to, department]);
+  }, [action, from, to, department, job]);
   const loadTableSuggestions = useCallback((query: string, signal: AbortSignal) =>
     loadAuditSuggestions("table", query, signal), [loadAuditSuggestions]);
   const loadActorSuggestions = useCallback((query: string, signal: AbortSignal) =>
@@ -269,6 +275,8 @@ export default function AuditPage() {
             />
             <DepartmentFilter className={workspaceStyles.field} value={fields.department} options={departments}
               onChange={value => setFields(current => ({...current, department:value}))} />
+            <JobFilter className={workspaceStyles.field} value={fields.job} options={jobs}
+              onChange={value => setFields(current => ({...current, job:value}))} />
             <div className={styles.filterActions}>
               <button className={workspaceStyles.primary} type="submit" disabled={loading}>Apply</button>
               <button className={workspaceStyles.secondary} type="button" disabled={loading} onClick={resetFilters}>Reset</button>
@@ -329,6 +337,7 @@ export default function AuditPage() {
                         <td>{entry.action_by}
                           {entry.actor_role && <small> · {entry.actor_role}</small>}
                           {entry.department_code && <small> · {departments.find(department => department.code === entry.department_code)?.name ?? entry.department_code}</small>}
+                          {entry.job_code && <small> · {jobs.find(job => job.code === entry.job_code)?.name ?? entry.job_code}</small>}
                         </td>
                         <td>
                           <details className={styles.changeDetails}>

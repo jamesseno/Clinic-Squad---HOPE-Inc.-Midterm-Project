@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
-import DepartmentFilter from "@/components/DepartmentFilter";
+import DepartmentFilter, { JobFilter } from "@/components/DepartmentFilter";
 import NumberedPagination from "@/components/NumberedPagination";
 import shared from "@/components/ModuleWorkspace.module.css";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -28,6 +28,7 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
   const [preview, setPreview] = useState(initialPreview === "user" || initialPreview === "admin" ? initialPreview : "");
   const [data,setData] = useState<ManagementResponse | null>(null);
   const [department,setDepartment] = useState("");
+  const [job, setJob] = useState("");
   const [search,setSearch] = useState("");
   const query = useDebouncedSearch(search.trim());
   const [dashboard,setDashboard] = useState("");
@@ -45,8 +46,10 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
   const [busy,setBusy] = useState(false);
   const [revision,setRevision] = useState(0);
 
+  const supportsJobFilter = section === "orders" || (dashboard || data?.layout?.dashboard) === "sales";
   const params = new URLSearchParams({section, department, q:query, page:String(page), size:String(size), dashboard, tab,
-    status:archived ? "archived" : "active", ...(preview ? {preview} : {})}).toString();
+    status:archived ? "archived" : "active", ...(preview ? {preview} : {}),
+    ...(supportsJobFilter && job ? {job} : {})}).toString();
   const reload = useCallback(() => setRevision(current => current + 1), []);
   useEffect(() => {
     const controller = new AbortController();
@@ -151,7 +154,7 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
     ? [{key:"sku",label:"SKU"},{key:"name",label:"Product"},{key:"category",label:"Category"},{key:"department_name",label:"Department"},{key:"stock",label:"Stock"},
       ...(priced ? [{key:"base_price",label:"Base price"}] : [])]
     : section === "orders"
-    ? [{key:"transno",label:"Order"},{key:"salesdate",label:"Date"},{key:"custname",label:"Customer"},{key:"department_name",label:"Department"},{key:"transaction_total",label:"Total"}]
+    ? [{key:"transno",label:"Order"},{key:"salesdate",label:"Date"},{key:"custname",label:"Customer"},{key:"department_name",label:"Department"},{key:"job_name",label:"Job"},{key:"transaction_total",label:"Total"}]
     : rules
     ? [{key:"name",label:"Rule"},{key:"prodcode",label:"Product"},{key:"minimum_quantity",label:"Minimum quantity"},{key:"discount_percent",label:"Discount (%)"},
        {key:"starts_on",label:"Starts"},{key:"ends_on",label:"Ends"},{key:"is_active",label:"Enabled"}]
@@ -184,11 +187,14 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
         {hasContent && section === "dashboards" && data?.layout && <>
           <div className={`${styles.panel} ${styles.filters}`}>
             <label className={shared.field}>Dashboard
-              <select value={dashboard || data.layout.dashboard} onChange={event => {setDashboard(event.target.value); resetSelection();}}>
+              <select value={dashboard || data.layout.dashboard} onChange={event => {setDashboard(event.target.value);setJob("");resetSelection();}}>
                 {data.dashboards?.map(row => <option key={row.key} value={row.key}>{row.name}</option>)}
               </select>
             </label>
             <DepartmentFilter options={data.departments} value={department} onChange={value => {setDepartment(value);setQuickProduct(null);}} className={shared.field} />
+            {data.layout.dashboard === "sales" &&
+              <JobFilter options={data.jobs ?? []} value={job} onChange={setJob} className={shared.field} />}
+            {(department || job) && <button className={shared.secondary} onClick={() => {setDepartment("");setJob("");setQuickProduct(null);}}>Clear filters</button>}
             {selectedDashboard?.canEdit && !readOnly && <button className={shared.primary} onClick={() => setEditor({kind:"layout"})}>Edit layout</button>}
           </div>
           <h2>{data.layout.title}</h2>
@@ -237,12 +243,14 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
                 onChange={event => {setSearch(event.target.value);resetSelection();}} />
             </label>
             <DepartmentFilter options={data.departments} value={department} onChange={value => {setDepartment(value);resetSelection();}} className={shared.field} />
+            {section === "orders" &&
+              <JobFilter options={data.jobs ?? []} value={job} onChange={value => {setJob(value);resetSelection();}} className={shared.field} />}
             {section === "catalog" && data.role === "superadmin" && <label className={shared.field}>Status
               <select value={archived ? "archived" : "active"} onChange={event => {setArchived(event.target.value === "archived");resetSelection();}}>
                 <option value="active">Active</option><option value="archived">Archived</option>
               </select>
             </label>}
-            {(department || search || archived) && <button className={shared.secondary} onClick={() => {setDepartment("");setSearch("");setArchived(false);resetSelection();}}>Clear filters</button>}
+            {(department || job || search || archived) && <button className={shared.secondary} onClick={() => {setDepartment("");setJob("");setSearch("");setArchived(false);resetSelection();}}>Clear filters</button>}
           </div>
           <div className={styles.controls}>
             {section === "catalog" && !archived && caps?.add && !readOnly && <button className={shared.primary} onClick={() => setEditor({kind:"product"})}>Add product</button>}
