@@ -35,6 +35,7 @@ export type ManagementSection = keyof typeof managementSections;
 export type DashboardType = keyof typeof dashboardTypes;
 export type Widget = keyof typeof widgetNames;
 export type ManagementRole = "user" | "admin" | "superadmin";
+export const roleNames: Record<ManagementRole, string> = { user: "User", admin: "Admin", superadmin: "Superadmin" };
 export type DepartmentOption = { code: string; name: string };
 export type ManagementRow = Record<string, string | number | boolean | null>;
 

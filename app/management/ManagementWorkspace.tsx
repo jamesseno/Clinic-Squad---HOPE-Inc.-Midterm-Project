@@ -5,11 +5,12 @@ import { useCallback, useEffect, useState } from "react";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import DepartmentFilter, { JobFilter } from "@/components/DepartmentFilter";
 import NumberedPagination from "@/components/NumberedPagination";
+import WorkspaceNavIcon from "@/components/WorkspaceNavIcon";
 import shared from "@/components/ModuleWorkspace.module.css";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
 import {
-  managementSections, widgetNames, type ManagementResponse, type ManagementRow, type ManagementRole, type ManagementSection,
+  managementSections, roleNames, widgetNames, type ManagementResponse, type ManagementRow, type ManagementSection,
 } from "@/lib/management";
 import { DashboardForm, FormDialog, PriceForm, ProductForm, RuleForm, StockForm, WorkspaceSettings } from "./ManagementForms";
 import styles from "./Management.module.css";
@@ -17,7 +18,20 @@ import PriceQuote from "./PriceQuote";
 
 type Editor = { kind: "product" | "price" | "rule" | "layout" | "quote" | "stock"; row?: ManagementRow; skus?: string[] }
   | {kind:"confirm"; title:string; label:string; payload:Record<string,unknown>};
-const roleNames: Record<ManagementRole,string> = { user:"User", admin:"Admin", superadmin:"Superadmin" };
+const sectionTabs = {
+  dashboards: { label: "Dashboards", icon: "overview" },
+  catalog: { label: "Catalog", icon: "product" },
+  pricing: { label: "Pricing", icon: "operations" },
+  orders: { label: "Orders", icon: "sales" },
+  users: { label: "Users", icon: "users" },
+  audit: { label: "Audit", icon: "audit" },
+  settings: { label: "Settings", icon: "settings" },
+};
+
+const metricIcons = {
+  products: "product", stock: "product", revenue: "reports",
+  orders: "sales", openOrders: "audit", reorder: "operations",
+};
 const currency = new Intl.NumberFormat("en-PH", { style:"currency", currency:"USD" });
 const number = new Intl.NumberFormat("en-PH", {maximumFractionDigits:2});
 const money = (value: string | number | boolean | null | undefined) => value == null ? "—" : currency.format(Number(value));
@@ -145,6 +159,7 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
   const selectedDashboard = data?.layout && data.dashboards?.find(row => row.key === data.layout?.dashboard);
   const hasContent = data?.sections?.includes(section);
   const name = managementSections[section];
+  const showListActions = selected.length > 0 || (section === "orders" && !readOnly);
   function confirmArchive(skus: string[]) {
     setEditor({kind:"confirm", title: archived ? "Restore selected products?" : "Archive selected products?",
       label:archived ? "Restore products" : "Archive products", payload:{action:archived?"restore":"archive",skus}});
@@ -163,26 +178,33 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
 
   return <ModuleWorkspace section={name}>
     <div className={styles.workspace}>
-      <nav className={styles.navigation} aria-label="Management modules">
+      {(data?.sections?.length ?? 0) > 0 && <nav className={styles.navigation} aria-label="Management modules">
         {(data?.sections ?? []).map(key => <Link key={key}
           href={key === "users" && !preview ? "/users" : key === "audit" && !preview ? "/audit" : `/management/${key}${preview ? `?preview=${preview}` : ""}`}
-          aria-current={key === section ? "page" : undefined}>{managementSections[key]}</Link>)}
-      </nav>
+          aria-current={key === section ? "page" : undefined}>
+          <WorkspaceNavIcon code={sectionTabs[key].icon} className={styles.tabIcon} />
+          {sectionTabs[key].label}
+        </Link>)}
+      </nav>}
       <div className={styles.content}>
         <header className={styles.top}>
-          <h1>{name}</h1>
-          {!!data && data.actorRole === "superadmin" && <label className={shared.field}>Preview as
+          <h1>{data?.layout?.title ?? name}</h1>
+          <div className={styles.headerActions}>
+          {data?.actorRole === "superadmin" && <label className={shared.field}>Preview as
             <select value={preview} onChange={event => {
               setPreview(event.target.value === "user" ? "user" : event.target.value === "admin" ? "admin" : "");
-              setDepartment(""); setDashboard(""); setEditor(null); resetSelection();
+              setDepartment(""); setJob(""); setDashboard(""); setEditor(null); resetSelection();
             }}>
               <option value="">Superadmin</option><option value="admin">Admin</option><option value="user">User</option>
             </select>
           </label>}
+          {hasContent && section === "catalog" && !archived && caps?.add && !readOnly && <button className={shared.primary} onClick={() => setEditor({kind:"product"})}>Add product</button>}
+          {hasContent && rules && caps?.prices && !readOnly && <button className={shared.primary} onClick={() => setEditor({kind:"rule"})}>Add pricing rule</button>}
+          </div>
         </header>
-        {readOnly && <p className={shared.notice}>Role preview uses {roleNames[data?.role ?? "user"]} permissions. Changes are disabled in preview.</p>}
-        {notice && <p className={shared.notice} role="status">{notice}</p>}
-        {error && <p className={shared.error} role="alert">{error}</p>}
+        {readOnly && <p className={styles.previewNotice}>Previewing {roleNames[data?.role ?? "user"]} permissions. Changes are disabled in preview.</p>}
+        {notice && <p className={styles.successNotice} role="status">{notice}</p>}
+        {error && <p className={styles.errorNotice} role="alert">{error}</p>}
         {!data && loading && <p role="status">Loading workspace module…</p>}
         {hasContent && section === "dashboards" && data?.layout && <>
           <div className={`${styles.panel} ${styles.filters}`}>
@@ -197,11 +219,10 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
             {(department || job) && <button className={shared.secondary} onClick={() => {setDepartment("");setJob("");setQuickProduct(null);}}>Clear filters</button>}
             {selectedDashboard?.canEdit && !readOnly && <button className={shared.primary} onClick={() => setEditor({kind:"layout"})}>Edit layout</button>}
           </div>
-          <h2>{data.layout.title}</h2>
           <div className={styles.metricGrid}>
             {data.layout.widgets.filter(widget => data.metrics?.[widget] !== undefined).map(widget =>
               <article className={`${styles.panel} ${styles.metric}`} key={widget}>
-                <small>{widgetNames[widget]}</small>
+                <span className={styles.metricLabel}><WorkspaceNavIcon code={metricIcons[widget]} className={styles.metricIcon} />{widgetNames[widget]}</span>
                 <strong>{widget === "revenue" ? money(data.metrics?.[widget]) : number.format(data.metrics?.[widget] ?? 0)}</strong>
               </article>)}
           </div>
@@ -231,8 +252,8 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
           <div className={styles.controls}>{readOnly ? "Available with this role. Exit preview to open the module." :
             <Link className={shared.primary} href={section === "users" ? "/users" : "/audit"}>Open {name}</Link>}</div>
         </section>}
-        {hasContent && ["catalog","pricing","orders"].includes(section) && data && <section className={styles.panel}>
-          {section === "pricing" && <div role="group" aria-label="Pricing views" className={styles.controls}>
+        {hasContent && ["catalog","pricing","orders"].includes(section) && data && <section className={styles.panel} aria-busy={loading}>
+          {section === "pricing" && <div role="group" aria-label="Pricing views" className={`${styles.controls} ${styles.viewSwitch}`}>
             <button type="button" className={shared.secondary} aria-pressed={tab === "prices"} onClick={() => {setTab("prices");resetSelection();}}>Prices and tax</button>
             <button type="button" className={shared.secondary} aria-pressed={tab === "rules"} onClick={() => {setTab("rules");resetSelection();}}>Discounts and quantity tiers</button>
             <button type="button" className={shared.secondary} onClick={() => setEditor({kind:"quote"})}>Calculate price</button>
@@ -252,16 +273,14 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
             </label>}
             {(department || job || search || archived) && <button className={shared.secondary} onClick={() => {setDepartment("");setJob("");setSearch("");setArchived(false);resetSelection();}}>Clear filters</button>}
           </div>
-          <div className={styles.controls}>
-            {section === "catalog" && !archived && caps?.add && !readOnly && <button className={shared.primary} onClick={() => setEditor({kind:"product"})}>Add product</button>}
-            {rules && caps?.prices && !readOnly && <button className={shared.primary} onClick={() => setEditor({kind:"rule"})}>Add pricing rule</button>}
+          {showListActions && <div className={styles.listActions}>
             {selected.length > 0 && section === "catalog" && selectRows && <button className={archived ? shared.primary : shared.danger} onClick={() => confirmArchive(selected)}>{archived ? "Restore" : "Archive"} {selected.length} selected</button>}
             {selected.length > 0 && section === "pricing" && selectRows && <button className={shared.primary} onClick={() => setEditor({kind:"price",skus:selected})}>Edit {selected.length} selected</button>}
-            {section === "orders" && !readOnly && <Link href="/sales">Manage transactions</Link>}
-          </div>
-          {loading && <p className={shared.empty} role="status">Loading records…</p>}
-          {!loading && !rows.length && <p className={shared.empty}>No records match these filters.</p>}
-          {rows.length > 0 && <div className={shared.tableWrap}>
+            {section === "orders" && !readOnly && <Link href="/sales">Manage transactions <span aria-hidden="true">→</span></Link>}
+          </div>}
+          {loading && !rows.length && <p className={shared.empty} role="status">Loading records…</p>}
+          {!loading && !rows.length && <p className={styles.emptyState}>No records match these filters.</p>}
+          {rows.length > 0 && <div className={shared.tableWrap} tabIndex={0} role="region" aria-label={`${name} table`}>
             <table className={`${shared.table} ${styles.table}`}>
               <caption className={shared.srOnly}>{name}</caption>
               <thead><tr>
