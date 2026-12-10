@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { jobCodePattern, loadJobOptions } from "@/lib/job-filters";
 import { dashboardTypes, defaultViewRights, managementSections, type DashboardType, type ManagementRole, type ManagementSection } from "@/lib/management";
 import { getSprint2ApiContext, type Sprint2ApiContext } from "@/lib/sprint2-api";
 
@@ -73,10 +74,12 @@ export async function GET(request: Request) {
   const section = params.get("section") ?? "dashboards";
   if (!owned(managementSections, section)) return fail("Choose a workspace module.", 400);
   const department = params.get("department") || null;
+  const job = params.get("job") || null;
   const query = (params.get("q") ?? "").trim();
   const size = Number(params.get("size") ?? "10");
   const page = Number(params.get("page") ?? "1");
   if (query.length > 100 || (department && !/^[A-Z0-9_-]{1,3}$/i.test(department)) ||
+    (job && !jobCodePattern.test(job)) ||
     ![10,25,50].includes(size) || !Number.isSafeInteger(page) || page < 1 || page > Math.floor(2147483647 / size)) {
     return fail("Check the search, department, and page filters.", 400);
   }
@@ -86,9 +89,15 @@ export async function GET(request: Request) {
     const auth = await authorize(context, params.get("preview"));
     const { role, actorRole, sections, can, dashboards, settings } = auth;
     if (!sections.includes(section)) return reply({ actorRole, role, sections, error: "You do not have access to this module." }, 403);
-    const { data: departments, error: departmentError } = await context.admin.from("department")
-      .select("deptcode,deptname").eq("is_deleted", false).order("deptname");
-    if (departmentError) return databaseError(departmentError);
+    const dashboard = section === "dashboards" ? params.get("dashboard") || dashboards[0]?.key : undefined;
+    const supportsJobFilter = section === "orders" || dashboard === "sales";
+    if (job && !supportsJobFilter) return fail("Job filtering is available for orders and the Sales dashboard.", 400);
+    const [departmentOptions, jobOptions] = await Promise.all([
+      context.admin.from("department").select("deptcode,deptname").eq("is_deleted", false).order("deptname"),
+      supportsJobFilter ? loadJobOptions(context.admin, true) : Promise.resolve({ jobs: [], error: null }),
+    ]);
+    if (departmentOptions.error) return databaseError(departmentOptions.error);
+    if (jobOptions.error) return databaseError(jobOptions.error);
     const permissions = {
       add: role === actorRole && can("add_product"),
       edit: role === actorRole && can("edit_product"),
@@ -97,10 +106,10 @@ export async function GET(request: Request) {
       prices: role === actorRole && can("edit_price"),
     };
     const common = { actorRole, role, sections, permissions,
-      departments: departments.map(row => ({ code: row.deptcode, name: row.deptname })) };
+      departments: departmentOptions.data.map(row => ({ code: row.deptcode, name: row.deptname })),
+      jobs: jobOptions.jobs };
 
     if (section === "dashboards") {
-      const dashboard = params.get("dashboard") || dashboards[0]?.key;
       if (!dashboard || !owned(dashboardTypes, dashboard) || !dashboards.some(row => row.key === dashboard)) {
         return fail("You do not have access to this dashboard.", 403);
       }
@@ -110,6 +119,7 @@ export async function GET(request: Request) {
           p_department: department,
           p_catalog: dashboard === "inventory" || (dashboard === "overview" && sections.includes("catalog")),
           p_sales: dashboard === "sales" || (dashboard === "overview" && sections.includes("orders")),
+          ...(job ? { p_job: job } : {}),
         }),
       ]);
       if (layout.error || metrics.error) return databaseError(layout.error ?? metrics.error!);
@@ -176,11 +186,12 @@ export async function GET(request: Request) {
     const table = section === "orders" ? "management_orders" : "management_catalog";
     const showPrices = section === "pricing" || ["view_price","edit_price","add_price","delete_price"].some(can);
     const columns = section === "orders"
-      ? "transno,salesdate,custno,custname,empno,department_name,transaction_total,archived"
+      ? "transno,salesdate,custno,custname,empno,department_name,job_name,transaction_total,archived"
       : "sku,name,description,category,unit,department_code,department_name,module_code,stock,archived" +
         (showPrices ? ",base_price,sale_price,tax_rate" : "");
     let list = context.admin.from(table).select(columns, { count: "exact" });
     if (department) list = list.eq("department_code", department);
+    if (job) list = list.eq("job_code", job);
     if (query) list = list.ilike("search_key", `%${literal(query)}%`);
     if (params.get("status") === "archived" && role === "superadmin" && section === "catalog") list = list.eq("archived", true);
     else list = list.eq("archived", false);

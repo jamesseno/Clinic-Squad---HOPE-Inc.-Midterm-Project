@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import DepartmentFilter from "@/components/DepartmentFilter";
+import DepartmentFilter, { JobFilter } from "@/components/DepartmentFilter";
 import NumberedPagination from "@/components/NumberedPagination";
 import type { DepartmentOption } from "@/lib/management";
 import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
@@ -24,6 +24,7 @@ interface EmployeePermissions {
 interface EmployeeResponse {
   employees?: EmployeeListItem[];
   departments?: DepartmentOption[];
+  jobs?: DepartmentOption[];
   permissions?: EmployeePermissions;
   error?: string;
 }
@@ -43,6 +44,8 @@ export default function EmployeesPage() {
   const [size, setSize] = useState(10);
   const [department, setDepartment] = useState("");
   const [departments, setDepartments] = useState<DepartmentOption[]>([]);
+  const [job, setJob] = useState("");
+  const [jobs, setJobs] = useState<DepartmentOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<EmployeePanel | null>(null);
@@ -56,7 +59,7 @@ export default function EmployeesPage() {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams({ q: debouncedQuery, gender, status, ...(department ? {department} : {}) });
+      const params = new URLSearchParams({ q: debouncedQuery, gender, status, department, job });
       const response = await fetch(`/api/employees?${params}`, { cache: "no-store", signal });
       const body = await response.json() as EmployeeResponse;
       if (signal?.aborted) return;
@@ -70,6 +73,7 @@ export default function EmployeesPage() {
       const records = body.employees ?? [];
       setEmployees(records);
       setDepartments(body.departments ?? []);
+      setJobs(body.jobs ?? []);
       setPermissions(body.permissions ?? null);
     } catch {
       if (!signal?.aborted) {
@@ -80,7 +84,7 @@ export default function EmployeesPage() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [debouncedQuery, gender, status, department, router]);
+  }, [debouncedQuery, gender, status, department, job, router]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -219,15 +223,16 @@ export default function EmployeesPage() {
             </select>
           </label>
           <DepartmentFilter value={department} options={departments} onChange={value => {setDepartment(value);setPage(1);}} className={styles.field} />
+          <JobFilter value={job} options={jobs} onChange={value => {setJob(value);setPage(1);}} className={styles.field} />
           {permissions?.canViewDeleted && <label className={styles.field} htmlFor="employee-status">Status
             <select id="employee-status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
               <option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All</option>
             </select>
           </label>}
-          <button className={styles.secondary} type="button" onClick={() => { setQuery(""); setGender(""); setStatus("active"); setDepartment(""); setPage(1); }}>Clear filters</button>
+          <button className={styles.secondary} type="button" onClick={() => { setQuery(""); setGender(""); setStatus("active"); setDepartment(""); setJob(""); setPage(1); }}>Clear filters</button>
         </div>
         {loading ? <p className={styles.empty} role="status">Loading employees…</p> : employees.length === 0 ? (
-          <p className={styles.empty}>{query || gender || department || status !== "active" ? "No records match these filters." : "No active employees yet."}</p>
+          <p className={styles.empty}>{query || gender || department || job || status !== "active" ? "No records match these filters." : "No active employees yet."}</p>
         ) : (
           <>
             <EmployeeTable employees={pageEmployees} canViewMetadata={permissions?.canViewMetadata ?? false} renderActions={actions} />

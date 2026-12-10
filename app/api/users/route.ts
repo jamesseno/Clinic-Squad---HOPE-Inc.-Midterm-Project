@@ -1,4 +1,5 @@
 import { collectPages } from "@/lib/collect-pages";
+import { loadJobOptions } from "@/lib/job-filters";
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -73,15 +74,19 @@ export async function GET() {
   }
 
   const employeeIds = [...new Set((users ?? []).flatMap(user => user.empno ? [user.empno] : []))];
-  const departmentCodes = new Map<string, string>();
+  const positions = new Map<string, { deptcode: string | null; jobcode: string | null }>();
   for (let start = 0; start < employeeIds.length; start += 100) {
-    const position = await admin.from("employee_current_position").select("empno,deptcode")
+    const position = await admin.from("employee_current_position").select("empno,deptcode,jobcode")
       .in("empno",employeeIds.slice(start,start+100));
-    if (position.error) return fail("Could not load user departments.", 500);
-    for (const row of position.data ?? []) if (row.deptcode) departmentCodes.set(row.empno,row.deptcode);
+    if (position.error) return fail("Could not load user assignments.", 500);
+    for (const row of position.data ?? []) positions.set(row.empno, row);
   }
-  const departments = await admin.from("department").select("deptcode,deptname").eq("is_deleted",false).order("deptname");
+  const [departments, jobOptions] = await Promise.all([
+    admin.from("department").select("deptcode,deptname").eq("is_deleted",false).order("deptname"),
+    loadJobOptions(admin),
+  ]);
   if (departments.error) return fail("Could not load departments.", 500);
+  if (jobOptions.error) return fail("Could not load jobs.", 500);
 
   const protectedSuperadminId =
     access.context.roleCode === "superadmin" ? await getLastActiveSuperadminId(admin) : null;
@@ -90,6 +95,7 @@ export async function GET() {
     {
       role: access.context.roleCode,
       departments: departments.data?.map(row => ({ code: row.deptcode, name:row.deptname })) ?? [],
+      jobs: jobOptions.jobs,
       users: (users ?? []).map((user) => ({
         id: user.id,
         email: user.email,
@@ -101,7 +107,8 @@ export async function GET() {
         createdAt: user.created_at,
         updatedAt: user.updated_at,
         protected: user.id === protectedSuperadminId,
-        departmentCode: user.empno ? departmentCodes.get(user.empno) ?? null : null,
+        departmentCode: user.empno ? positions.get(user.empno)?.deptcode ?? null : null,
+        jobCode: user.empno ? positions.get(user.empno)?.jobcode ?? null : null,
       })),
     },
     { status: 200, headers: noStore },

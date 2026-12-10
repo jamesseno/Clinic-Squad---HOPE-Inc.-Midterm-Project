@@ -227,8 +227,15 @@ departments for accounts, and the acting employee’s recorded department for
 new audit entries. Historical entries without department data remain
 available in the unfiltered audit list.
 
+The Job and Department filters can be combined on Employees, User Management,
+Orders, the Sales dashboard, and Audit. Employees and linked user accounts use
+the current assignment. Orders and sales metrics use the assignment effective
+on the sale date. Audit captures the actor's job when each new entry is written.
+Older entries remain available with **All jobs** selected.
+
 Apply `20261210100000_workspace_management.sql` followed by
-`20261210101000_workspace_updates.sql` before deploying. The feature adds
+`20261210101000_workspace_updates.sql` and
+`20261210102000_workspace_job_filters.sql` before deploying. The feature adds
 separate view and edit rights for Overview, Inventory, and Sales dashboards.
 Assign them through **User Management → Rights**. A Superadmin can preview
 the default permissions of User and Admin in the management header. Preview

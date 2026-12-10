@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import LoadingIndicator from "@/components/LoadingIndicator";
 import NumberedPagination from "@/components/NumberedPagination";
-import DepartmentFilter from "@/components/DepartmentFilter";
+import DepartmentFilter, { JobFilter } from "@/components/DepartmentFilter";
 import type { DepartmentOption } from "@/lib/management";
 import SearchAutocomplete from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
@@ -27,6 +27,7 @@ interface ManagedUser {
   updatedAt: string;
   protected: boolean;
   departmentCode?: string | null;
+  jobCode?: string | null;
 }
 
 interface FieldErrors {
@@ -73,6 +74,8 @@ export default function UsersPage() {
   const [search, setSearch] = useState("");
   const [departments, setDepartments] = useState<DepartmentOption[]>([]);
   const [department, setDepartment] = useState("");
+  const [jobs, setJobs] = useState<DepartmentOption[]>([]);
+  const [job, setJob] = useState("");
   const [requestedPage, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [roleFilter, setRoleFilter] = useState<Role | "all">("all");
@@ -89,6 +92,7 @@ export default function UsersPage() {
         role?: Role;
         users?: ManagedUser[];
         departments?: DepartmentOption[];
+        jobs?: DepartmentOption[];
         error?: string;
       };
 
@@ -104,6 +108,7 @@ export default function UsersPage() {
       setManagerRole(body.role ?? "user");
       setUsers(body.users ?? []);
       setDepartments(body.departments ?? []);
+      setJobs(body.jobs ?? []);
     } catch {
       setError("Could not reach the user management service.");
     } finally {
@@ -147,7 +152,8 @@ export default function UsersPage() {
       const searchMatches =
         !query ||
         `${user.firstName} ${user.lastName} ${user.email}`.toLowerCase().includes(query);
-      return statusMatches && roleMatches && searchMatches && (!department || user.departmentCode === department);
+      return statusMatches && roleMatches && searchMatches &&
+        (!department || user.departmentCode === department) && (!job || user.jobCode === job);
     });
 
     return filtered.sort((left, right) => {
@@ -159,7 +165,7 @@ export default function UsersPage() {
       }
       return left.lastName.localeCompare(right.lastName) || left.firstName.localeCompare(right.firstName);
     });
-  }, [users, statusFilter, roleFilter, search, sortOrder, department]);
+  }, [users, statusFilter, roleFilter, search, sortOrder, department, job]);
 
   const page = Math.min(requestedPage, Math.max(1, Math.ceil(visibleUsers.length / pageSize)));
   const pageUsers = visibleUsers.slice((page - 1) * pageSize, page * pageSize);
@@ -459,6 +465,7 @@ export default function UsersPage() {
             </select>
           </label>
           <DepartmentFilter value={department} options={departments} onChange={value => {setDepartment(value);setPage(1);}} />
+          <JobFilter value={job} options={jobs} onChange={value => {setJob(value);setPage(1);}} />
           <label>
             Sort by
             <select

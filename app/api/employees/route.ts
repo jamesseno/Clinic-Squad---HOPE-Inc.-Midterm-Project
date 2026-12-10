@@ -1,4 +1,5 @@
 import { collectPages } from "@/lib/collect-pages";
+import { jobCodePattern, loadJobOptions } from "@/lib/job-filters";
 import { NextResponse } from "next/server";
 import { hasAnyBusinessRight } from "@/lib/business-access";
 import { getSprint2ApiContext, hasRight, isManager, mapBusinessDatabaseError } from "@/lib/sprint2-api";
@@ -44,12 +45,14 @@ export async function GET(request: Request) {
   if (!hasAnyBusinessRight(context.access, employeeListRights)) return fail("You do not have Employee access.", 403);
 
   const params = new URL(request.url).searchParams;
-  if ([...params.keys()].some((key) => !["q", "gender", "status", "department"].includes(key) || params.getAll(key).length !== 1)) {
+  if ([...params.keys()].some((key) => !["q", "gender", "status", "department", "job"].includes(key) || params.getAll(key).length !== 1)) {
     return fail("Invalid Employee filters.", 400);
   }
 
   const department = params.get("department") ?? "";
   if (department && !/^[\w-]{1,3}$/.test(department)) return fail("Choose a valid department.", 400);
+  const job = params.get("job") ?? "";
+  if (job && !jobCodePattern.test(job)) return fail("Choose a valid job.", 400);
   const search = (params.get("q") ?? "").trim();
   if (search.length > 100) return fail("Employee search must be 100 characters or fewer.", 400);
   const gender = params.get("gender") ?? "";
@@ -93,11 +96,18 @@ export async function GET(request: Request) {
     if (error) return databaseFailure(error, "employee current-position list");
     positionData.push(...((data ?? []) as PositionRow[]));
   }
-  const departments = await context.admin.from("department").select("deptcode,deptname").eq("is_deleted",false).order("deptname");
+  const [departments, jobOptions] = await Promise.all([
+    context.admin.from("department").select("deptcode,deptname").eq("is_deleted",false).order("deptname"),
+    loadJobOptions(context.admin),
+  ]);
   if (departments.error) return databaseFailure(departments.error, "department filters");
+  if (jobOptions.error) return databaseFailure(jobOptions.error, "job filters");
 
   const positions = new Map(positionData.map((position) => [position.empno, position]));
-  const employees = filteredEmployees.filter(employee => !department || positions.get(employee.empno)?.deptcode === department).map((employee) => {
+  const employees = filteredEmployees.filter(employee => {
+    const position = positions.get(employee.empno);
+    return (!department || position?.deptcode === department) && (!job || position?.jobcode === job);
+  }).map((employee) => {
     const currentPosition = positions.get(employee.empno);
     return {
       empno: employee.empno,
@@ -112,6 +122,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     employees,
     departments:departments.data.map(row => ({code:row.deptcode,name:row.deptname})),
+    jobs: jobOptions.jobs,
     permissions: {
       canViewMetadata,
       canViewDeleted,
