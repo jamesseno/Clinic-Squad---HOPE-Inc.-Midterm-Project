@@ -94,15 +94,10 @@ button {
   flex-shrink: 0;
 }
 
-.brand-mark,
-.brand-mark svg {
+.brand-mark {
   display: block;
   width: 42px;
   height: 42px;
-}
-
-.brand-mark {
-  color: var(--purple);
 }
 
 .brand-name {
@@ -440,12 +435,6 @@ button {
   height: 25px;
   place-items: center;
   color: var(--purple);
-}
-
-.preview-mark svg {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 
 .preview-period {
@@ -1688,8 +1677,7 @@ button {
   border-top: 1px solid #e8e6ef;
 }
 
-.footer-brand .brand-mark,
-.footer-brand .brand-mark svg {
+.footer-brand .brand-mark {
   width: 29px;
   height: 29px;
 }
@@ -1919,8 +1907,7 @@ button {
     gap: 7px;
   }
 
-  .brand-mark,
-  .brand-mark svg {
+  .brand-mark {
     width: 36px;
     height: 36px;
   }
@@ -2441,8 +2428,7 @@ button {
     gap: 4px;
   }
 
-  .brand-mark,
-  .brand-mark svg {
+  .brand-mark {
     width: 30px;
     height: 30px;
   }
@@ -2472,8 +2458,7 @@ button {
     gap: 4px;
   }
 
-  .brand-mark,
-  .brand-mark svg {
+  .brand-mark {
     width: 33px;
     height: 33px;
   }
@@ -2527,11 +2512,6 @@ body[data-theme="dark"] .site-header,
 body[data-theme="dark"] .modules-section,
 body[data-theme="dark"] .site-footer {
   border-color: #403642;
-}
-
-body[data-theme="dark"] .brand-mark svg rect {
-  fill: #2b2530;
-  stroke: #b88d53;
 }
 
 body[data-theme="dark"] .theme-switch {

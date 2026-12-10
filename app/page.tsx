@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import AgreementLinks from "@/components/AgreementLinks";
 import SignupEmailVerification from "@/components/SignupEmailVerification";
 import ThemeSwitch from "@/components/ThemeSwitch";
+import HopeMark from "@/components/HopeMark";
 import type { GoogleAuthMode } from "@/lib/google-auth";
 import { Suspense, useState, type FormEvent, type ReactNode } from "react";
 
@@ -103,39 +104,6 @@ const stories = [
   },
 ];
 
-function LogoMark({ className = "brand-mark" }: { className?: string }) {
-  return (
-    <span className={className} aria-hidden="true">
-      <svg viewBox="0 0 48 48" fill="none">
-        <rect
-          x="4.5"
-          y="4.5"
-          width="39"
-          height="39"
-          rx="14"
-          fill="#F6F2E9"
-          stroke="#D8C49B"
-        />
-        <path
-          d="M16 31V20m16 11V20M16 26h16m-8-6v-2"
-          stroke="currentColor"
-          strokeWidth="2.1"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M24 18c-2.8-4.1-6.2-4.4-8.1-4.1.3 3.5 3.2 5.9 8.1 6.1m0-2c2.8-4.1 6.2-4.4 8.1-4.1-.3 3.5-3.2 5.9-8.1 6.1"
-          stroke="#71896D"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="24" cy="11.5" r="1.2" fill="#B88D53" />
-      </svg>
-    </span>
-  );
-}
-
 function ArrowIcon({ down = false }: { down?: boolean }) {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -201,7 +169,7 @@ function DashboardPreview() {
       <div className="workspace-preview">
         <div className="preview-topbar">
           <div className="preview-brand">
-            <LogoMark className="preview-mark" />
+            <HopeMark className="preview-mark" />
             <span>hope<span className="preview-period">.</span></span>
           </div>
           <div className="preview-top-actions">
@@ -513,7 +481,7 @@ export default function HomePage() {
       <header className="site-header">
         <div className="brand-group">
           <a className="brand" href="#" aria-label="Hope, Inc. home">
-            <LogoMark />
+            <HopeMark />
             <span className="brand-name">hope<span>.</span></span>
           </a>
           <ThemeSwitch />
@@ -836,7 +804,7 @@ export default function HomePage() {
 
       <footer className="site-footer" id="contact">
         <a className="brand footer-brand" href="#" aria-label="Hope, Inc. home">
-          <LogoMark />
+          <HopeMark />
           <span className="brand-name">hope<span>.</span></span>
         </a>
         <span className="footer-caption">A little more clarity for all the good you do.</span>
