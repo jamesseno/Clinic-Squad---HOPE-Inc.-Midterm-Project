@@ -97,12 +97,12 @@ async function roleId(roleCode) {
   return data.role_id;
 }
 
-async function makeUser(label, roleCode, accountStatus = "active", isBlocked = false) {
+async function makeUser(label, roleCode, accountStatus = "active", isBlocked = false, emailConfirmed = true) {
   const email = `sda-${label}-${suffix}@gmail.com`;
   const { data, error } = await admin.auth.admin.createUser({
     email,
     password,
-    email_confirm: true,
+    email_confirm: emailConfirmed,
     user_metadata: {
       first_name: label,
       last_name: "Verification",
@@ -180,6 +180,7 @@ try {
   const pendingPrivileged = await makeUser("pendingprivileged", "admin", "pending");
   const pendingAdmin = await makeUser("pendingadmin", "user", "pending");
   const pendingBlocked = await makeUser("blockedpending", "user", "pending", true);
+  const pendingUnverified = await makeUser("unverified", "user", "pending", false, false);
 
   const standardSession = await signIn(standard.email);
   assert(standardSession.result.status === 200, "standard user signs in (HTTP 200)");
@@ -255,6 +256,16 @@ try {
     superList.json.users.filter((user) => user.protected).length === 1,
     "only the last active superadmin row is protected",
   );
+
+  for (const jar of [managerSession.jar, superSession.jar]) {
+    const unverifiedApproval = await api(`/api/users/${pendingUnverified.id}/approve`, {
+      method: "POST",
+      body: { role: "user" },
+      jar,
+    });
+    assert(unverifiedApproval.status === 409, "approval requires email confirmation (HTTP 409)");
+  }
+  assert((await profileFor(pendingUnverified.id)).account_status === "pending", "unverified account stays pending");
 
   const approve = await api(`/api/users/${pending.id}/approve`, {
     method: "POST",

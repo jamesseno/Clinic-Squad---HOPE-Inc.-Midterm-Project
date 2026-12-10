@@ -3,12 +3,14 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import AgreementLinks from "@/components/AgreementLinks";
+import SignupEmailVerification from "@/components/SignupEmailVerification";
 import ThemeSwitch from "@/components/ThemeSwitch";
 import { useState, type FormEvent, type ReactNode } from "react";
 
 type AuthView =
   | "login"
   | "register"
+  | "verify-email"
   | "reset"
   | "reset-sent"
   | "set-password"
@@ -23,6 +25,7 @@ type PasswordField =
 const authLabels: Record<AuthView, string> = {
   login: "WELCOME BACK",
   register: "GET STARTED",
+  "verify-email": "CHECK YOUR EMAIL",
   reset: "ACCOUNT RECOVERY",
   "reset-sent": "CHECK YOUR EMAIL",
   "set-password": "NEW PASSWORD",
@@ -32,6 +35,7 @@ const authLabels: Record<AuthView, string> = {
 const authTitleIds: Record<AuthView, string> = {
   login: "auth-title",
   register: "register-title",
+  "verify-email": "verify-email-title",
   reset: "reset-title",
   "reset-sent": "reset-sent-title",
   "set-password": "set-password-title",
@@ -297,6 +301,7 @@ export default function HomePage() {
     "new-password-confirm": false,
   });
   const [formMessage, setFormMessage] = useState("");
+  const [verificationEmail, setVerificationEmail] = useState("");
 
   function showAuthView(view: AuthView) {
     setAuthView(view);
@@ -400,17 +405,22 @@ export default function HomePage() {
         }),
       });
       const body = (await response.json()) as {
-        message?: string;
         error?: string;
         fieldErrors?: Record<string, string>;
+        user?: { email: string };
       };
       if (!response.ok) {
         const fieldError = Object.values(body.fieldErrors ?? {})[0];
         setFormMessage(fieldError ?? body.error ?? "Registration failed. Please try again.");
         return;
       }
-      setFormMessage(body.message ?? "Account created. Pending admin approval.");
+      if (!body.user?.email) {
+        setFormMessage("Could not start email verification. Please try again.");
+        return;
+      }
+      setVerificationEmail(body.user.email);
       form.reset();
+      showAuthView("verify-email");
     } catch {
       setFormMessage("Could not reach the registration service.");
     }
@@ -675,6 +685,12 @@ export default function HomePage() {
                 <p className={`form-message${formMessage && authView === "register" ? " is-visible" : ""}${formMessage.startsWith("Please") && authView === "register" ? " is-error" : ""}`} role="status" aria-live="polite">{authView === "register" ? formMessage : ""}</p>
               </form>
               <p className="auth-switch">Already have an account? <button type="button" onClick={() => showAuthView("login")}>Log in</button></p>
+            </section>
+
+            <section className="auth-view" aria-labelledby="verify-email-title" hidden={authView !== "verify-email"}>
+              <h3 id="verify-email-title" tabIndex={-1}>Verify your email</h3>
+              {authView === "verify-email" && <SignupEmailVerification email={verificationEmail} />}
+              <p className="auth-switch"><button type="button" onClick={() => showAuthView("login")}>Back to Log In</button></p>
             </section>
 
             <section className="auth-view" aria-labelledby="reset-title" hidden={authView !== "reset"}>

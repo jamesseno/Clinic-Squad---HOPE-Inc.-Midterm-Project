@@ -1,35 +1,18 @@
 import { NextResponse } from "next/server";
 import { validateRegistration, type RegistrationFieldErrors } from "@/lib/registration";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createPublicAuthClient } from "@/lib/supabase/public-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const noStore = { "Cache-Control": "no-store" } as const;
 
-interface RegisterSuccessBody {
-  message: string;
-  account_status: "pending";
-  requiresEmailConfirmation: boolean;
-  user: { id: string; email: string };
-}
-
-function errorResponse(
-  error: string,
-  status: number,
-  fieldErrors?: RegistrationFieldErrors,
-) {
-  const body = fieldErrors ? { error, fieldErrors } : { error };
-  return NextResponse.json(body, { status, headers: noStore });
-}
-
-function isDuplicateEmailError(message: string, code: string): boolean {
-  return (
-    code === "email_exists" ||
-    message.includes("already registered") ||
-    message.includes("already exists") ||
-    (message.includes("email") && message.includes("exists"))
-  );
+function errorResponse(error: string, status: number, fieldErrors?: RegistrationFieldErrors) {
+  return NextResponse.json(fieldErrors ? { error, fieldErrors } : { error }, {
+    status,
+    headers: noStore,
+  });
 }
 
 export async function POST(request: Request) {
@@ -46,103 +29,107 @@ export async function POST(request: Request) {
   }
 
   const { firstName, lastName, email, phone, password } = validation.value;
-
   let admin: ReturnType<typeof createAdminClient>;
+  let auth: ReturnType<typeof createPublicAuthClient>;
   try {
     admin = createAdminClient();
-  } catch (configError) {
-    console.error("Registration configuration error:", configError);
-    return errorResponse("Registration is not configured on the server.", 500);
+    auth = createPublicAuthClient();
+  } catch {
+    return errorResponse("Registration is not configured on the server.", 503);
   }
 
-  // The role is always resolved here. Clients cannot request admin roles.
   const { data: role, error: roleError } = await admin
     .from("app_role")
     .select("role_id")
     .eq("role_code", "user")
     .maybeSingle();
-
   if (roleError || !role) {
-    console.error("Standard user role is unavailable:", roleError?.message);
-    return errorResponse("Registration is not configured on the server.", 500);
+    console.error("Standard user role is unavailable", roleError?.code);
+    return errorResponse("Registration is not configured on the server.", 503);
   }
 
-  const { data: existingProfile, error: lookupError } = await admin
+  const { data: existing, error: lookupError } = await admin
     .from("app_user")
-    .select("id")
-    .ilike("email", email)
+    .select("id, account_status, is_blocked")
+    .eq("email", email)
     .maybeSingle();
-
   if (lookupError) {
-    console.error("Duplicate-email pre-check failed:", lookupError.message);
-  } else if (existingProfile) {
-    return errorResponse("An account with this email already exists.", 409);
+    console.error("Registration profile lookup failed", lookupError.code);
+    return errorResponse("Registration failed. Please try again.", 500);
   }
 
-  // Supabase Auth creates the user and hashes the password. Using the admin
-  // API keeps the flow server-controlled and avoids anonymous signup throttles.
-  const { data: authData, error: authError } = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-    user_metadata: {
-      first_name: firstName,
-      last_name: lastName,
-      full_name: `${firstName} ${lastName}`,
-      password_setup_required: false,
-      ...(phone ? { phone } : {}),
-    },
-  });
-
-  if (authError) {
-    const message = (authError.message ?? "").toLowerCase();
-    const code = (authError as { code?: string }).code ?? "";
-
-    if (isDuplicateEmailError(message, code)) {
+  let userId: string;
+  if (existing) {
+    const { data, error } = await admin.auth.admin.getUserById(existing.id);
+    if (error || !data.user) {
+      return errorResponse("Could not verify account status. Please try again.", 503);
+    }
+    if (data.user.email_confirmed_at || existing.account_status !== "pending" || existing.is_blocked ||
+        data.user.email?.toLowerCase() !== email) {
       return errorResponse("An account with this email already exists.", 409);
     }
-    if (message.includes("password")) {
-      return errorResponse("Password does not meet the required rules.", 400, {
-        password: "Password does not meet the required rules.",
-      });
+    // Let the applicant return to the code form without changing their password.
+    userId = existing.id;
+  } else {
+    const { data, error } = await auth.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          first_name: firstName,
+          last_name: lastName,
+          full_name: `${firstName} ${lastName}`,
+          password_setup_required: false,
+          ...(phone ? { phone } : {}),
+        },
+      },
+    });
+    if (error) {
+      if (error.status === 429) {
+        return errorResponse("Too many attempts. Wait a minute and try again.", 429);
+      }
+      if (error.code === "user_already_exists" || error.code === "email_exists") {
+        return errorResponse("An account with this email already exists.", 409);
+      }
+      if (error.code === "weak_password") {
+        return errorResponse("Password does not meet the required rules.", 400, {
+          password: "Password does not meet the required rules.",
+        });
+      }
+      console.error("Supabase signup failed", error.code);
+      return errorResponse("Could not send a verification email. Please try again.", 500);
     }
 
-    console.error("Supabase Auth user creation failed:", authError.message);
-    return errorResponse("Registration failed. Please try again.", 500);
-  }
-
-  if (!authData.user) {
-    console.error("Supabase Auth returned no user and no error.");
-    return errorResponse("Registration failed. Please try again.", 500);
-  }
-
-  // `account_status` is hardcoded here. It is never read from the request,
-  // and the database CHECK constraint/RLS policy reject other values.
-  const { error: profileError } = await admin.from("app_user").insert({
-    id: authData.user.id,
-    email,
-    first_name: firstName,
-    last_name: lastName,
-    role_id: role.role_id,
-    account_status: "pending",
-    is_blocked: false,
-  });
-
-  if (profileError) {
-    console.error("Profile insert failed:", profileError.message);
-    const { error: cleanupError } = await admin.auth.admin.deleteUser(authData.user.id);
-    if (cleanupError) {
-      console.error("Cleanup after failed profile insert failed:", cleanupError.message);
+    if (data.session) {
+      // Without provider-side confirmation Supabase may issue a session immediately.
+      // Treat that configuration as unavailable before creating a workspace profile.
+      await auth.auth.signOut({ scope: "local" });
+      return errorResponse("Email verification is not configured. Contact your administrator.", 503);
     }
-    return errorResponse("Registration failed. Please try again.", 500);
+    if (!data.user || data.user.identities?.length === 0 || data.user.email_confirmed_at) {
+      return errorResponse("An account with this email already exists.", 409);
+    }
+    userId = data.user.id;
+
+    const { error: profileError } = await admin.from("app_user").upsert({
+      id: userId,
+      email,
+      first_name: firstName,
+      last_name: lastName,
+      role_id: role.role_id,
+      account_status: "pending",
+      is_blocked: false,
+    }, { onConflict: "id", ignoreDuplicates: true });
+    if (profileError) {
+      console.error("Registration profile insert failed", profileError.code);
+      return errorResponse("Could not save the registration. Please try again.", 500);
+    }
   }
 
-  const body: RegisterSuccessBody = {
-    message: "Account created. It is pending admin approval.",
+  return NextResponse.json({
+    message: existing ? "Enter your verification code, or request a new one." : "Check your email for your verification code.",
     account_status: "pending",
-    requiresEmailConfirmation: false,
-    user: { id: authData.user.id, email: authData.user.email ?? email },
-  };
-
-  return NextResponse.json(body, { status: 201, headers: noStore });
+    requiresEmailConfirmation: true,
+    user: { id: userId, email },
+  }, { status: existing ? 200 : 201, headers: noStore });
 }

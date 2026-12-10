@@ -7,6 +7,7 @@
  */
 import { useId, useMemo, useState, type FormEvent } from "react";
 import AgreementLinks from "@/components/AgreementLinks";
+import SignupEmailVerification from "@/components/SignupEmailVerification";
 import {
   getPasswordStrength,
   validateRegistration,
@@ -95,6 +96,7 @@ export default function RegisterForm({
         return;
       }
 
+      setValues(INITIAL_VALUES);
       setSuccess(payload);
       onSuccess?.(payload);
     } catch {
@@ -106,25 +108,10 @@ export default function RegisterForm({
 
   if (success) {
     return (
-      <section className={styles.card} aria-live="polite">
-        <div className={styles.successIcon} aria-hidden="true">✓</div>
-        <span className={styles.badge}>Status: Pending</span>
-        <h2 className={styles.successTitle}>Account created</h2>
-        <p className={styles.successText}>
-          Your account (<strong>{success.user.email}</strong>) has been created and is{" "}
-          <strong>pending admin approval</strong>. You will be able to sign in once an
-          administrator approves it.
-        </p>
-        {success.requiresEmailConfirmation && (
-          <div className={`${styles.alert} ${styles.note}`}>
-            We also sent a confirmation link to your email. Please confirm your address before
-            requesting approval.
-          </div>
-        )}
-        <div className={styles.note}>
-          Nothing to do on your end right now — an administrator will review your registration
-          shortly.
-        </div>
+      <section className={styles.card}>
+        <h2 className={styles.successTitle}>Verify your email</h2>
+        <SignupEmailVerification email={success.user.email} />
+        {loginHref && <p className={styles.footer}><a href={loginHref}>Back to Log in</a></p>}
       </section>
     );
   }
@@ -136,7 +123,7 @@ export default function RegisterForm({
       <header className={styles.header}>
         <h2 className={styles.title}>Create your account</h2>
         <p className={styles.subtitle}>
-          New accounts are reviewed by an administrator before activation.
+          Verify your email before an administrator reviews your account.
         </p>
       </header>
 
