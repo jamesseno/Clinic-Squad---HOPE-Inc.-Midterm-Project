@@ -218,11 +218,11 @@ docs/                Sprint documentation, test evidence, and issue records
 ### Workspace management
 
 Open **Workspace management** from the sidebar to access configurable dashboards,
-the product catalog and inventory, pricing, and orders. User Management and
+Products and inventory, and Sales & Orders. Product pricing is inside Products.
+User Management and
 System Audit retain their account and audit tools from the same navigation.
 The numbered tables report the matching total and support 10, 25, or 50 records
-per page. Department filters use the assigned department for catalog items,
-the employee’s department on the sale date for orders, linked employee
+per page. Department filters use the employee’s department on the sale date for orders, linked employee
 departments for accounts, and the acting employee’s recorded department for
 new audit entries. Historical entries without department data remain
 available in the unfiltered audit list.
@@ -234,12 +234,11 @@ on the sale date. Audit captures the actor's job when each new entry is written.
 Older entries remain available with **All jobs** selected.
 
 Apply `20261210100000_workspace_management.sql` followed by
-`20261210101000_workspace_updates.sql` and
-`20261210102000_workspace_job_filters.sql` before deploying. The feature adds
+`20261210101000_workspace_updates.sql`,
+`20261210102000_workspace_job_filters.sql`, and
+`20261210103000_product_pricing_access.sql` before deploying. The feature adds
 separate view and edit rights for Overview, Inventory, and Sales dashboards.
-Assign them through **User Management → Rights**. A Superadmin can preview
-the default permissions of User and Admin in the management header. Preview
-uses its own read scope and disables writes without changing the signed-in role.
+Assign dashboard and pricing access through **User Management → Rights**.
 
 New pricing and stock changes refresh open management dashboards. Base-price
 overrides use the existing effective-date price history. **Calculate price**

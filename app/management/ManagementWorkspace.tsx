@@ -10,7 +10,7 @@ import shared from "@/components/ModuleWorkspace.module.css";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
 import {
-  managementSections, roleNames, widgetNames, type ManagementResponse, type ManagementRow, type ManagementSection,
+  managementSections, widgetNames, type ManagementResponse, type ManagementRow, type ManagementSection,
 } from "@/lib/management";
 import { DashboardForm, FormDialog, PriceForm, ProductForm, RuleForm, StockForm, WorkspaceSettings } from "./ManagementForms";
 import styles from "./Management.module.css";
@@ -20,8 +20,8 @@ type Editor = { kind: "product" | "price" | "rule" | "layout" | "quote" | "stock
   | {kind:"confirm"; title:string; label:string; payload:Record<string,unknown>};
 const sectionTabs = {
   dashboards: { label: "Dashboards", icon: "overview" },
-  catalog: { label: "Catalog", icon: "product" },
-  pricing: { label: "Pricing", icon: "operations" },
+  catalog: { label: "Products", icon: "product" },
+  pricing: { label: "Products", icon: "product" },
   orders: { label: "Orders", icon: "sales" },
   users: { label: "Users", icon: "users" },
   audit: { label: "Audit", icon: "audit" },
@@ -38,8 +38,7 @@ const money = (value: string | number | boolean | null | undefined) => value == 
 const display = (value: string | number | boolean | null | undefined) => value == null || value === "" ? "—" : String(value);
 const recordKey = (row:ManagementRow) => String(row.sku ?? row.id ?? row.transno);
 
-export default function ManagementWorkspace({ section, initialPreview }: { section: ManagementSection; initialPreview?: string }) {
-  const [preview, setPreview] = useState(initialPreview === "user" || initialPreview === "admin" ? initialPreview : "");
+export default function ManagementWorkspace({ section }: { section: ManagementSection }) {
   const [data,setData] = useState<ManagementResponse | null>(null);
   const [department,setDepartment] = useState("");
   const [job, setJob] = useState("");
@@ -62,7 +61,7 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
 
   const supportsJobFilter = section === "orders" || (dashboard || data?.layout?.dashboard) === "sales";
   const params = new URLSearchParams({section, department, q:query, page:String(page), size:String(size), dashboard, tab,
-    status:archived ? "archived" : "active", ...(preview ? {preview} : {}),
+    status:archived ? "archived" : "active",
     ...(supportsJobFilter && job ? {job} : {})}).toString();
   const reload = useCallback(() => setRevision(current => current + 1), []);
   useEffect(() => {
@@ -121,7 +120,7 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
     setBusy(true); setError(""); setNotice("");
     try {
       const response = await fetch("/api/management", {
-        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({section,preview,...payload}),
+        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({section,...payload}),
       });
       const result = await response.json() as {message?:string; error?:string};
       if (!response.ok) { setError(result.error ?? "Could not save this change."); return false; }
@@ -151,37 +150,39 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
 
   const rows = data?.rows ?? [];
   const caps = data?.permissions;
-  const readOnly = Boolean(preview);
   const rules = section === "pricing" && tab === "rules";
   const priced = rows.some(row => Object.hasOwn(row,"base_price"));
-  const selectRows = !readOnly && ((section === "catalog" && (archived ? caps?.restore : caps?.archive)) || (section === "pricing" && !rules && caps?.prices));
+  const selectRows = (section === "catalog" && (archived ? caps?.restore : caps?.archive)) || (section === "pricing" && !rules && caps?.prices);
   const selectedAll = rows.length > 0 && rows.every(row => selected.includes(recordKey(row)));
   const selectedDashboard = data?.layout && data.dashboards?.find(row => row.key === data.layout?.dashboard);
   const hasContent = data?.sections?.includes(section);
   const name = managementSections[section];
-  const showListActions = selected.length > 0 || (section === "orders" && !readOnly);
+  const productSection = section === "catalog" || section === "pricing";
+  const sections = data?.sections ?? [];
+  const canUpdatePricing = sections.includes("pricing") && caps?.prices;
+  const showListActions = selected.length > 0 || section === "orders";
   function confirmArchive(skus: string[]) {
     setEditor({kind:"confirm", title: archived ? "Restore selected products?" : "Archive selected products?",
       label:archived ? "Restore products" : "Archive products", payload:{action:archived?"restore":"archive",skus}});
   }
 
   const columns = section === "catalog"
-    ? [{key:"sku",label:"SKU"},{key:"name",label:"Product"},{key:"category",label:"Category"},{key:"department_name",label:"Department"},{key:"stock",label:"Stock"},
+    ? [{key:"sku",label:"SKU"},{key:"name",label:"Product"},{key:"stock",label:"Stock"},
       ...(priced ? [{key:"base_price",label:"Base price"}] : [])]
     : section === "orders"
     ? [{key:"transno",label:"Order"},{key:"salesdate",label:"Date"},{key:"custname",label:"Customer"},{key:"department_name",label:"Department"},{key:"job_name",label:"Job"},{key:"transaction_total",label:"Total"}]
     : rules
     ? [{key:"name",label:"Rule"},{key:"prodcode",label:"Product"},{key:"minimum_quantity",label:"Minimum quantity"},{key:"discount_percent",label:"Discount (%)"},
        {key:"starts_on",label:"Starts"},{key:"ends_on",label:"Ends"},{key:"is_active",label:"Enabled"}]
-    : [{key:"sku",label:"SKU"},{key:"name",label:"Product"},{key:"department_name",label:"Department"},
+    : [{key:"sku",label:"SKU"},{key:"name",label:"Product"},
        {key:"base_price",label:"Base price"},{key:"sale_price",label:"Sale price"},{key:"tax_rate",label:"Tax (%)"}];
 
   return <ModuleWorkspace section={name}>
     <div className={styles.workspace}>
-      {(data?.sections?.length ?? 0) > 0 && <nav className={styles.navigation} aria-label="Management modules">
-        {(data?.sections ?? []).map(key => <Link key={key}
-          href={key === "users" && !preview ? "/users" : key === "audit" && !preview ? "/audit" : `/management/${key}${preview ? `?preview=${preview}` : ""}`}
-          aria-current={key === section ? "page" : undefined}>
+      {sections.length > 0 && <nav className={styles.navigation} aria-label="Management modules">
+        {sections.filter(key => key !== "pricing" || !sections.includes("catalog")).map(key => <Link key={key}
+          href={key === "users" || key === "audit" ? `/${key}` : key === "pricing" ? "/management/catalog?view=pricing" : `/management/${key}`}
+          aria-current={key === section || (key === "catalog" && productSection) ? "page" : undefined}>
           <WorkspaceNavIcon code={sectionTabs[key].icon} className={styles.tabIcon} />
           {sectionTabs[key].label}
         </Link>)}
@@ -190,19 +191,15 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
         <header className={styles.top}>
           <h1>{data?.layout?.title ?? name}</h1>
           <div className={styles.headerActions}>
-          {data?.actorRole === "superadmin" && <label className={shared.field}>Preview as
-            <select value={preview} onChange={event => {
-              setPreview(event.target.value === "user" ? "user" : event.target.value === "admin" ? "admin" : "");
-              setDepartment(""); setJob(""); setDashboard(""); setEditor(null); resetSelection();
-            }}>
-              <option value="">Superadmin</option><option value="admin">Admin</option><option value="user">User</option>
-            </select>
-          </label>}
-          {hasContent && section === "catalog" && !archived && caps?.add && !readOnly && <button className={shared.primary} onClick={() => setEditor({kind:"product"})}>Add product</button>}
-          {hasContent && rules && caps?.prices && !readOnly && <button className={shared.primary} onClick={() => setEditor({kind:"rule"})}>Add pricing rule</button>}
+            {hasContent && section === "catalog" && !archived && caps?.add && <button className={shared.primary} onClick={() => setEditor({kind:"product"})}>Add product</button>}
+            {hasContent && rules && caps?.prices && <button className={shared.primary} onClick={() => setEditor({kind:"rule"})}>Add pricing rule</button>}
           </div>
         </header>
-        {readOnly && <p className={styles.previewNotice}>Previewing {roleNames[data?.role ?? "user"]} permissions. Changes are disabled in preview.</p>}
+        {productSection && sections.includes("catalog") && sections.includes("pricing") &&
+          <nav className={styles.navigation} aria-label="Product tools">
+            <Link href="/management/catalog" aria-current={section === "catalog" ? "page" : undefined}>Product list</Link>
+            <Link href="/management/catalog?view=pricing" aria-current={section === "pricing" ? "page" : undefined}>Product pricing</Link>
+          </nav>}
         {notice && <p className={styles.successNotice} role="status">{notice}</p>}
         {error && <p className={styles.errorNotice} role="alert">{error}</p>}
         {!data && loading && <p role="status">Loading workspace module…</p>}
@@ -217,7 +214,7 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
             {data.layout.dashboard === "sales" &&
               <JobFilter options={data.jobs ?? []} value={job} onChange={setJob} className={shared.field} />}
             {(department || job) && <button className={shared.secondary} onClick={() => {setDepartment("");setJob("");setQuickProduct(null);}}>Clear filters</button>}
-            {selectedDashboard?.canEdit && !readOnly && <button className={shared.primary} onClick={() => setEditor({kind:"layout"})}>Edit layout</button>}
+            {selectedDashboard?.canEdit && <button className={shared.primary} onClick={() => setEditor({kind:"layout"})}>Edit layout</button>}
           </div>
           <div className={styles.metricGrid}>
             {data.layout.widgets.filter(widget => data.metrics?.[widget] !== undefined).map(widget =>
@@ -226,8 +223,8 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
                 <strong>{widget === "revenue" ? money(data.metrics?.[widget]) : number.format(data.metrics?.[widget] ?? 0)}</strong>
               </article>)}
           </div>
-          {!readOnly && data.quickProducts && (caps?.edit || caps?.prices) && <section className={styles.panel}>
-            <div className={styles.controls}><h2>Quick price and stock updates</h2></div>
+          {data.quickProducts && caps?.edit && <section className={styles.panel}>
+            <div className={styles.controls}><h2>Quick stock updates</h2></div>
             <div className={styles.filters}>
               <SearchAutocomplete label="Find a product" placeholder="Name or SKU" fieldClassName={shared.field}
                 value={search} onValueChange={value => {setSearch(value);setQuickProduct(null);}}
@@ -239,8 +236,7 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
                 }} />
               {quickProduct && caps?.edit && data.sections.includes("catalog") &&
                 <button className={shared.secondary} onClick={() => setEditor({kind:"stock",row:quickProduct})}>Update stock</button>}
-              {quickProduct && caps?.prices && data.sections.includes("pricing") &&
-                <button className={shared.secondary} onClick={() => setEditor({kind:"price",row:quickProduct,skus:[recordKey(quickProduct)]})}>Edit price</button>}
+
             </div>
           </section>}
         </>}
@@ -249,8 +245,9 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
           <div className={styles.controls}><Link href="/settings">Company name and branding</Link></div>
         </section>}
         {hasContent && (section === "users" || section === "audit") && <section className={styles.panel}>
-          <div className={styles.controls}>{readOnly ? "Available with this role. Exit preview to open the module." :
-            <Link className={shared.primary} href={section === "users" ? "/users" : "/audit"}>Open {name}</Link>}</div>
+          <div className={styles.controls}>
+            <Link className={shared.primary} href={section === "users" ? "/users" : "/audit"}>Open {name}</Link>
+          </div>
         </section>}
         {hasContent && ["catalog","pricing","orders"].includes(section) && data && <section className={styles.panel} aria-busy={loading}>
           {section === "pricing" && <div role="group" aria-label="Pricing views" className={`${styles.controls} ${styles.viewSwitch}`}>
@@ -263,7 +260,8 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
               <input type="search" maxLength={100} value={search} placeholder={rules ? "Rule name" : section === "orders" ? "Order or customer" : "Product name or SKU"}
                 onChange={event => {setSearch(event.target.value);resetSelection();}} />
             </label>
-            <DepartmentFilter options={data.departments} value={department} onChange={value => {setDepartment(value);resetSelection();}} className={shared.field} />
+            {section === "orders" &&
+              <DepartmentFilter options={data.departments} value={department} onChange={value => {setDepartment(value);resetSelection();}} className={shared.field} />}
             {section === "orders" &&
               <JobFilter options={data.jobs ?? []} value={job} onChange={value => {setJob(value);resetSelection();}} className={shared.field} />}
             {section === "catalog" && data.role === "superadmin" && <label className={shared.field}>Status
@@ -276,7 +274,7 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
           {showListActions && <div className={styles.listActions}>
             {selected.length > 0 && section === "catalog" && selectRows && <button className={archived ? shared.primary : shared.danger} onClick={() => confirmArchive(selected)}>{archived ? "Restore" : "Archive"} {selected.length} selected</button>}
             {selected.length > 0 && section === "pricing" && selectRows && <button className={shared.primary} onClick={() => setEditor({kind:"price",skus:selected})}>Edit {selected.length} selected</button>}
-            {section === "orders" && !readOnly && <Link href="/sales">Manage transactions <span aria-hidden="true">→</span></Link>}
+            {section === "orders" && <Link href="/sales">Manage transactions <span aria-hidden="true">→</span></Link>}
           </div>}
           {loading && !rows.length && <p className={shared.empty} role="status">Loading records…</p>}
           {!loading && !rows.length && <p className={styles.emptyState}>No records match these filters.</p>}
@@ -297,17 +295,19 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
                   {columns.map(col => <td key={col.key}>{col.key.endsWith("_price") || col.key === "transaction_total" ? money(row[col.key]) :
                     col.key === "is_active" ? row[col.key] ? "Yes" : "No" : display(row[col.key])}</td>)}
                   <td><div className={shared.actions}>
-                    {!readOnly && section === "catalog" && !archived && caps?.edit && <button className={shared.smallButton} onClick={() => setEditor({kind:"product",row})}>Edit</button>}
+                    {section === "catalog" && !archived && caps?.edit && <button className={shared.smallButton} onClick={() => setEditor({kind:"product",row})}>Update product</button>}
+                    {section === "catalog" && !archived && canUpdatePricing &&
+                      <button className={shared.secondary} onClick={() => setEditor({kind:"price",row,skus:[key]})}>Update pricing</button>}
                     {section === "catalog" && selectRows && <button className={archived ? shared.smallButton : shared.danger} onClick={() => confirmArchive([key])}>{archived ? "Restore" : "Archive"}</button>}
-                    {!readOnly && section === "pricing" && caps?.prices && !rules && <>
+                    {section === "pricing" && caps?.prices && !rules && <>
                       <button className={shared.smallButton} onClick={() => setInline(row)}>Quick edit</button>
-                      <button className={shared.secondary} onClick={() => setEditor({kind:"price",row,skus:[key]})}>Edit price</button>
+                      <button className={shared.secondary} onClick={() => setEditor({kind:"price",row,skus:[key]})}>Update pricing</button>
                     </>}
-                    {!readOnly && rules && caps?.prices && <>
+                    {rules && caps?.prices && <>
                       <button className={shared.smallButton} onClick={() => setEditor({kind:"rule",row})}>Edit rule</button>
                       <button className={shared.danger} onClick={() => setEditor({kind:"confirm",title:"Delete pricing rule?",label:"Delete rule",payload:{action:"deleteRule",id:row.id}})}>Delete</button>
                     </>}
-                    {!readOnly && section === "orders" && <>
+                    {section === "orders" && <>
                       <Link href={`/sales/${encodeURIComponent(key)}`}>Details</Link>
                       <button className={shared.smallButton} disabled={busy || row.transaction_total === null} onClick={() => void invoice(row)}>Invoice PDF</button>
                     </>}
@@ -320,12 +320,12 @@ export default function ManagementWorkspace({ section, initialPreview }: { secti
           <NumberedPagination page={page} size={size} total={data.total ?? 0} label={section === "orders" ? "orders" : rules ? "pricing rules" : "products"}
             onPage={choosePage} onSize={value => {setSize(value);resetSelection();}} />
         </section>}
-        {editor && data && <FormDialog title={editor.kind === "confirm" ? editor.title : {product:editor.row ? "Edit product" : "Add product",price:"Edit prices",rule:"Pricing rule",layout:"Edit dashboard layout",quote:"Price calculator",stock:"Update stock"}[editor.kind]} close={() => setEditor(null)}>
+        {editor && data && <FormDialog title={editor.kind === "confirm" ? editor.title : {product:editor.row ? "Update product" : "Add product",price:"Update pricing",rule:"Pricing rule",layout:"Edit dashboard layout",quote:"Price calculator",stock:"Update stock"}[editor.kind]} close={() => setEditor(null)}>
           {error && <p className={shared.error} role="alert">{error}</p>}
           {editor.kind === "product" && <ProductForm row={editor.row} data={data} save={save} busy={busy} close={() => setEditor(null)} />}
           {editor.kind === "price" && <PriceForm row={editor.row} skus={editor.skus ?? []} save={payload => save({...payload,section:"pricing"})} busy={busy} close={() => setEditor(null)} />}
           {editor.kind === "stock" && editor.row && <StockForm row={editor.row} save={save} busy={busy} close={() => setEditor(null)} />}
-          {editor.kind === "quote" && <PriceQuote preview={preview} close={() => setEditor(null)} />}
+          {editor.kind === "quote" && <PriceQuote close={() => setEditor(null)} />}
           {editor.kind === "rule" && <RuleForm row={editor.row} save={save} busy={busy} close={() => setEditor(null)} />}
           {editor.kind === "layout" && data.layout && <DashboardForm layout={data.layout} save={save} busy={busy} close={() => setEditor(null)} />}
           {editor.kind === "confirm" && <div className={styles.controls}>

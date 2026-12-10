@@ -16,7 +16,7 @@ export const widgetNames = {
 export const managementSections = {
   dashboards: "Dashboard Overview",
   catalog: "Product Catalog & Inventory",
-  pricing: "Pricing & Promotions",
+  pricing: "Product pricing",
   orders: "Sales & Orders",
   users: "User & Role Management",
   audit: "System Audit & Activity Logs",

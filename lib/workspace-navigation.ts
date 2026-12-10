@@ -39,9 +39,20 @@ export function attachHRRoutes(modules: WorkspaceModule[], rightCodes: Iterable<
 export function getWorkspaceModuleHref(module: Pick<WorkspaceModule, "code" | "routes">): string | null {
   if (module.code === "customer") return "/customers";
   if (module.code === "product") return "/management/catalog";
-  if (module.code === "pricing") return "/management/pricing";
+  if (module.code === "pricing") return "/management/catalog?view=pricing";
   if (module.code === "sales") return "/management/orders";
   if (module.code === "reports") return "/reports";
   if (module.code === "human_resources") return module.routes?.[0]?.href ?? null;
   return null;
+}
+
+export function getWorkspaceDisplayModules(modules: WorkspaceModule[]) {
+  const hasProducts = modules.some(module => module.code === "product");
+  return modules.flatMap(module => {
+    if (module.code === "pricing" && hasProducts) return [];
+    if (module.code === "pricing" || module.code === "product") {
+      return [{ ...module, name: "Products", description: "Manage product records, stock, and pricing." }];
+    }
+    return [module];
+  });
 }

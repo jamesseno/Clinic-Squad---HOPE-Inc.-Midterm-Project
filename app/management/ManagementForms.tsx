@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import DepartmentFilter from "@/components/DepartmentFilter";
 import shared from "@/components/ModuleWorkspace.module.css";
 import { dashboardTypes, defaultViewRights, managementSections, widgetNames, type ManagementResponse, type ManagementRow, type Widget } from "@/lib/management";
 import styles from "./Management.module.css";
@@ -44,14 +43,13 @@ export function PriceFields({ row }: { row?: ManagementRow }) {
 }
 
 export function ProductForm({ row, data, save, close, busy }: { row?: ManagementRow; data: ManagementResponse; save: Save; close: () => void; busy: boolean }) {
-  const [department, setDepartment] = useState(value(row,"department_code"));
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     await save({ action:row ? "edit" : "create", item:{
-      sku:read(form,"sku"), name:read(form,"name"), category:read(form,"category"),
-      description:read(form,"description"), unit:read(form,"unit"), module:read(form,"module"),
-      department:department || null, stock:numeric(form,"stock"), archived:read(form,"status")==="archived",
+      sku:read(form,"sku"), name:read(form,"name"),
+      description:read(form,"description"), unit:read(form,"unit"),
+      stock:numeric(form,"stock"), archived:read(form,"status")==="archived",
       basePrice:numeric(form,"base"), salePrice:numeric(form,"sale"), taxRate:numeric(form,"tax") ?? 0,
     } });
   }
@@ -60,11 +58,6 @@ export function ProductForm({ row, data, save, close, busy }: { row?: Management
       {row ? <label className={shared.field}>SKU<input name="sku" readOnly value={value(row,"sku")} /></label>
         : <Input name="sku" label="SKU (up to 6 characters)" maxLength={6} required />}
       <Input name="name" label="Product name" initial={value(row,"name")} maxLength={100} required />
-      <Input name="category" label="Category" initial={value(row,"category")} maxLength={60} />
-      <DepartmentFilter emptyLabel="Unassigned" options={data.departments} value={department} onChange={setDepartment} className={shared.field} />
-      <label className={shared.field}>Module assignment<select name="module" defaultValue={value(row,"module_code","product")} required>
-        {data.modules?.map(module => <option key={module.code} value={module.code}>{module.name}</option>)}
-      </select></label>
       <label className={shared.field}>Unit<select name="unit" defaultValue={value(row,"unit","ea")}>
         <option value="ea">Each</option><option value="pc">Piece</option><option value="pkg">Package</option>
         <option value="mtr">Meter</option><option value="ltr">Liter</option>
@@ -73,7 +66,7 @@ export function ProductForm({ row, data, save, close, busy }: { row?: Management
       {data.permissions?.archive && <label className={shared.field}>Status<select name="status">
         <option value="active">Active</option><option value="archived">Archived</option>
       </select></label>}
-      {data.permissions?.prices && !row && <PriceFields />}
+      {data.permissions?.prices && data.sections.includes("pricing") && !row && <PriceFields />}
     </div>
     <label className={shared.field}>Description<textarea name="description" maxLength={500} defaultValue={value(row,"description")} /></label>
     <FormActions close={close} busy={busy} label={row ? "Save product" : "Add product"} />

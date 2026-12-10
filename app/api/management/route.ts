@@ -20,6 +20,10 @@ const amount = (value: unknown, minimum: number, maximum: number) =>
 const literal = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 
 function databaseError(error: { code?: string; message?: string }) {
+  if (error.code === "42501" && error.message?.startsWith("permission denied for ")) {
+    console.error("Workspace database object access denied:", error.message);
+    return fail("Workspace data could not load. Contact your workspace administrator if this continues.", 503);
+  }
   if (error.code === "42501") return fail(error.message ?? "You do not have access.", 403);
   if (error.code === "PGRST103") return fail("This page no longer has records.",416);
   if (error.code === "P0002") return fail(error.message ?? "Record not found.", 404);
@@ -123,12 +127,10 @@ export async function GET(request: Request) {
         }),
       ]);
       if (layout.error || metrics.error) return databaseError(layout.error ?? metrics.error!);
-      const quickEdit = (permissions.edit && sections.includes("catalog")) || (permissions.prices && sections.includes("pricing"));
+      const quickEdit = dashboard !== "sales" && permissions.edit && sections.includes("catalog");
       let quickProducts: unknown[] = [];
       if (quickEdit) {
-        const columns = permissions.prices && sections.includes("pricing")
-          ? "sku,name,stock,base_price,sale_price,tax_rate" : "sku,name,stock";
-        let products = context.admin.from("management_catalog").select(columns).eq("archived",false).order("sku").limit(8);
+        let products = context.admin.from("management_catalog").select("sku,name,stock").eq("archived",false).order("sku").limit(8);
         if (department) products = products.eq("department_code",department);
         if (query) products = products.ilike("search_key",`%${literal(query)}%`);
         const result = await products;
@@ -173,10 +175,10 @@ export async function GET(request: Request) {
     }
 
     if (section === "pricing" && params.get("tab") === "rules") {
-      let list = context.admin.from("pricing_rule")
-        .select("*,product!inner(department_code,is_deleted)", { count: "exact" })
-        .eq("product.is_deleted", false).order("name").order("id");
-      if (department) list = list.eq("product.department_code", department);
+      let list = context.admin.from("management_pricing_rules")
+        .select("id,name,prodcode,minimum_quantity,discount_percent,starts_on,ends_on,is_active", { count: "exact" })
+        .order("name").order("id");
+      if (department) list = list.eq("department_code", department);
       if (query) list = list.ilike("name", `%${literal(query)}%`);
       const { data, count, error } = await list.range(offset, offset + size - 1);
       if (error) return databaseError(error);
@@ -184,7 +186,7 @@ export async function GET(request: Request) {
     }
 
     const table = section === "orders" ? "management_orders" : "management_catalog";
-    const showPrices = section === "pricing" || ["view_price","edit_price","add_price","delete_price"].some(can);
+    const showPrices = sections.includes("pricing");
     const columns = section === "orders"
       ? "transno,salesdate,custno,custname,empno,department_name,job_name,transaction_total,archived"
       : "sku,name,description,category,unit,department_code,department_name,module_code,stock,archived" +
@@ -253,22 +255,28 @@ export async function POST(request: Request) {
       const sku = text(item.sku, 6)?.toUpperCase();
       const name = text(item.name, 100);
       const description = text(item.description, 500);
-      const category = text(item.category, 60);
-      const moduleCode = text(item.module, 40);
+      const category = item.category == null ? item.category : text(item.category, 60);
+      const moduleCode = item.module === undefined ? undefined : text(item.module, 40);
       const unit = text(item.unit, 3);
-      if (!sku || !codePattern.test(sku) || !name || description === null || category === null || !moduleCode ||
+      if (!sku || !codePattern.test(sku) || !name || description === null ||
+          (item.category != null && category === null) || (item.module !== undefined && !moduleCode) ||
           !unit || !["ea","pc","mtr","pkg","ltr"].includes(unit) ||
-          (item.department !== null && (typeof item.department !== "string" || !/^[\w-]{1,3}$/.test(item.department))) ||
+          (item.department != null && (typeof item.department !== "string" || !/^[\w-]{1,3}$/.test(item.department))) ||
           (item.stock !== null && !amount(item.stock, 0, 9999999999.99))) {
-        return fail("Check SKU, name, category, department, module, unit and stock.", 400);
+        return fail("Check the SKU, product details, unit and stock.", 400);
       }
       if (item.basePrice !== null && (!amount(item.basePrice,0.01,99999999.99) ||
           (item.salePrice !== null && !amount(item.salePrice,0,Number(item.basePrice))) || !amount(item.taxRate,0,100))) {
         return fail("Enter valid base, sale and tax amounts.", 400);
       }
       const create = payload.action === "create";
-      return run("workspace_save_catalog_product", { p_create: create, p_item: { sku, name, description, category: category || null, module:moduleCode, unit,
-        department: item.department, stock: item.stock, basePrice: item.basePrice, salePrice: item.salePrice, taxRate: item.taxRate, archived: item.archived === true } },
+      return run("workspace_save_catalog_product", { p_create: create, p_item: {
+        sku, name, description, unit,
+        ...(category !== undefined ? { category: category || null } : {}),
+        ...(moduleCode !== undefined ? { module: moduleCode } : {}),
+        ...(item.department !== undefined ? { department: item.department } : {}),
+        stock: item.stock, basePrice: item.basePrice, salePrice: item.salePrice, taxRate: item.taxRate, archived: item.archived === true,
+      } },
       create ? "Product added." : "Product saved.");
     }
 
