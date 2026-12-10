@@ -21,6 +21,41 @@
   --workspace-warning-border: #76613e;
 }
 
+
+body {
+  --workspace-canvas:
+    radial-gradient(ellipse at 94% 0%, #e3d7ff, transparent 48rem),
+    radial-gradient(ellipse at 22% 0%, #eae3fa, transparent 40rem),
+    #f3effa;
+  --workspace-chrome: linear-gradient(155deg, #faf7ff, #f1e9fb);
+  --workspace-divider: #ded3ef;
+  --workspace-panel: linear-gradient(140deg, #fff, #f8f4fe);
+  --workspace-panel-border: #e2d8f1;
+  --workspace-panel-shadow: 0 1px 0 rgb(255 255 255 / 95%) inset, 0 8px 20px rgb(64 43 112 / 9%);
+  --workspace-tile: linear-gradient(145deg, #fbf8ff, #f0e8fc);
+  --workspace-table-header: #f2ebfb;
+  --workspace-accent: #5a389a;
+  --workspace-accent-soft: #ece2fb;
+  --workspace-active: linear-gradient(115deg, #7548bd, #533197);
+  --workspace-active-shadow: 0 4px 11px rgb(68 36 126 / 25%), 0 1px 0 rgb(255 255 255 / 18%) inset;
+}
+
+body[data-theme="dark"] {
+  --workspace-canvas:
+    radial-gradient(ellipse at 94% 0%, #34224f, transparent 48rem),
+    radial-gradient(ellipse at 22% 0%, #2b203e, transparent 40rem),
+    #21192d;
+  --workspace-chrome: linear-gradient(155deg, #30263d, #241c30);
+  --workspace-divider: #483754;
+  --workspace-panel: linear-gradient(140deg, #362b43, #2d2339);
+  --workspace-panel-border: #493858;
+  --workspace-panel-shadow: 0 1px 0 rgb(255 255 255 / 6%) inset, 0 8px 20px rgb(8 4 14 / 25%);
+  --workspace-tile: linear-gradient(145deg, #392c49, #30243e);
+  --workspace-table-header: #382b48;
+  --workspace-accent: #dac2ff;
+  --workspace-accent-soft: #46335e;
+}
+
 @media (max-width: 600px) {
   :root {
     --control-font-size: 1rem;

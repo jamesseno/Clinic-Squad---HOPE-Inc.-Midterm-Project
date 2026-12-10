@@ -13,7 +13,7 @@
 .page {
   min-height: 100vh;
   padding: 32px clamp(16px, 4vw, 56px) 56px;
-  background: light-dark(#f5f6f8, var(--page));
+  background: var(--workspace-canvas);
 }
 
 .page,
@@ -144,10 +144,10 @@
   max-width: 1240px;
   margin: 0 auto;
   overflow: hidden;
-  border: 1px solid light-dark(#e5e7ec, var(--line));
+  border: 1px solid var(--workspace-panel-border);
   border-radius: 16px;
-  background: light-dark(white, var(--surface));
-  box-shadow: 0 18px 46px rgba(31, 38, 52, 0.07);
+  background: var(--workspace-panel);
+  box-shadow: var(--workspace-panel-shadow);
 }
 
 .cardHeading {
@@ -170,7 +170,7 @@
 
 .scopeNote {
   padding: 10px 24px;
-  background: light-dark(#f7f7fb, var(--workspace-raised));
+  background: var(--workspace-tile);
   color: light-dark(#626a78, var(--muted));
   font-size: 12px;
 }
@@ -261,7 +261,7 @@
 }
 
 .table th {
-  background: light-dark(#fafafd, var(--workspace-raised));
+  background: var(--workspace-table-header);
   color: light-dark(#727a88, var(--muted));
   font-size: 11px;
   font-weight: 700;

@@ -2,7 +2,7 @@
   min-height: 100vh;
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
-  background: #f7f6f9;
+  background: var(--workspace-canvas);
   color: #25232d;
 }
 
@@ -10,8 +10,8 @@
   display: flex;
   flex-direction: column;
   padding: 24px 16px;
-  border-right: 1px solid #e7e4ec;
-  background: #fff;
+  border-right: 1px solid var(--workspace-divider);
+  background: var(--workspace-chrome);
 }
 
 .brand {
@@ -50,7 +50,7 @@
 
 .navLabel {
   margin: 18px 12px 7px;
-  color: #a4a1b1;
+  color: light-dark(#74678b, #bbaec9);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -64,25 +64,31 @@
   gap: 10px;
   padding: 0 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 10px;
   background: transparent;
-  color: #666270;
+  color: light-dark(#514564, #cec2db);
   font: inherit;
   font-size: 14px;
   text-decoration: none;
   text-align: left;
 }
 
-.navLink:hover,
+.navLink:not(.navLinkActive):hover,
 .navButton:hover {
-  background: #f5f3f7;
-  color: #5b4bd8;
+  background: var(--workspace-accent-soft);
+  color: var(--workspace-accent);
 }
 
 .navLinkActive {
-  background: #efedfb;
-  color: #5b4bd8;
+  background: var(--workspace-active);
+  box-shadow: var(--workspace-active-shadow);
+  color: #fff;
   font-weight: 700;
+}
+
+.navLinkActive .navIcon {
+  background: rgb(255 255 255 / 18%);
+  color: inherit;
 }
 
 .navIcon {
@@ -92,13 +98,13 @@
   height: 22px;
   place-items: center;
   border-radius: 5px;
-  background: #f4f1f5;
-  color: #5b4bd8;
+  background: var(--workspace-accent-soft);
+  color: var(--workspace-accent);
 }
 
 .footer {
   margin-top: auto;
-  border-top: 1px solid #ece9f0;
+  border-top: 1px solid var(--workspace-divider);
   padding-top: 16px;
 }
 
@@ -155,12 +161,12 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 clamp(18px, 3vw, 36px);
-  border-bottom: 1px solid #e7e4ec;
-  background: #fff;
+  border-bottom: 1px solid var(--workspace-divider);
+  background: var(--workspace-chrome);
 }
 
 .breadcrumb {
-  color: #898594;
+  color: light-dark(#6d607f, #bbaec9);
   font-size: 13px;
 }
 
@@ -211,9 +217,10 @@
 .summaryCard,
 .modulesCard,
 .empty {
-  border: 1px solid #e7e4ec;
-  border-radius: 12px;
-  background: #fff;
+  border: 1px solid var(--workspace-panel-border);
+  border-radius: 16px;
+  background: var(--workspace-panel);
+  box-shadow: var(--workspace-panel-shadow);
 }
 
 .summaryCard {
@@ -227,17 +234,18 @@
 }
 
 .summaryCard span {
-  color: #777283;
+  color: light-dark(#625774, #d0c3dc);
   font-size: 12px;
 }
 
 .summaryCard strong {
   margin: 7px 0 3px;
+  color: var(--workspace-accent);
   font-size: 28px;
 }
 
 .summaryCard small {
-  color: #96929e;
+  color: light-dark(#726782, #bbaec9);
   font-size: 11px;
 }
 
@@ -279,9 +287,9 @@
   align-items: center;
   gap: 12px;
   padding: 12px;
-  border: 1px solid #e7e4ec;
-  border-radius: 8px;
-  background: #fff;
+  border: 1px solid var(--workspace-panel-border);
+  border-radius: 11px;
+  background: var(--workspace-tile);
   color: #25232d;
   cursor: pointer;
   font: inherit;
@@ -292,8 +300,7 @@
 
 .moduleTile:hover {
   transform: translateY(-2px);
-  border-color: #5b4bd8;
-  background: #fcfbfd;
+  border-color: var(--workspace-accent);
 }
 
 .moduleIcon {
@@ -301,10 +308,10 @@
   width: 38px;
   height: 38px;
   place-items: center;
-  border: 1px solid #dcd7e4;
+  border: 1px solid var(--workspace-panel-border);
   border-radius: 8px;
-  background: #efedfb;
-  color: #5b4bd8;
+  background: var(--workspace-accent-soft);
+  color: var(--workspace-accent);
   font-size: 10px;
   font-weight: 800;
 }
@@ -415,39 +422,33 @@
 }
 
 :global(body[data-theme="dark"]) :is(.page, .loading, .error) {
-  background: var(--page);
   color: var(--ink);
 }
 
-:global(body[data-theme="dark"]) :is(.sidebar, .topbar, .summaryCard, .modulesCard, .empty, .moduleTile, .logout) {
-  border-color: var(--line);
-  background: var(--surface);
+:global(body[data-theme="dark"]) :is(.loading, .error) {
+  background: var(--page);
 }
 
-:global(body[data-theme="dark"]) .footer {
+:global(body[data-theme="dark"]) .logout {
   border-color: var(--line);
+  background: var(--surface);
 }
 
 :global(body[data-theme="dark"]) :is(.brand, .breadcrumb strong, .moduleTile) {
   color: var(--ink);
 }
 
-:global(body[data-theme="dark"]) :is(.navLabel, .navLink, .navButton, .logout, .account small, .breadcrumb, .heading p, .eyebrow, .summaryCard span, .summaryCard small, .moduleTile small, .empty p) {
+:global(body[data-theme="dark"]) :is(.logout, .account small, .breadcrumb, .heading p, .eyebrow, .moduleTile small, .empty p) {
   color: var(--muted);
 }
 
-:global(body[data-theme="dark"]) :is(.navLinkActive, .navLink:hover, .navButton:hover, .navIcon, .avatar, .badge, .moduleIcon, .moduleNotice) {
+:global(body[data-theme="dark"]) :is(.avatar, .badge, .moduleNotice) {
   background: var(--purple-soft);
   color: var(--purple);
 }
 
-:global(body[data-theme="dark"]) :is(.moduleIcon, .moduleNotice) {
+:global(body[data-theme="dark"]) .moduleNotice {
   border-color: var(--line);
-}
-
-:global(body[data-theme="dark"]) .moduleTile:hover {
-  border-color: var(--purple);
-  background: var(--purple-soft);
 }
 
 :global(body[data-theme="dark"]) .brandMark {
