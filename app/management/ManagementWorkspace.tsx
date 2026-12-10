@@ -17,7 +17,7 @@ import styles from "./Management.module.css";
 import PriceQuote from "./PriceQuote";
 
 type Editor = { kind: "product" | "price" | "rule" | "layout" | "quote" | "stock"; row?: ManagementRow; skus?: string[] }
-  | {kind:"confirm"; title:string; label:string; payload:Record<string,unknown>};
+  | {kind:"confirm"; title:string; label:string; description?:string; payload:Record<string,unknown>};
 const sectionTabs = {
   dashboards: { label: "Dashboards", icon: "overview" },
   catalog: { label: "Products", icon: "product" },
@@ -161,9 +161,19 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
   const sections = data?.sections ?? [];
   const canUpdatePricing = sections.includes("pricing") && caps?.prices;
   const showListActions = selected.length > 0 || section === "orders";
-  function confirmArchive(skus: string[]) {
-    setEditor({kind:"confirm", title: archived ? "Restore selected products?" : "Archive selected products?",
-      label:archived ? "Restore products" : "Archive products", payload:{action:archived?"restore":"archive",skus}});
+  function confirmProductStatus(skus: string[], productName?: string) {
+    const action = archived ? "Restore" : "Delete";
+    const target = productName ?? `${skus.length} selected ${skus.length === 1 ? "product" : "products"}`;
+    setError("");
+    setEditor({
+      kind: "confirm",
+      title: `${action} ${target}?`,
+      label: `${action} ${skus.length === 1 ? "product" : "products"}`,
+      description: archived
+        ? "Restored products return to the active catalog."
+        : "Deleted products leave the active catalog. Past sales and price history are kept, and a Superadmin can restore deleted products.",
+      payload: {action: archived ? "restore" : "archive", skus},
+    });
   }
 
   const columns = section === "catalog"
@@ -266,13 +276,13 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
               <JobFilter options={data.jobs ?? []} value={job} onChange={value => {setJob(value);resetSelection();}} className={shared.field} />}
             {section === "catalog" && data.role === "superadmin" && <label className={shared.field}>Status
               <select value={archived ? "archived" : "active"} onChange={event => {setArchived(event.target.value === "archived");resetSelection();}}>
-                <option value="active">Active</option><option value="archived">Archived</option>
+                <option value="active">Active</option><option value="archived">Deleted</option>
               </select>
             </label>}
             {(department || job || search || archived) && <button className={shared.secondary} onClick={() => {setDepartment("");setJob("");setSearch("");setArchived(false);resetSelection();}}>Clear filters</button>}
           </div>
           {showListActions && <div className={styles.listActions}>
-            {selected.length > 0 && section === "catalog" && selectRows && <button className={archived ? shared.primary : shared.danger} onClick={() => confirmArchive(selected)}>{archived ? "Restore" : "Archive"} {selected.length} selected</button>}
+            {selected.length > 0 && section === "catalog" && selectRows && <button className={archived ? shared.primary : shared.danger} disabled={loading || busy} onClick={() => confirmProductStatus(selected)}>{archived ? "Restore" : "Delete"} {selected.length} selected</button>}
             {selected.length > 0 && section === "pricing" && selectRows && <button className={shared.primary} onClick={() => setEditor({kind:"price",skus:selected})}>Edit {selected.length} selected</button>}
             {section === "orders" && <Link href="/sales">Manage transactions <span aria-hidden="true">→</span></Link>}
           </div>}
@@ -298,7 +308,11 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
                     {section === "catalog" && !archived && caps?.edit && <button className={shared.smallButton} onClick={() => setEditor({kind:"product",row})}>Update product</button>}
                     {section === "catalog" && !archived && canUpdatePricing &&
                       <button className={shared.secondary} onClick={() => setEditor({kind:"price",row,skus:[key]})}>Update pricing</button>}
-                    {section === "catalog" && selectRows && <button className={archived ? shared.smallButton : shared.danger} onClick={() => confirmArchive([key])}>{archived ? "Restore" : "Archive"}</button>}
+                    {section === "catalog" && selectRows && <button className={archived ? shared.smallButton : shared.danger}
+                      aria-label={`${archived ? "Restore" : "Delete"} ${display(row.name ?? key)}`}
+                      disabled={loading || busy} onClick={() => confirmProductStatus([key], display(row.name ?? key))}>
+                      {archived ? "Restore" : "Delete"}
+                    </button>}
                     {section === "pricing" && caps?.prices && !rules && <>
                       <button className={shared.smallButton} onClick={() => setInline(row)}>Quick edit</button>
                       <button className={shared.secondary} onClick={() => setEditor({kind:"price",row,skus:[key]})}>Update pricing</button>
@@ -328,10 +342,14 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
           {editor.kind === "quote" && <PriceQuote close={() => setEditor(null)} />}
           {editor.kind === "rule" && <RuleForm row={editor.row} save={save} busy={busy} close={() => setEditor(null)} />}
           {editor.kind === "layout" && data.layout && <DashboardForm layout={data.layout} save={save} busy={busy} close={() => setEditor(null)} />}
-          {editor.kind === "confirm" && <div className={styles.controls}>
-            <button className={shared.danger} disabled={busy} onClick={() => void save(editor.payload)}>{editor.label}</button>
-            <button className={shared.secondary} disabled={busy} onClick={() => setEditor(null)}>Cancel</button>
-          </div>}
+          {editor.kind === "confirm" && <>
+            {editor.description && <p>{editor.description}</p>}
+            <div className={styles.controls}>
+              <button className={shared.secondary} disabled={busy} onClick={() => setEditor(null)}>Cancel</button>
+              <button className={editor.payload.action === "restore" ? shared.primary : shared.danger}
+                disabled={busy} onClick={() => void save(editor.payload)}>{busy ? "Saving…" : editor.label}</button>
+            </div>
+          </>}
         </FormDialog>}
       </div>
     </div>
