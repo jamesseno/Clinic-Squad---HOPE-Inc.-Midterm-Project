@@ -1590,6 +1590,42 @@ button {
   opacity: 0.6;
 }
 
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: light-dark(#6d6474, var(--muted));
+  font-size: 12px;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid light-dark(#e6dfea, var(--line));
+}
+
+.auth-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid light-dark(#dadce0, var(--line));
+  background: light-dark(#fff, var(--surface));
+  color: light-dark(#202124, var(--ink));
+}
+
+.auth-google:hover {
+  background: light-dark(#f8f7fa, var(--purple-soft));
+}
+
+.auth-google:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .prototype-action {
   margin-top: 15px;
 }

@@ -1,11 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import AgreementLinks from "@/components/AgreementLinks";
 import SignupEmailVerification from "@/components/SignupEmailVerification";
 import ThemeSwitch from "@/components/ThemeSwitch";
-import { useState, type FormEvent, type ReactNode } from "react";
+import type { GoogleAuthMode } from "@/lib/google-auth";
+import { Suspense, useState, type FormEvent, type ReactNode } from "react";
 
 type AuthView =
   | "login"
@@ -290,6 +291,47 @@ function DashboardPreview() {
   );
 }
 
+const googleEnabled = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
+const googleMessages: Partial<Record<string, string>> = {
+  pending: "Your email is verified. Your account is pending admin approval.",
+  missing: "Create a Hope account with Google first to request access.",
+  blocked: "This account is blocked. Contact your administrator.",
+  unverified: "Choose a Google account with a verified email address.",
+  expired: "Your Google sign-in request expired. Try again.",
+  cancelled: "Google sign-in was cancelled.",
+  failed: "Could not complete Google authentication. Try again.",
+};
+
+function GoogleAuthFeedback() {
+  const status = useSearchParams().get("google");
+  const message = status && Object.hasOwn(googleMessages, status) ? googleMessages[status] : null;
+  return message ? <p className="form-message is-visible" role="status">{message}</p> : null;
+}
+
+function GoogleAuthButton({ mode, busy, start }: {
+  mode: GoogleAuthMode;
+  busy: boolean;
+  start: (mode: GoogleAuthMode, terms?: HTMLInputElement) => void;
+}) {
+  return (
+    <>
+      <div className="auth-divider" aria-hidden="true">or</div>
+      <button
+        className="button auth-google"
+        type="button"
+        disabled={busy}
+        onClick={(event) => {
+          const terms = event.currentTarget.form?.elements.namedItem("terms");
+          start(mode, terms instanceof HTMLInputElement ? terms : undefined);
+        }}
+      >
+        <Image src="/google-logo.png" width={18} height={18} alt="" />
+        {mode === "signup" ? "Sign up with Google" : "Sign in with Google"}
+      </button>
+    </>
+  );
+}
+
 export default function HomePage() {
   const router = useRouter();
   const [authView, setAuthView] = useState<AuthView>("login");
@@ -302,6 +344,7 @@ export default function HomePage() {
   });
   const [formMessage, setFormMessage] = useState("");
   const [verificationEmail, setVerificationEmail] = useState("");
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   function showAuthView(view: AuthView) {
     setAuthView(view);
@@ -311,11 +354,40 @@ export default function HomePage() {
     });
   }
 
+  async function startGoogleAuth(mode: GoogleAuthMode, terms?: HTMLInputElement) {
+    if (googleBusy) return;
+    if (mode === "signup" && !terms?.checked) {
+      terms?.reportValidity();
+      setFormMessage("Please agree to the Terms and Privacy Policy to sign up with Google.");
+      return;
+    }
+
+    setGoogleBusy(true);
+    setFormMessage("Opening Google…");
+    try {
+      const response = await fetch("/api/auth/google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode, terms: terms?.checked === true }),
+      });
+      const body = (await response.json()) as { url?: string; error?: string };
+      if (response.ok && body.url) {
+        window.location.assign(body.url);
+        return;
+      }
+      setFormMessage(body.error ?? "Could not open Google. Try again.");
+    } catch {
+      setFormMessage("Could not reach the Google sign-in service.");
+    }
+    setGoogleBusy(false);
+  }
+
   async function submitAuthForm(
     event: FormEvent<HTMLFormElement>,
     view: "login" | "register" | "reset" | "set-password",
   ) {
     event.preventDefault();
+    if (googleBusy) return;
     const form = event.currentTarget;
     const fields = form.elements;
 
@@ -591,6 +663,7 @@ export default function HomePage() {
               <span className="auth-heading-spacer" />
             </div>
 
+            <Suspense fallback={null}><GoogleAuthFeedback /></Suspense>
             <section className="auth-view" aria-labelledby="auth-title" hidden={authView !== "login"}>
               <h3 id="auth-title" tabIndex={-1}>Sign in to Hope</h3>
               <p className="auth-intro">Welcome back. Let’s get you to work.</p>
@@ -616,7 +689,8 @@ export default function HomePage() {
                   <span className="custom-checkbox" aria-hidden="true" />
                   <span>Remember me</span>
                 </label>
-                <button className="button button-primary auth-submit" type="submit">Log In <span aria-hidden="true">→</span></button>
+                <button className="button button-primary auth-submit" type="submit" disabled={googleBusy}>Log In <span aria-hidden="true">→</span></button>
+                {googleEnabled && <GoogleAuthButton mode="login" busy={googleBusy} start={startGoogleAuth} />}
                 <p className={`form-message${formMessage && authView === "login" ? " is-visible" : ""}${formMessage.startsWith("Please") && authView === "login" ? " is-error" : ""}`} role="status" aria-live="polite">{authView === "login" ? formMessage : ""}</p>
               </form>
               <p className="auth-switch">New to Hope? <button type="button" onClick={() => showAuthView("register")}>Create an account</button></p>
@@ -681,7 +755,8 @@ export default function HomePage() {
                   </span>
                 </div>
                 <p className="field-hint">Your organization manages account access and role assignment.</p>
-                <button className="button button-primary auth-submit" type="submit">Register <span aria-hidden="true">→</span></button>
+                <button className="button button-primary auth-submit" type="submit" disabled={googleBusy}>Register <span aria-hidden="true">→</span></button>
+                {googleEnabled && <GoogleAuthButton mode="signup" busy={googleBusy} start={startGoogleAuth} />}
                 <p className={`form-message${formMessage && authView === "register" ? " is-visible" : ""}${formMessage.startsWith("Please") && authView === "register" ? " is-error" : ""}`} role="status" aria-live="polite">{authView === "register" ? formMessage : ""}</p>
               </form>
               <p className="auth-switch">Already have an account? <button type="button" onClick={() => showAuthView("login")}>Log in</button></p>
