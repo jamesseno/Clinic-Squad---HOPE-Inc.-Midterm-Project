@@ -279,6 +279,18 @@
   background: var(--workspace-accent-soft);
 }
 
+.profileButton {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 999px;
+}
+
+.profileButton .avatar {
+  width: 30px;
+  height: 30px;
+}
+
 .toolIcon {
   display: inline-flex;
   color: var(--workspace-accent);
@@ -304,7 +316,8 @@
 }
 
 .mobileMenu,
-.finder {
+.finder,
+.profileDialog {
   position: fixed;
   border: 1px solid var(--workspace-divider);
   color: light-dark(#241932, var(--ink));
@@ -323,20 +336,31 @@
 .mobileMenu .navLink { min-height: 44px; }
 
 .mobileMenu::backdrop,
-.finder::backdrop {
+.finder::backdrop,
+.profileDialog::backdrop {
   background: rgb(20 12 31 / 58%);
+}
+
+.finder,
+.profileDialog {
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--workspace-panel);
 }
 
 .finder {
   inset: min(12vh, 100px) 0 auto;
   width: min(520px, calc(100vw - 28px));
   margin: 0 auto;
-  padding: 16px;
-  border-radius: 18px;
-  background: var(--workspace-panel);
 }
 
-.finderHeader {
+.profileDialog {
+  inset: 0;
+  width: min(380px, calc(100vw - 28px));
+  margin: auto;
+}
+
+.dialogHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -344,9 +368,32 @@
   margin-bottom: 12px;
 }
 
-.finderHeader h2 {
+.dialogHeader h2 {
   margin: 0;
   font-size: 1.15rem;
+}
+
+.profileDetails {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.profileDetails > div {
+  padding: 10px 12px;
+  border: 1px solid var(--workspace-divider);
+  border-radius: 10px;
+}
+
+.profileDetails dt {
+  color: light-dark(#675773, #c1afcc);
+  font-size: .8rem;
+}
+
+.profileDetails dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
 }
 
 .finderResults {
@@ -704,7 +751,9 @@
 @media (max-width: 620px) {
   .topbarActions { gap: 6px; }
   .breadcrumb :is(a, span),
-  .findButton :is(span:not(.toolIcon), kbd) { display: none; }
+  .findButton :is(span:not(.toolIcon), kbd),
+  .profileButtonLabel { display: none; }
+  .profileButton { padding-inline: 6px; }
   .topbarActions :global(.theme-option) span { display: none; }
 }
 
