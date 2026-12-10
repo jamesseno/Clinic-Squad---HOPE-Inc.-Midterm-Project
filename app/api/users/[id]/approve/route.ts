@@ -89,6 +89,15 @@ export async function POST(request: Request, context: RouteContext) {
     return fail("Unblock the account before approving it.", 409);
   }
 
+  const { data: authTarget, error: authTargetError } = await admin.auth.admin.getUserById(targetId);
+  if (authTargetError || !authTarget.user) {
+    return fail("Could not verify that user's email confirmation.", 503);
+  }
+  if (!authTarget.user.email_confirmed_at ||
+      authTarget.user.email?.toLowerCase() !== target.email.toLowerCase()) {
+    return fail("The user must verify their email before you can approve the account.", 409);
+  }
+
   const update: Record<string, string | number> = { account_status: "active" };
   const resultingRole: ManagedRole = designateRole ?? targetRoleCode;
 

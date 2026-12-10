@@ -44,6 +44,30 @@ The base action names come from the *HOPE Sprint 1 From-Scratch Guide*, section 
 
 The supplied guide requires deliberately provisioned team Superadmins and one-time password setup, while keeping public signup behavior a separate decision. The team roster has been supplied separately and should be provided to the trusted provisioning script at runtime rather than committed to seed files. Do not put credentials, token values, or service-role keys in seed files or source control.
 
+## Signup email verification
+
+Public registration sends a six-digit Supabase Auth code to the applicant.
+The signup form verifies the code while the workspace account stays pending.
+The approval API checks the confirmed address before an Admin or Superadmin can
+approve the account. Existing confirmed accounts and managed invitations keep
+their current flow.
+
+Before deploying the signup UI to a hosted project:
+
+1. In Supabase Authentication, enable email signups and **Confirm email**.
+2. Set the email OTP length to **6**. Update the **Confirm signup** email
+   template with [confirm-signup.html](templates/confirm-signup.html). The app
+   expects a code from `{{ .Token }}`; remove the confirmation link in this
+   template so the signup uses the code-entry form.
+3. Configure custom SMTP for delivery to ordinary applicants. Supabase's
+   built-in sender is restricted to project team addresses by default.
+4. Send a test registration to a mailbox you control before announcing the flow.
+
+The local Supabase config enables confirmations and loads the same template.
+With the local app and stack running, `npm run verify:registration` reads the
+test message from Mailpit on port 54324. Use `MAILPIT_URL` if your local stack
+uses another port.
+
 ## Team Superadmin invitations
 
 The repository includes a minimal Next.js invitation callback and password-setting page, plus a trusted, operator-run invitation script. Invitations use Supabase Auth's one-time invite link; the separate `password_reset_token` table is not used for initial account setup. The script uses the service-role key only in the local Node process, sends the invitation via Supabase Auth, and never prints the link or token. It skips any email that already has an Auth user or profile so existing accounts require explicit manual review.
