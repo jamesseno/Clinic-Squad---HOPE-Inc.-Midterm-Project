@@ -60,6 +60,7 @@ export default function ModuleWorkspace({ section, children, branding, superadmi
   const pathname = usePathname();
   const mobileMenu = useRef<HTMLDialogElement>(null);
   const pageFinder = useRef<HTMLDialogElement>(null);
+  const profileDialog = useRef<HTMLDialogElement>(null);
   const finderInput = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -201,6 +202,11 @@ export default function ModuleWorkspace({ section, children, branding, superadmi
             <kbd>Ctrl K</kbd>
           </button>
           <ThemeSwitch />
+          <button className={`${styles.iconButton} ${styles.profileButton}`} type="button" aria-label="My profile"
+            aria-haspopup="dialog" onClick={() => profileDialog.current?.showModal()}>
+            <span className={styles.avatar} aria-hidden="true">{initials}</span>
+            <span className={styles.profileButtonLabel}>Profile</span>
+          </button>
         </div>
       </header>
       <main className={styles.content} id="workspace-content" tabIndex={-1}>
@@ -212,8 +218,23 @@ export default function ModuleWorkspace({ section, children, branding, superadmi
           : typeof children === "function" ? children(data) : children}
       </main>
     </div>
+    <dialog className={styles.profileDialog} ref={profileDialog} aria-labelledby="workspace-profile-title">
+      <div className={styles.dialogHeader}>
+        <h2 id="workspace-profile-title">My profile</h2>
+        <form method="dialog">
+          <button type="submit" className={styles.iconButton} aria-label="Close profile">
+            <WorkspaceNavIcon code="close" className={styles.toolIcon} />
+          </button>
+        </form>
+      </div>
+      <dl className={styles.profileDetails}>
+        <div><dt>Name</dt><dd>{name}</dd></div>
+        <div><dt>Email</dt><dd>{data.user.email}</dd></div>
+        <div><dt>Role</dt><dd>{roleName}</dd></div>
+      </dl>
+    </dialog>
     <dialog className={styles.finder} ref={pageFinder} aria-labelledby="workspace-finder-title" onClose={() => setSearch("")}>
-      <div className={styles.finderHeader}>
+      <div className={styles.dialogHeader}>
         <h2 id="workspace-finder-title">Find a page</h2>
         <button type="button" className={styles.iconButton} aria-label="Close page finder" onClick={() => pageFinder.current?.close()}>
           <WorkspaceNavIcon code="close" className={styles.toolIcon} />
