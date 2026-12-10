@@ -2,6 +2,16 @@
 
 The **HOPE Inc. ERP web application**, built by Clinic Squad for our midterm project. It pairs a modern Next.js front end with Supabase (Postgres + Auth) and enforces per-user, per-action access rights rather than blunt role checks.
 
+## Team
+
+| Role | Member |
+| --- | --- |
+| DB Admin | Izer Czerafin Molina |
+| Scrum Master | Michael James Seño |
+| UI/UX | Nathalie Julianne Alancado |
+| Developer | Princess Bea Roman |
+| Tester | Stefanie Viernes |
+
 ---
 
 ## What the app does
