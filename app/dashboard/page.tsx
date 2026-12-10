@@ -11,6 +11,12 @@ import styles from "./Dashboard.module.css";
 
 export default function DashboardPage() {
   const [moduleNotice, setModuleNotice] = useState<string | null>(null);
+    const [greeting] = useState(() => {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour < 12) return "Good morning";
+    if (hour >= 12 && hour < 18) return "Good afternoon";
+    return "Good evening";
+  });
 
   return <ModuleWorkspace section="Overview">{data => {
     const isManager = data.role !== "user";
@@ -20,7 +26,7 @@ export default function DashboardPage() {
     return <div className={styles.overview}>
       <section className={styles.welcome} aria-labelledby="welcome-title">
         <div className={styles.welcomeContent}>
-          <h1 id="welcome-title">{data.user.firstName ? `Welcome, ${data.user.firstName}` : "Welcome"}</h1>
+                   <h1 id="welcome-title">{data.user.firstName ? `${greeting}, ${data.user.firstName}` : greeting}</h1>
           <p>See how the workspace is doing and get straight to your tools.</p>
           <div className={styles.welcomeActions}>
             {isManager && <Link className={styles.welcomePrimary} href="/management">Open dashboards <span aria-hidden="true">→</span></Link>}
