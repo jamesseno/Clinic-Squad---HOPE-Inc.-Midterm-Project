@@ -40,6 +40,29 @@
   padding: clamp(14px, 3vw, 24px);
 }
 
+.instructions {
+  padding: var(--panel-padding);
+  border-bottom: 1px solid var(--workspace-divider);
+}
+
+.instructions h2 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.instructions ol {
+  margin: 8px 0 0;
+  padding-inline-start: 20px;
+  list-style: decimal;
+  color: light-dark(#554666, var(--muted));
+  font-size: .875rem;
+  line-height: 1.6;
+}
+
+.instructions li + li {
+  margin-top: 4px;
+}
+
 .filters label {
   display: grid;
   gap: var(--field-gap);

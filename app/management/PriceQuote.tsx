@@ -7,14 +7,14 @@ import styles from "./Management.module.css";
 interface Quote { product: string; quantity: number; rule: string | null; unit: number; subtotal: number; tax: number; total: number; }
 const currency = new Intl.NumberFormat("en-PH",{style:"currency",currency:"USD"});
 
-export default function PriceQuote({ close, preview }: { close: () => void; preview: string }) {
+export default function PriceQuote({ close }: { close: () => void }) {
   const [quote,setQuote] = useState<Quote | null>(null);
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
   async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const params = new URLSearchParams({section:"pricing",tab:"quote",preview,
+    const params = new URLSearchParams({section:"pricing",tab:"quote",
       sku:String(form.get("sku")), quantity:String(form.get("quantity"))});
     setBusy(true);setError("");setQuote(null);
     try {

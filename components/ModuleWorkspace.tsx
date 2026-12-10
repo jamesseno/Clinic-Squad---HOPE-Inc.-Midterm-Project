@@ -10,7 +10,7 @@ import WorkspaceNavIcon from "./WorkspaceNavIcon";
 import WorkspaceBrand from "./WorkspaceBrand";
 import { roleNames } from "@/lib/management";
 import type { WorkspaceBranding } from "@/lib/workspace-branding";
-import { getWorkspaceModuleHref, type WorkspaceModule } from "@/lib/workspace-navigation";
+import { getWorkspaceDisplayModules, getWorkspaceModuleHref, type WorkspaceModule } from "@/lib/workspace-navigation";
 
 interface WorkspaceData {
   user: { firstName: string; lastName: string; email: string };
@@ -30,7 +30,7 @@ interface ModuleWorkspaceProps {
 type Destination = { href: string; name: string; code: string; alternates?: string[] };
 
 function workspaceGroups(data: WorkspaceData) {
-  const modules = data.modules.flatMap(module => {
+  const modules = getWorkspaceDisplayModules(data.modules).flatMap(module => {
     const href = module.code === "human_resources" ? null : getWorkspaceModuleHref(module);
     if (!href) return [];
     const alternates = module.code === "product" ? ["/products"] : module.code === "sales" ? ["/sales"] : [];
@@ -139,7 +139,7 @@ export default function ModuleWorkspace({ section, children, branding, superadmi
   }));
 
   function isCurrent(link: Destination) {
-    return pathname === link.href || link.alternates?.some(path => pathname === path || pathname.startsWith(path + "/"));
+    return pathname === link.href.split("?")[0] || link.alternates?.some(path => pathname === path || pathname.startsWith(path + "/"));
   }
 
   function navigationLink(link: Destination, source?: "menu" | "finder") {

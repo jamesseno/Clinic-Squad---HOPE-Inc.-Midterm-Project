@@ -5,7 +5,7 @@ import { useState } from "react";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import WorkspaceNavIcon from "@/components/WorkspaceNavIcon";
 import { roleNames } from "@/lib/management";
-import { getWorkspaceModuleHref } from "@/lib/workspace-navigation";
+import { getWorkspaceDisplayModules, getWorkspaceModuleHref } from "@/lib/workspace-navigation";
 import DashboardSummary from "./DashboardSummary";
 import styles from "./Dashboard.module.css";
 
@@ -20,7 +20,7 @@ export default function DashboardPage() {
 
   return <ModuleWorkspace section="Overview">{data => {
     const isManager = data.role !== "user";
-    const modules = data.modules.map(module => ({ ...module, href: getWorkspaceModuleHref(module) }));
+    const modules = getWorkspaceDisplayModules(data.modules).map(module => ({ ...module, href: getWorkspaceModuleHref(module) }));
     const availableModules = modules.filter(module => module.href).length;
 
     return <div className={styles.overview}>

@@ -15,6 +15,12 @@ interface ReportResult {
   filters: URLSearchParams;
 }
 
+const reportFilterInstructions = {
+  ranking: "Choose a date range or leave the dates blank to include all dates. Enter how many results you want, from 1 to 100.",
+  asOf: "Choose the date you want the report to reflect, or leave it blank to use today.",
+  employee: "Enter the employee number from the Employees page to run a report for that person.",
+};
+
 function filterSummary(filters: URLSearchParams) {
   if (filters.has("top")) {
     const from = filters.get("from");
@@ -120,29 +126,39 @@ export default function ReportsPage() {
         {catalogueError && <p role="alert">{catalogueError}</p>}
         {allowed?.length === 0 && <p>Your account has no report permissions.</p>}
         {report && (
-          <form className={`${workspaceStyles.card} ${styles.screenOnly} ${styles.filters}`} onSubmit={submit}>
-            <label>
-              Report
-              <select value={selected} onChange={(event) => {
-                setSelected(event.target.value);
-                setResult(null);
-                setError("");
-                setFilterVersion((version) => version + 1);
-              }} disabled={running}>
-                {available.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-              </select>
-            </label>
-            <fieldset key={filterVersion} className={styles.fields} disabled={running}>
-              {report.filter === "ranking" && <>
-                <label>From <input type="date" name="from" /></label>
-                <label>To <input type="date" name="to" /></label>
-                <label>Top N <input type="number" name="top" min="1" max="100" defaultValue="10" required /></label>
-              </>}
-              {report.filter === "asOf" && <label>As-of date <input type="date" name="asOf" /></label>}
-              {report.filter === "employee" && <label>Employee number <input name="employee" maxLength={5} required /></label>}
-            </fieldset>
-            <button type="submit" disabled={running}>{running ? "Running…" : "Run report"}</button>
-          </form>
+          <section className={`${workspaceStyles.card} ${styles.screenOnly}`} aria-labelledby="report-setup-title">
+            <div className={styles.instructions}>
+              <h2 id="report-setup-title">How to run a report</h2>
+              <ol>
+                <li>Choose a report from the list.</li>
+                <li>{reportFilterInstructions[report.filter]}</li>
+                <li>Select <strong>Run report</strong>. When results appear, use <strong>Print / Save as PDF</strong> to keep a copy of the displayed page.</li>
+              </ol>
+            </div>
+            <form className={styles.filters} onSubmit={submit}>
+              <label>
+                <span id="report-type-label">Report</span>
+                <select aria-labelledby="report-type-label" value={selected} onChange={(event) => {
+                  setSelected(event.target.value);
+                  setResult(null);
+                  setError("");
+                  setFilterVersion((version) => version + 1);
+                }} disabled={running}>
+                  {available.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+              <fieldset key={filterVersion} className={styles.fields} disabled={running}>
+                {report.filter === "ranking" && <>
+                  <label>From <input type="date" name="from" /></label>
+                  <label>To <input type="date" name="to" /></label>
+                  <label>Number of results <input type="number" name="top" min="1" max="100" defaultValue="10" required /></label>
+                </>}
+                {report.filter === "asOf" && <label>As-of date <input type="date" name="asOf" /></label>}
+                {report.filter === "employee" && <label>Employee number <input name="employee" maxLength={5} required /></label>}
+              </fieldset>
+              <button type="submit" disabled={running}>{running ? "Running…" : "Run report"}</button>
+            </form>
+          </section>
         )}
         {running && <p role="status">Running report…</p>}
         {error && <p role="alert">{error}</p>}
