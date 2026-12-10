@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import styles from "./Dashboard.module.css";
 import DashboardSummary from "./DashboardSummary";
+import LoadingIndicator from "@/components/LoadingIndicator";
 import ThemeSwitch from "@/components/ThemeSwitch";
 import WorkspaceNavIcon from "@/components/WorkspaceNavIcon";
 import WorkspaceBrand from "@/components/WorkspaceBrand";
@@ -83,7 +84,7 @@ export default function DashboardPage() {
   }
 
   if (error) return <main className={styles.error}><p role="alert">{error}</p></main>;
-  if (!data) return <main className={styles.loading}><p>Loading workspace...</p></main>;
+  if (!data) return <main className={styles.loading}><LoadingIndicator>Loading workspace…</LoadingIndicator></main>;
 
   const name = `${data.user.firstName} ${data.user.lastName}`.trim();
   const isManager = data.role === "admin" || data.role === "superadmin";

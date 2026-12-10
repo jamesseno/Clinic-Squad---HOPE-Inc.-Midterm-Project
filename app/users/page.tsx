@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import LoadingIndicator from "@/components/LoadingIndicator";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import RightsDialog from "./RightsDialog";
 import styles from "./Users.module.css";
@@ -330,9 +331,11 @@ export default function UsersPage() {
 
   const loadingPanel = (
     <section className={styles.card}>
-      <div className={styles.state} role="status">
-        <h2>Loading users…</h2>
-        <p>Checking your access and loading the user list.</p>
+      <div className={styles.state}>
+        <LoadingIndicator>
+          <h2>Loading users…</h2>
+          <p>Checking your access and loading the user list.</p>
+        </LoadingIndicator>
       </div>
     </section>
   );

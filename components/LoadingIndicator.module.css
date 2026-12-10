@@ -1,0 +1,57 @@
+.status {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.hourglass {
+  position: relative;
+  display: block;
+  width: 26px;
+  height: 32px;
+  color: light-dark(#5b4bd8, var(--purple));
+  border-block: 2px solid currentColor;
+  animation: turn 2s ease-in-out infinite;
+}
+
+.hourglass::before,
+.hourglass::after {
+  position: absolute;
+  inset-inline: 3px;
+  height: 50%;
+  border: 2px solid currentColor;
+  content: "";
+}
+
+.hourglass::before {
+  inset-block-start: 0;
+  border-block-start: 0;
+  border-radius: 0 0 70% 70%;
+}
+
+.hourglass::after {
+  inset-block-end: 0;
+  border-block-end: 0;
+  border-radius: 70% 70% 0 0;
+}
+
+@keyframes turn {
+  0%, 35% {
+    transform: rotate(0deg);
+  }
+
+  50%, 85% {
+    transform: rotate(180deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hourglass {
+    animation: none;
+  }
+}

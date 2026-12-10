@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import styles from "./ModuleWorkspace.module.css";
+import LoadingIndicator from "./LoadingIndicator";
 import ThemeSwitch from "./ThemeSwitch";
 import WorkspaceNavIcon from "./WorkspaceNavIcon";
 import WorkspaceBrand from "@/components/WorkspaceBrand";
@@ -68,7 +69,7 @@ export default function ModuleWorkspace({ section, children, branding, superadmi
   }
 
   if (error) return <main className={styles.state} role="alert">{error}</main>;
-  if (!data) return <main className={styles.state}>Loading workspace...</main>;
+  if (!data) return <main className={styles.state}><LoadingIndicator>Loading workspace…</LoadingIndicator></main>;
 
   const name = `${data.user.firstName} ${data.user.lastName}`.trim();
   const isManager = data.role === "admin" || data.role === "superadmin";
