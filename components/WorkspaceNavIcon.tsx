@@ -12,6 +12,9 @@ const iconPaths: Readonly<Record<string, string>> = {
   audit: "M12 7v5l3 2M3 9a9 9 0 1 1 1 9M3 4v5h5",
   settings: "M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4",
   users: "M14 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM5 20v-2a4 4 0 0 1 4-4h3m6 0v6m-3-3h6",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  close: "M6 6l12 12M18 6 6 18",
+  search: "M15.5 15.5 21 21M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z",
 };
 
 export default function WorkspaceNavIcon({ code, className }: { code: string; className: string }) {

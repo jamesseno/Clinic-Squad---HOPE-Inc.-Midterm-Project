@@ -23,7 +23,8 @@ export function FormDialog({ title, close, children }: { title: string; close: (
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
   return <dialog ref={dialog} className={styles.dialog} onCancel={close} aria-label={title}>
-    <div className={styles.controls}><strong>{title}</strong></div>{children}
+    <div className={styles.dialogHeading}><h2>{title}</h2></div>
+    {children}
   </dialog>;
 }
 

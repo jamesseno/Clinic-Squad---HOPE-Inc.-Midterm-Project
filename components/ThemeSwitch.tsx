@@ -52,6 +52,7 @@ export default function ThemeSwitch() {
       <button
         className="theme-option"
         type="button"
+        aria-label="Light"
         aria-pressed={theme === "light"}
         onClick={() => changeTheme("light")}
       >
@@ -64,6 +65,7 @@ export default function ThemeSwitch() {
       <button
         className="theme-option"
         type="button"
+        aria-label="Dark"
         aria-pressed={theme === "dark"}
         onClick={() => changeTheme("dark")}
       >

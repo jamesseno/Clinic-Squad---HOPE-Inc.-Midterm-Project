@@ -24,14 +24,13 @@
 
 body {
   --workspace-canvas:
-    radial-gradient(ellipse at 94% 0%, #e3d7ff, transparent 48rem),
-    radial-gradient(ellipse at 22% 0%, #eae3fa, transparent 40rem),
-    #f3effa;
-  --workspace-chrome: linear-gradient(155deg, #faf7ff, #f1e9fb);
+    radial-gradient(ellipse at 93% 0%, #eee4fb, transparent 38rem),
+    #f7f4fa;
+  --workspace-chrome: linear-gradient(160deg, #fdfbff, #f3edf9);
   --workspace-divider: #ded3ef;
-  --workspace-panel: linear-gradient(140deg, #fff, #f8f4fe);
+  --workspace-panel: linear-gradient(160deg, #fff, #fcf9ff);
   --workspace-panel-border: #e2d8f1;
-  --workspace-panel-shadow: 0 1px 0 rgb(255 255 255 / 95%) inset, 0 8px 20px rgb(64 43 112 / 9%);
+  --workspace-panel-shadow: 0 5px 16px rgb(64 43 112 / 8%);
   --workspace-tile: linear-gradient(145deg, #fbf8ff, #f0e8fc);
   --workspace-table-header: #f2ebfb;
   --workspace-accent: #5a389a;
@@ -42,14 +41,13 @@ body {
 
 body[data-theme="dark"] {
   --workspace-canvas:
-    radial-gradient(ellipse at 94% 0%, #34224f, transparent 48rem),
-    radial-gradient(ellipse at 22% 0%, #2b203e, transparent 40rem),
-    #21192d;
-  --workspace-chrome: linear-gradient(155deg, #30263d, #241c30);
+    radial-gradient(ellipse at 95% 0%, #302142, transparent 36rem),
+    #201829;
+  --workspace-chrome: linear-gradient(155deg, #2b2237, #231b2f);
   --workspace-divider: #483754;
-  --workspace-panel: linear-gradient(140deg, #362b43, #2d2339);
+  --workspace-panel: linear-gradient(150deg, #31273d, #2a2135);
   --workspace-panel-border: #493858;
-  --workspace-panel-shadow: 0 1px 0 rgb(255 255 255 / 6%) inset, 0 8px 20px rgb(8 4 14 / 25%);
+  --workspace-panel-shadow: 0 5px 17px rgb(8 4 14 / 20%);
   --workspace-tile: linear-gradient(145deg, #392c49, #30243e);
   --workspace-table-header: #382b48;
   --workspace-accent: #dac2ff;
