@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import styles from "@/components/ModuleWorkspace.module.css";
 
@@ -57,6 +58,8 @@ export default function NewSalePage() {
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [customerSearch, setCustomerSearch] = useState("");
   const [employeeSearch, setEmployeeSearch] = useState("");
+  const customerQuery = useDebouncedSearch(customerSearch.trim());
+  const employeeQuery = useDebouncedSearch(employeeSearch.trim());
   const [customerHasMore, setCustomerHasMore] = useState(false);
   const [employeeHasMore, setEmployeeHasMore] = useState(false);
   const [customerAnnouncement, setCustomerAnnouncement] = useState("");
@@ -81,14 +84,24 @@ export default function NewSalePage() {
   const employeeLoadingMoreRequest = useRef(false);
   const successNotice = useRef<HTMLParagraphElement | null>(null);
   const validSalesDate = isValidSalesDate(salesdate);
+  const searchingCustomers = customerLoading || customerSearch.trim() !== customerQuery;
+  const searchingEmployees = employeeLoading || employeeSearch.trim() !== employeeQuery;
 
   useEffect(() => {
     const controller = new AbortController();
     customerRequest.current?.abort();
     customerRequest.current = controller;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the option request starts here
+    setCustomerLoading(true);
+    customerLoadingMoreRequest.current = false;
+    setCustomerLoadingMore(false);
+    setCustomerAnnouncement("");
+    setCustomerError(null);
+    setCustomers([]);
+    setCustomerHasMore(false);
     const params = new URLSearchParams({
       mode: "header",
-      customerSearch: customerSearch.trim(),
+      customerSearch: customerQuery,
       customerOffset: "0",
     });
 
@@ -120,7 +133,7 @@ export default function NewSalePage() {
       customerRequest.current?.abort();
       customerRequest.current = null;
     };
-  }, [customerSearch, router]);
+  }, [customerQuery, router]);
 
   useEffect(() => {
     if (!validSalesDate) return;
@@ -128,9 +141,17 @@ export default function NewSalePage() {
     const controller = new AbortController();
     employeeRequest.current?.abort();
     employeeRequest.current = controller;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the option request starts here
+    setEmployeeLoading(true);
+    employeeLoadingMoreRequest.current = false;
+    setEmployeeLoadingMore(false);
+    setEmployeeAnnouncement("");
+    setEmployeeError(null);
+    setEmployees([]);
+    setEmployeeHasMore(false);
     const params = new URLSearchParams({
       mode: "header",
-      employeeSearch: employeeSearch.trim(),
+      employeeSearch: employeeQuery,
       employeeOffset: "0",
       salesDate: salesdate,
     });
@@ -163,7 +184,7 @@ export default function NewSalePage() {
       employeeRequest.current?.abort();
       employeeRequest.current = null;
     };
-  }, [employeeSearch, router, salesdate, validSalesDate]);
+  }, [employeeQuery, router, salesdate, validSalesDate]);
 
   useEffect(() => {
     if (transactionNo) successNotice.current?.focus();
@@ -172,7 +193,7 @@ export default function NewSalePage() {
   async function loadMoreCustomers() {
     if (
       !customerHasMore ||
-      customerLoading ||
+      searchingCustomers ||
       customerLoadingMoreRequest.current ||
       transactionNo
     ) return;
@@ -186,7 +207,7 @@ export default function NewSalePage() {
     setCustomerError(null);
     const params = new URLSearchParams({
       mode: "header",
-      customerSearch: customerSearch.trim(),
+      customerSearch: customerQuery,
       customerOffset: String(customers.length),
     });
 
@@ -230,7 +251,7 @@ export default function NewSalePage() {
     if (
       !validSalesDate ||
       !employeeHasMore ||
-      employeeLoading ||
+      searchingEmployees ||
       employeeLoadingMoreRequest.current ||
       transactionNo
     ) return;
@@ -244,7 +265,7 @@ export default function NewSalePage() {
     setEmployeeError(null);
     const params = new URLSearchParams({
       mode: "header",
-      employeeSearch: employeeSearch.trim(),
+      employeeSearch: employeeQuery,
       employeeOffset: String(employees.length),
       salesDate: salesdate,
     });
@@ -378,30 +399,31 @@ export default function NewSalePage() {
         )}
 
         <div className={styles.toolbar} role="group" aria-label="Customer options">
-          <label className={styles.field} htmlFor="customer-search">
-            Search customers
-            <input
-              id="customer-search"
-              type="search"
-              value={customerSearch}
-              onChange={(event) => {
-                customerRequest.current?.abort();
-                customerRequest.current = null;
-                customerLoadingMoreRequest.current = false;
-                setCustomerSearch(event.target.value);
-                setCustno("");
-                setCustomers([]);
-                setCustomerHasMore(false);
-                setCustomerAnnouncement("");
-                setCustomerError(null);
-                setCustomerLoading(true);
-                setCustomerLoadingMore(false);
-              }}
-              placeholder="Customer code or name"
-              maxLength={100}
-              disabled={transactionNo !== null}
-            />
-          </label>
+          <SearchAutocomplete
+            id="customer-search"
+            label="Search customers"
+            fieldClassName={styles.field}
+            value={customerSearch}
+            onValueChange={(value) => {
+              setCustomerSearch(value);
+              setCustno("");
+            }}
+            onSelect={(item) => {
+              setCustno(item.value);
+              setCustomerSearch(item.value);
+            }}
+            placeholder="Customer code or name"
+            loading={searchingCustomers}
+            unavailable={Boolean(customerError)}
+            disabled={transactionNo !== null}
+            serverFiltered
+            suggestions={customers.map((customer) => ({
+              id: customer.custno,
+              value: customer.custno,
+              label: customer.custname || customer.custno,
+              detail: customer.custno,
+            }))}
+          />
           {customerHasMore && (
             <button
               className={styles.secondary}
@@ -409,13 +431,13 @@ export default function NewSalePage() {
               onClick={() => void loadMoreCustomers()}
               aria-disabled={customerLoadingMore}
               aria-busy={customerLoadingMore}
-              disabled={transactionNo !== null}
+              disabled={transactionNo !== null || searchingCustomers}
             >
               Load more customers
             </button>
           )}
         </div>
-        {customerLoading && <p className={styles.empty} role="status">Loading customers...</p>}
+        {searchingCustomers && <p className={styles.empty} role="status">Loading customers...</p>}
         <p
           className={customerAnnouncement ? styles.empty : styles.srOnly}
           role="status"
@@ -424,7 +446,7 @@ export default function NewSalePage() {
           {customerAnnouncement}
         </p>
         {customerError && <p className={styles.error} role="alert">{customerError}</p>}
-        {!customerLoading && !customerError && customers.length === 0 && (
+        {!searchingCustomers && !customerError && customers.length === 0 && (
           <p className={styles.empty} role="status">
             {customerSearch.trim()
               ? "No active customers match this search."
@@ -433,30 +455,31 @@ export default function NewSalePage() {
         )}
 
         <div className={styles.toolbar} role="group" aria-label="Employee options">
-          <label className={styles.field} htmlFor="employee-search">
-            Search employees
-            <input
-              id="employee-search"
-              type="search"
-              value={employeeSearch}
-              onChange={(event) => {
-                employeeRequest.current?.abort();
-                employeeRequest.current = null;
-                employeeLoadingMoreRequest.current = false;
-                setEmployeeSearch(event.target.value);
-                setEmpno("");
-                setEmployees([]);
-                setEmployeeHasMore(false);
-                setEmployeeAnnouncement("");
-                setEmployeeError(null);
-                setEmployeeLoading(validSalesDate);
-                setEmployeeLoadingMore(false);
-              }}
-              placeholder="Employee code or name"
-              maxLength={100}
-              disabled={transactionNo !== null}
-            />
-          </label>
+          <SearchAutocomplete
+            id="employee-search"
+            label="Search employees"
+            fieldClassName={styles.field}
+            value={employeeSearch}
+            onValueChange={(value) => {
+              setEmployeeSearch(value);
+              setEmpno("");
+            }}
+            onSelect={(item) => {
+              setEmpno(item.value);
+              setEmployeeSearch(item.value);
+            }}
+            placeholder="Employee code or name"
+            loading={searchingEmployees}
+            unavailable={Boolean(employeeError)}
+            disabled={transactionNo !== null || !validSalesDate}
+            serverFiltered
+            suggestions={employees.map((employee) => ({
+              id: employee.empno,
+              value: employee.empno,
+              label: [employee.firstname, employee.lastname].filter(Boolean).join(" ") || employee.empno,
+              detail: employee.empno,
+            }))}
+          />
           {employeeHasMore && (
             <button
               className={styles.secondary}
@@ -464,7 +487,7 @@ export default function NewSalePage() {
               onClick={() => void loadMoreEmployees()}
               aria-disabled={employeeLoadingMore}
               aria-busy={employeeLoadingMore}
-              disabled={transactionNo !== null}
+              disabled={transactionNo !== null || searchingEmployees}
             >
               Load more employees
             </button>
@@ -475,7 +498,7 @@ export default function NewSalePage() {
             Enter a valid Sales Date before eligible employees can be loaded.
           </p>
         )}
-        {validSalesDate && employeeLoading && (
+        {validSalesDate && searchingEmployees && (
           <p className={styles.empty} role="status">Loading employees active on this Sales Date...</p>
         )}
         <p
@@ -486,7 +509,7 @@ export default function NewSalePage() {
           {employeeAnnouncement}
         </p>
         {employeeError && <p className={styles.error} role="alert">{employeeError}</p>}
-        {validSalesDate && !employeeLoading && !employeeError && employees.length === 0 && (
+        {validSalesDate && !searchingEmployees && !employeeError && employees.length === 0 && (
           <p className={styles.empty} role="status">
             {employeeSearch.trim()
               ? "No eligible active employees match this search for the Sales Date."
@@ -527,7 +550,7 @@ export default function NewSalePage() {
                 onChange={(event) => setCustno(event.target.value)}
                 aria-describedby="sale-customer-help"
                 required
-                disabled={customerLoading || customers.length === 0 || transactionNo !== null}
+                disabled={searchingCustomers || customers.length === 0 || transactionNo !== null}
               >
                 <option value="">Select active customer</option>
                 {customers.map((customer) => (
@@ -549,7 +572,7 @@ export default function NewSalePage() {
                 onChange={(event) => setEmpno(event.target.value)}
                 aria-describedby="sale-employee-help"
                 required
-                disabled={!validSalesDate || employeeLoading || employees.length === 0 || transactionNo !== null}
+                disabled={!validSalesDate || searchingEmployees || employees.length === 0 || transactionNo !== null}
               >
                 <option value="">Select active employee</option>
                 {employees.map((employee) => (
@@ -594,8 +617,8 @@ export default function NewSalePage() {
                   !validSalesDate ||
                   !custno ||
                   !empno ||
-                  customerLoading ||
-                  employeeLoading
+                  searchingCustomers ||
+                  searchingEmployees
                 }
               >
                 {saving ? "Creating..." : "Create sale"}

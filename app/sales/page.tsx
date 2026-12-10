@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import styles from "@/components/ModuleWorkspace.module.css";
 import { formatSaleTotal } from "@/lib/sales-display";
@@ -41,6 +42,7 @@ export default function SalesPage() {
   const [permissions, setPermissions] = useState<SalesPermissions | null>(null);
   const [canViewList, setCanViewList] = useState(true);
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedSearch(query.trim());
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [knownTransactionNo, setKnownTransactionNo] = useState("");
@@ -59,8 +61,17 @@ export default function SalesPage() {
     const controller = new AbortController();
     salesRequest.current?.abort();
     salesRequest.current = controller;
+    loadingMoreRequest.current = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronize the list and pagination with the server query
+    setSales([]);
+    setHasMore(false);
+    setNextOffset(null);
+    setLoading(true);
+    setLoadingMore(false);
+    setPaginationAnnouncement("");
+    setError(null);
     const params = new URLSearchParams({ offset: "0" });
-    if (query.trim()) params.set("q", query.trim());
+    if (debouncedQuery) params.set("q", debouncedQuery);
     if (includeDeleted) params.set("includeDeleted", "true");
 
     void fetch("/api/sales?" + params.toString(), {
@@ -99,10 +110,10 @@ export default function SalesPage() {
       salesRequest.current?.abort();
       salesRequest.current = null;
     };
-  }, [includeDeleted, query, refreshKey, router]);
+  }, [includeDeleted, debouncedQuery, refreshKey, router]);
 
   async function loadMoreSales() {
-    if (loading || loadingMoreRequest.current || nextOffset === null) return;
+    if (query.trim() !== debouncedQuery || loading || loadingMoreRequest.current || nextOffset === null) return;
 
     const controller = new AbortController();
     salesRequest.current?.abort();
@@ -112,7 +123,7 @@ export default function SalesPage() {
     setPaginationAnnouncement("Loading more sales.");
     setError(null);
     const params = new URLSearchParams({ offset: String(nextOffset) });
-    if (query.trim()) params.set("q", query.trim());
+    if (debouncedQuery) params.set("q", debouncedQuery);
     if (includeDeleted) params.set("includeDeleted", "true");
 
     try {
@@ -159,19 +170,6 @@ export default function SalesPage() {
     }
   }
 
-  function resetSalesPage() {
-    salesRequest.current?.abort();
-    salesRequest.current = null;
-    loadingMoreRequest.current = false;
-    setSales([]);
-    setHasMore(false);
-    setNextOffset(null);
-    setLoading(true);
-    setLoadingMore(false);
-    setPaginationAnnouncement("");
-    setError(null);
-  }
-
   function openKnownSale(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const transno = knownTransactionNo.trim().toUpperCase();
@@ -206,7 +204,6 @@ export default function SalesPage() {
       }
 
       setLifecycleNotice(`Sale ${sale.transno} ${restore ? "restored" : "deleted"}.`);
-      resetSalesPage();
       setRefreshKey((current) => current + 1);
     } catch {
       setLifecycleNotice("");
@@ -237,30 +234,31 @@ export default function SalesPage() {
         </div>
 
         <div className={styles.toolbar}>
-          <label className={styles.field} htmlFor="sales-search">
-            Search sales
-            <input
-              className={styles.search}
-              id="sales-search"
-              type="search"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                resetSalesPage();
-              }}
-              placeholder="Transaction, customer, or employee code"
-              maxLength={100}
-            />
-          </label>
+          <SearchAutocomplete
+            id="sales-search"
+            label="Search sales"
+            fieldClassName={styles.field}
+            inputClassName={styles.search}
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Transaction, customer, or employee code"
+            loading={loading || query.trim() !== debouncedQuery}
+            unavailable={Boolean(error)}
+            disabled={!canViewList}
+            serverFiltered
+            suggestions={sales.map((sale) => ({
+              id: sale.transno,
+              value: sale.transno,
+              label: sale.transno,
+              detail: [sale.custno, sale.empno, sale.salesdate, sale.transaction_total === null ? null : formatSaleTotal(sale.transaction_total)].filter(Boolean).join(" · "),
+            }))}
+          />
           {permissions?.canManageLifecycle && (
             <label className={styles.checkLabel}>
               <input
                 type="checkbox"
                 checked={includeDeleted}
-                onChange={(event) => {
-                  setIncludeDeleted(event.target.checked);
-                  resetSalesPage();
-                }}
+                onChange={(event) => setIncludeDeleted(event.target.checked)}
               />
               Include inactive sales
             </label>

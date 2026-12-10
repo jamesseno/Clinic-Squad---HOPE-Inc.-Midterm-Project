@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import SearchAutocomplete, { type SearchSuggestion } from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import workspaceStyles from "@/components/ModuleWorkspace.module.css";
 import type { AuditChange } from "@/lib/audit-diff";
@@ -58,6 +59,7 @@ export default function AuditPage() {
   const [fields, setFields] = useState<AuditForm>(emptyForm);
   const [appliedFilters, setAppliedFilters] = useState<AuditForm>(emptyForm);
   const [entries, setEntries] = useState<AuditEntry[]>([]);
+  const [recentEntries, setRecentEntries] = useState<AuditEntry[]>([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -93,7 +95,11 @@ export default function AuditPage() {
       }
       if (!response.ok) throw new Error(body.error ?? "Could not load audit history.");
 
-      setEntries(body.entries ?? []);
+      const nextEntries = body.entries ?? [];
+      setEntries(nextEntries);
+      if (targetPage === 1 && !Object.values(filters).some((value) => value.trim())) {
+        setRecentEntries(nextEntries);
+      }
       setPage(body.page ?? targetPage);
       setHasMore(body.hasMore ?? false);
     } catch (cause) {
@@ -120,6 +126,29 @@ export default function AuditPage() {
     setAppliedFilters(emptyForm);
     void load(emptyForm, 1);
   }
+
+  const { from, to, action } = appliedFilters;
+  const loadAuditSuggestions = useCallback(async (field: "table" | "actor", query: string, signal: AbortSignal) => {
+    const params = new URLSearchParams({ suggest: field, [field]: query, from, to, action });
+    const response = await fetch(`/api/audit?${params}`, { signal, cache: "no-store" });
+    if (!response.ok) throw new Error("Could not load audit suggestions.");
+    const body = await response.json() as { suggestions: SearchSuggestion[] };
+    return body.suggestions;
+  }, [action, from, to]);
+  const loadTableSuggestions = useCallback((query: string, signal: AbortSignal) =>
+    loadAuditSuggestions("table", query, signal), [loadAuditSuggestions]);
+  const loadActorSuggestions = useCallback((query: string, signal: AbortSignal) =>
+    loadAuditSuggestions("actor", query, signal), [loadAuditSuggestions]);
+
+  const suggestionEntries = [...entries, ...recentEntries];
+  const tableSuggestions = [...new Map(suggestionEntries.filter((entry) => entry.table_name.length <= 30).map((entry) => [
+    entry.table_name,
+    { id: entry.table_name, value: entry.table_name, label: entry.table_name, detail: `${entry.action_by} · ${entry.action}` },
+  ])).values()];
+  const actorSuggestions = [...new Map(suggestionEntries.filter((entry) => entry.action_by && entry.action_by.length <= 50).map((entry) => [
+    entry.action_by,
+    { id: entry.action_by, value: entry.action_by, label: entry.action_by, detail: `${entry.table_name} · ${entry.action}` },
+  ])).values()];
 
   const canExport = !loading && !accessDenied && !error && entries.length > 0;
 
@@ -201,28 +230,32 @@ export default function AuditPage() {
                 <option value="RESTORE">Restore</option>
               </select>
             </label>
-            <label className={workspaceStyles.field} htmlFor="audit-table">
-              Table
-              <input
-                id="audit-table"
-                type="search"
-                maxLength={30}
-                value={fields.table}
-                onChange={(event) => setFields((current) => ({ ...current, table: event.target.value }))}
-                placeholder="Exact table name"
-              />
-            </label>
-            <label className={workspaceStyles.field} htmlFor="audit-actor">
-              Actor
-              <input
-                id="audit-actor"
-                type="search"
-                maxLength={50}
-                value={fields.actor}
-                onChange={(event) => setFields((current) => ({ ...current, actor: event.target.value }))}
-                placeholder="Any actor"
-              />
-            </label>
+            <SearchAutocomplete
+              id="audit-table"
+              label="Table"
+              fieldClassName={workspaceStyles.field}
+              maxLength={30}
+              value={fields.table}
+              onValueChange={(value) => setFields((current) => ({ ...current, table: value }))}
+              placeholder="Exact table name"
+              loading={loading && suggestionEntries.length === 0}
+              unavailable={accessDenied || Boolean(error)}
+              suggestions={tableSuggestions}
+              loadSuggestions={loadTableSuggestions}
+            />
+            <SearchAutocomplete
+              id="audit-actor"
+              label="Actor"
+              fieldClassName={workspaceStyles.field}
+              maxLength={50}
+              value={fields.actor}
+              onValueChange={(value) => setFields((current) => ({ ...current, actor: value }))}
+              placeholder="Any actor"
+              loading={loading && suggestionEntries.length === 0}
+              unavailable={accessDenied || Boolean(error)}
+              suggestions={actorSuggestions}
+              loadSuggestions={loadActorSuggestions}
+            />
             <div className={styles.filterActions}>
               <button className={workspaceStyles.primary} type="submit" disabled={loading}>Apply</button>
               <button className={workspaceStyles.secondary} type="button" disabled={loading} onClick={resetFilters}>Reset</button>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import LoadingIndicator from "@/components/LoadingIndicator";
+import SearchAutocomplete from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import RightsDialog from "./RightsDialog";
 import styles from "./Users.module.css";
@@ -414,15 +415,20 @@ export default function UsersPage() {
         </div>
 
         <div className={styles.filters}>
-          <label>
-            Search
-            <input
-              type="search"
-              value={search}
-              placeholder="Search name or email"
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
+          <SearchAutocomplete
+            id="user-search"
+            label="Search users"
+            value={search}
+            onValueChange={setSearch}
+            placeholder="Search name or email"
+            serverFiltered
+            suggestions={visibleUsers.map((user) => ({
+              id: user.id,
+              value: user.email,
+              label: `${user.firstName} ${user.lastName}`,
+              detail: `${user.email} · ${user.role} · ${user.isBlocked ? "blocked" : user.accountStatus}`,
+            }))}
+          />
           <label>
             Role
             <select

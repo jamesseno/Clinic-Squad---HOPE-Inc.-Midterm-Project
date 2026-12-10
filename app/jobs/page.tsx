@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import styles from "@/components/ModuleWorkspace.module.css";
 import jobStyles from "./Jobs.module.css";
@@ -16,6 +17,7 @@ export default function JobsPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [permissions, setPermissions] = useState<Permissions | null>(null);
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedSearch(query.trim());
   const [status, setStatus] = useState("active");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -33,7 +35,7 @@ export default function JobsPage() {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams({ q: query, status });
+      const params = new URLSearchParams({ q: debouncedQuery, status });
       const response = await fetch(`/api/jobs?${params}`, { cache: "no-store", signal });
       const body = await response.json() as JobResponse;
       if (!response.ok) {
@@ -54,7 +56,7 @@ export default function JobsPage() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [query, status, router]);
+  }, [debouncedQuery, status, router]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -162,9 +164,24 @@ export default function JobsPage() {
       )}
       <section className={`${styles.card} ${jobStyles.catalog}`} aria-label="Job catalog">
         <div className={styles.toolbar}>
-          <label className={styles.field} htmlFor="job-search">Search jobs
-            <input id="job-search" className={styles.search} type="search" value={query} placeholder="Job Code or Description" onChange={(event) => setQuery(event.target.value)} />
-          </label>
+          <SearchAutocomplete
+            id="job-search"
+            label="Search jobs"
+            fieldClassName={styles.field}
+            inputClassName={styles.search}
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Job Code or Description"
+            loading={loading || query.trim() !== debouncedQuery}
+            unavailable={Boolean(error)}
+            serverFiltered
+            suggestions={jobs.map((job) => ({
+              id: job.jobcode,
+              value: job.jobcode,
+              label: job.jobdesc || job.jobcode,
+              detail: job.jobcode,
+            }))}
+          />
           {permissions?.canViewDeleted && <label className={styles.field} htmlFor="job-status">Status
             <select id="job-status" value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All</option>

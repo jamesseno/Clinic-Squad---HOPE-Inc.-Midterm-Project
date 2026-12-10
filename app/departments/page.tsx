@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import styles from "@/components/ModuleWorkspace.module.css";
 
@@ -13,6 +14,7 @@ export default function DepartmentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedSearch(query.trim());
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [permissions, setPermissions] = useState<{ add: boolean; edit: boolean; delete: boolean; canViewDeleted: boolean; canRestore: boolean; showMetadata: boolean } | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -22,24 +24,31 @@ export default function DepartmentsPage() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const listRequest = useRef<AbortController | null>(null);
+
   const load = useCallback(async () => {
+    listRequest.current?.abort();
+    const controller = new AbortController();
+    listRequest.current = controller;
     setLoading(true); setError(null);
     try {
       const params = new URLSearchParams();
-      if (query.trim()) params.set("q", query.trim());
+      if (debouncedQuery) params.set("q", debouncedQuery);
       if (includeDeleted) params.set("includeDeleted", "true");
-      const res = await fetch(`/api/departments?${params}`, { cache: "no-store" });
+      const res = await fetch(`/api/departments?${params}`, { cache: "no-store", signal: controller.signal });
       const body = await res.json();
+      if (controller.signal.aborted) return;
       if (!res.ok) { if (res.status === 401) { router.replace("/"); return; } setError(body.error ?? "Could not load departments."); return; }
       setDepartments(body.departments ?? []);
       setPermissions(body.permissions ?? null);
-    } catch { setError("Could not reach the department service."); }
-    finally { setLoading(false); }
-  }, [query, includeDeleted, router]);
+    } catch { if (!controller.signal.aborted) setError("Could not reach the department service."); }
+    finally { if (!controller.signal.aborted) setLoading(false); }
+  }, [debouncedQuery, includeDeleted, router]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+    return () => listRequest.current?.abort();
   }, [load]);
 
   async function save(e: React.FormEvent) {
@@ -84,10 +93,24 @@ export default function DepartmentsPage() {
           <h2>Department records</h2>
         </div>
         <div className={styles.toolbar}>
-          <label className={styles.field}>
-            Search departments
-            <input type="search" placeholder="Code or name" value={query} onChange={(e) => setQuery(e.target.value)} />
-          </label>
+          <SearchAutocomplete
+            id="department-search"
+            label="Search departments"
+            fieldClassName={styles.field}
+            inputClassName={styles.search}
+            value={query}
+            onValueChange={setQuery}
+            placeholder="Code or name"
+            loading={loading || query.trim() !== debouncedQuery}
+            unavailable={Boolean(error)}
+            serverFiltered
+            suggestions={departments.map((department) => ({
+              id: department.deptcode,
+              value: department.deptcode,
+              label: department.deptname || department.deptcode,
+              detail: department.deptcode,
+            }))}
+          />
           {permissions?.canViewDeleted && (
             <label className={styles.checkLabel}>
               <input type="checkbox" checked={includeDeleted} onChange={(e) => setIncludeDeleted(e.target.checked)} />

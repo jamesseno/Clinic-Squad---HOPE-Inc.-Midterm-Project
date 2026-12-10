@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import SearchAutocomplete, { type SearchSuggestion } from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import { formatSaleTotal as formatMoney } from "@/lib/sales-display";
 import styles from "@/components/ModuleWorkspace.module.css";
@@ -52,6 +53,41 @@ type Snapshot = {
   approvals: Approval[];
 };
 
+function operationsSuggestions(suggestionData: Snapshot | null): SearchSuggestion[] {
+  return [
+    ...(suggestionData?.inventory ?? []).map((product) => ({
+      id: `product-${product.prodcode}`,
+      value: product.prodcode,
+      label: product.description || product.prodcode,
+      detail: [product.prodcode, product.on_hand === null ? null : `${product.on_hand} in stock`].filter(Boolean).join(" · "),
+    })),
+    ...(suggestionData?.purchaseOrders ?? []).map((order) => ({
+      id: `order-${order.order_id}`,
+      value: `PO-${order.order_no}`,
+      label: `PO-${order.order_no}`,
+      detail: `${order.supplier} · ${order.prodcode} · ${order.status}`,
+    })),
+    ...(suggestionData?.sales ?? []).map((sale) => ({
+      id: `sale-${sale.transno}`,
+      value: sale.transno,
+      label: sale.transno,
+      detail: [sale.custno, formatMoney(sale.transaction_total)].filter(Boolean).join(" · "),
+    })),
+    ...(suggestionData?.customers ?? []).map((customer) => ({
+      id: `customer-${customer.custno}`,
+      value: customer.custno,
+      label: customer.custname || customer.custno,
+      detail: [customer.custno, customer.payterm].filter(Boolean).join(" · "),
+    })),
+    ...(suggestionData?.accounts ?? []).map((account) => ({
+      id: `account-${account.id}`,
+      value: account.empno || `${account.first_name} ${account.last_name}`,
+      label: `${account.first_name} ${account.last_name}`,
+      detail: account.empno ?? undefined,
+    })),
+  ];
+}
+
 function downloadCsv(name: string, headings: string[], rows: (string | number | null)[][]) {
   const csv = [headings, ...rows].map(row => row.map(cell => {
     const raw = String(cell ?? "");
@@ -89,8 +125,10 @@ export default function OperationsPage() {
   const [today] = useState(() => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila",
     year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
   const [filters, setFilters] = useState({ from: today.slice(0, 7) + "-01", to: today, search: "" });
+  const [search, setSearch] = useState("");
   const [revision, setRevision] = useState(0);
   const [data, setData] = useState<Snapshot | null>(null);
+  const [unfilteredData, setUnfilteredData] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -111,6 +149,7 @@ export default function OperationsPage() {
         const body = await response.json();
         if (!response.ok) throw new Error(body.error ?? "Could not load Operations.");
         setData(body);
+        if (!filters.search.trim()) setUnfilteredData(body);
       })
       .catch(err => {
         if (!abort.signal.aborted) {
@@ -120,6 +159,15 @@ export default function OperationsPage() {
       });
     return () => abort.abort();
   }, [filters, revision, unpaid]);
+
+  const suggestionData = unfilteredData ?? data;
+  const { from, to } = filters;
+  const loadSuggestions = useCallback(async (query: string, signal: AbortSignal) => {
+    const params = new URLSearchParams({ from, to, search: query, unpaid: String(unpaid), suggest: "true" });
+    const response = await fetch(`/api/operations?${params}`, { signal, cache: "no-store" });
+    if (!response.ok) throw new Error("Could not load Operations suggestions.");
+    return operationsSuggestions(await response.json() as Snapshot);
+  }, [from, to, unpaid]);
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -221,7 +269,18 @@ export default function OperationsPage() {
       <form className={`${styles.form} ${local.filters}`} onSubmit={applyFilters}>
         <label className={styles.field}>Sales and payment dates from<input name="from" type="date" defaultValue={filters.from} required /></label>
         <label className={styles.field}>To<input name="to" type="date" defaultValue={filters.to} required /></label>
-        <label className={styles.field}>Search records, products or suppliers<input name="search" type="search" maxLength={100} /></label>
+        <SearchAutocomplete
+          id="operations-search"
+          name="search"
+          label="Search records, products or suppliers"
+          fieldClassName={styles.field}
+          value={search}
+          onValueChange={setSearch}
+          loading={!suggestionData && !error}
+          unavailable={!suggestionData && Boolean(error)}
+          suggestions={operationsSuggestions(suggestionData)}
+          loadSuggestions={loadSuggestions}
+        />
         <button type="submit" className={styles.primary}>Apply filters</button>
       </form>
       <div id="operations-feedback" aria-live="polite" className={local.feedback}>
