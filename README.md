@@ -78,7 +78,7 @@ Copy-Item .env.example .env.local
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon/publishable key (safe for the browser) |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Server-only.** Used by trusted scripts and the verification suite. Never expose it in a `NEXT_PUBLIC_` variable |
 | `APP_ORIGIN` | Origin used for auth redirects, e.g. `http://localhost:3000` |
-| `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` | Set to `true` after configuring Google OAuth to enable the Google buttons. Defaults to disabled. |
+| `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` | Set to `true` to enable Google buttons or `false` to disable them. If unset, Google is enabled for Clinic Squad's configured Supabase project. |
 
 `.env.local` is git-ignored. Never commit keys.
 
@@ -87,7 +87,7 @@ Copy-Item .env.example .env.local
 1. In Google Cloud, configure the OAuth consent screen and create an OAuth client of type **Web application**. Add `https://<project-ref>.supabase.co/auth/v1/callback` to its authorized redirect URIs.
 2. In Supabase **Authentication → Sign In / Providers → Google**, enable Google and enter the OAuth client ID and secret.
 3. In Supabase **Authentication → URL Configuration**, add `<APP_ORIGIN>/api/auth/google/callback` to **Redirect URLs**. Use the exact app origin configured for that deployment.
-4. Set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` in the app’s deployment environment and rebuild. Keep the Google client secret in Supabase.
+4. For other Supabase projects, set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` and rebuild. Clinic Squad’s Supabase project enables Google by default. Keep the Google client secret in Supabase.
 
 Google confirms the applicant’s email. The signup adds a pending standard User for admin approval. Existing active accounts can sign in with their verified Google identity.
 

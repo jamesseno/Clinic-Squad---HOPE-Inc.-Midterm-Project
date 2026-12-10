@@ -1,3 +1,4 @@
+import { googleAuthEnabled } from "@/lib/google-auth-config";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAppOrigin } from "@/lib/app-origin";
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    if (process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED !== "true") return feedback("failed");
+    if (!googleAuthEnabled) return feedback("failed");
     const flow = decodeGoogleFlow(request.cookies.get(cookie.name)?.value);
     if (!flow) return feedback("expired");
 

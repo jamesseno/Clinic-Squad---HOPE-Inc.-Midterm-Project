@@ -285,6 +285,7 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
             {selected.length > 0 && section === "catalog" && selectRows && <button className={archived ? shared.primary : shared.danger} disabled={loading || busy} onClick={() => confirmProductStatus(selected)}>{archived ? "Restore" : "Delete"} {selected.length} selected</button>}
             {selected.length > 0 && section === "pricing" && selectRows && <button className={shared.primary} onClick={() => setEditor({kind:"price",skus:selected})}>Edit {selected.length} selected</button>}
             {section === "orders" && <Link href="/sales">Manage transactions <span aria-hidden="true">→</span></Link>}
+            {section === "orders" && caps?.paymentBalances && <Link href="/sales/customer-balances">Customer balances <span aria-hidden="true">→</span></Link>}
           </div>}
           {loading && !rows.length && <p className={shared.empty} role="status">Loading records…</p>}
           {!loading && !rows.length && <p className={styles.emptyState}>No records match these filters.</p>}

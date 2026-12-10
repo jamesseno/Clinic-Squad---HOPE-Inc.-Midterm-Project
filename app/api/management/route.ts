@@ -108,6 +108,7 @@ export async function GET(request: Request) {
       archive: role === actorRole && can("delete_product"),
       restore: role === actorRole && role === "superadmin",
       prices: role === actorRole && can("edit_price"),
+      paymentBalances: role === actorRole && can("view_payment"),
     };
     const common = { actorRole, role, sections, permissions,
       departments: departmentOptions.data.map(row => ({ code: row.deptcode, name: row.deptname })),
