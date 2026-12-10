@@ -2,7 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getBusinessAccess, type BusinessAccess, type BusinessRight } from "@/lib/business-access";
 
-export async function getSprint2ApiContext() {
+export async function getSprint2ApiContext(module?: "dashboards" | "catalog" | "pricing" | "orders") {
   let session: Awaited<ReturnType<typeof createClient>>;
   let admin: ReturnType<typeof createAdminClient>;
   try {
@@ -19,6 +19,13 @@ export async function getSprint2ApiContext() {
 
   const result = await getBusinessAccess(session, admin);
   if (!result.ok) return result;
+  if (module && result.access.roleCode !== "superadmin") {
+    const setting = await admin.from("workspace_module_setting").select("enabled").eq("module_key",module).maybeSingle();
+    if (setting.error && !["PGRST205","42P01"].includes(setting.error.code)) {
+      return { ok:false as const,status:503,error:"Could not verify module availability." };
+    }
+    if (setting.data?.enabled === false) return {ok:false as const,status:403,error:"This module is disabled."};
+  }
   return { ok: true as const, session, admin, access: result.access };
 }
 
@@ -28,6 +35,8 @@ export type Sprint2ApiContext = Extract<
 >;
 
 export function hasRight(context: Sprint2ApiContext, right: BusinessRight) {
+  if (context.access.roleCode === "superadmin") return true;
+  if (context.access.roleCode === "admin" && ["add_product", "edit_product", "delete_product", "add_price", "edit_price", "delete_price"].includes(right)) return true;
   return context.access.rights.has(right);
 }
 
@@ -39,6 +48,8 @@ export function canReadCustomer(access: BusinessAccess) {
 
 export function canReadProducts(access: BusinessAccess) {
   return isManager(access) || [
+    "view_product",
+    "view_price",
     "add_product",
     "edit_product",
     "delete_product",
@@ -49,7 +60,7 @@ export function canReadProducts(access: BusinessAccess) {
 }
 
 export function canReadPrices(access: BusinessAccess) {
-  return isManager(access) || ["add_price", "edit_price", "delete_price"].some((right) =>
+  return isManager(access) || ["view_price", "add_price", "edit_price", "delete_price"].some((right) =>
     access.rights.has(right as BusinessRight),
   );
 }

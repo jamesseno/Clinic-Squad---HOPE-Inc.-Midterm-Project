@@ -7,6 +7,14 @@ export type BusinessRight =
   | "add_customer"
   | "edit_customer"
   | "delete_customer"
+  | "view_product"
+  | "view_price"
+  | "view_dashboard"
+  | "edit_dashboard"
+  | "view_inventory_dashboard"
+  | "edit_inventory_dashboard"
+  | "view_sales_dashboard"
+  | "edit_sales_dashboard"
   | "add_product"
   | "edit_product"
   | "delete_product"
@@ -151,6 +159,14 @@ export async function getBusinessAccess(
       "add_customer",
       "edit_customer",
       "delete_customer",
+      "view_product",
+      "view_price",
+      "view_dashboard",
+      "edit_dashboard",
+      "view_inventory_dashboard",
+      "edit_inventory_dashboard",
+      "view_sales_dashboard",
+      "edit_sales_dashboard",
       "add_product",
       "edit_product",
       "delete_product",
@@ -163,6 +179,7 @@ export async function getBusinessAccess(
       "add_sale",
       "edit_sale",
       "delete_sale",
+      "view_sale",
       "view_sale_detail",
       "add_sale_detail",
       "edit_sale_detail",

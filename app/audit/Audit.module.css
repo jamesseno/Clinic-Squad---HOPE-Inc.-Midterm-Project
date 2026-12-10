@@ -63,7 +63,7 @@
 .filterForm input:focus-visible,
 .filterForm select:focus-visible,
 .changeDetails summary:focus-visible,
-.paginationButtons button:focus-visible {
+.filterActions button:focus-visible {
   outline: 3px solid rgb(91 75 216 / 26%);
   outline-offset: 2px;
 }
@@ -82,7 +82,7 @@
 
 .filterForm {
   display: grid;
-  grid-template-columns: repeat(5, minmax(110px, 1fr)) auto;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   align-items: end;
   gap: var(--form-gap);
   padding: 0 var(--panel-padding) 22px;
@@ -226,30 +226,7 @@
   font-size: 12px;
 }
 
-.pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 22px;
-  border-top: 1px solid light-dark(#eceef2, var(--line));
-  color: light-dark(#777283, var(--muted));
-  font-size: 12px;
-}
 
-.paginationButtons {
-  display: flex;
-  gap: 8px;
-}
-
-.paginationButtons button {
-  min-height: 48px;
-}
-
-.paginationButtons button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
 
 .exportNote {
   margin: 0;

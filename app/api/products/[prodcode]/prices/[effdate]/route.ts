@@ -68,7 +68,7 @@ async function updateDeleteState(
 
 export async function PATCH(request: Request, route: RouteContext) {
   const { prodcode, effdate } = await route.params;
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("pricing");
   if (!context.ok) return fail(context.error, context.status);
   if (!hasRight(context, "edit_price")) return fail("You cannot edit prices.", 403);
 
@@ -100,7 +100,7 @@ export async function PATCH(request: Request, route: RouteContext) {
 
 export async function DELETE(_request: Request, route: RouteContext) {
   const { prodcode, effdate } = await route.params;
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("pricing");
   if (!context.ok) return fail(context.error, context.status);
   if (!hasRight(context, "delete_price")) return fail("You cannot delete prices.", 403);
   return updateDeleteState(context, prodcode, effdate, true);
@@ -108,7 +108,7 @@ export async function DELETE(_request: Request, route: RouteContext) {
 
 export async function POST(_request: Request, route: RouteContext) {
   const { prodcode, effdate } = await route.params;
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("pricing");
   if (!context.ok) return fail(context.error, context.status);
   if (!isManager(context.access) || !hasRight(context, "delete_price")) return fail("You cannot restore prices.", 403);
   return updateDeleteState(context, prodcode, effdate, false);

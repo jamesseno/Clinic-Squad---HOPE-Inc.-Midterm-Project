@@ -13,7 +13,7 @@ function fail(error: string, status: number) {
 }
 
 async function historyAccess(request: Request, route: RouteContext) {
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("orders");
   if (!context.ok) return { response: fail(context.error, context.status) };
   const { transno } = await route.params;
   const kind = new URL(request.url).searchParams.get("kind");

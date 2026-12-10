@@ -28,7 +28,7 @@ function isIsoDate(value: string) {
 }
 
 export async function GET(request: Request) {
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("catalog");
   if (!context.ok) return fail(context.error, context.status);
   if (!canReadProducts(context.access)) return fail("You do not have Product access.", 403);
 
@@ -44,14 +44,22 @@ export async function GET(request: Request) {
   if (!isIsoDate(rawAsOf)) return fail("Enter a valid as-of date.", 400);
 
   const showPrices = canReadPrices(context.access);
-  const productQuery = context.admin.from("product")
-    .select("prodcode, description, unit, is_deleted, stamp")
-    .order("prodcode", { ascending: true })
-    .limit(500);
-  if (!includeDeleted) productQuery.eq("is_deleted", false);
+  const productQuery = () => {
+    const query = context.admin.from("product")
+      .select("prodcode, description, unit, is_deleted, stamp")
+      .order("prodcode", { ascending: true })
+      .limit(500);
+    return includeDeleted ? query : query.eq("is_deleted", false);
+  };
+  const loadProducts = async () => {
+    if (includeDeleted) return productQuery();
+    const result = await productQuery().eq("catalog_archived", false);
+    // Keep the existing picker usable while the workspace migration is being applied.
+    return result.error?.code === "42703" ? productQuery() : result;
+  };
 
   const [productsResult, pricesResult] = await Promise.all([
-    productQuery,
+    loadProducts(),
     showPrices
       ? context.admin
           .from("pricehist")
@@ -123,7 +131,7 @@ export async function POST(request: Request) {
     return fail("Request body must be valid JSON.", 400);
   }
 
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("catalog");
   if (!context.ok) return fail(context.error, context.status);
   if (!hasAnyBusinessRight(context.access, productRights)) {
     return fail("You do not have Product access.", 403);

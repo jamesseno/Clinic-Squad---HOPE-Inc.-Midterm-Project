@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import DepartmentFilter from "@/components/DepartmentFilter";
+import NumberedPagination from "@/components/NumberedPagination";
+import type { DepartmentOption } from "@/lib/management";
 import SearchAutocomplete, { type SearchSuggestion } from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import workspaceStyles from "@/components/ModuleWorkspace.module.css";
@@ -16,12 +19,16 @@ interface AuditEntry {
   changes: AuditChange[];
   action_by: string;
   action_at: string;
+  actor_role?: string | null;
+  department_code?: string | null;
 }
 
 interface AuditResponse {
   entries?: AuditEntry[];
   page?: number;
   hasMore?: boolean;
+  total?: number;
+  departments?: DepartmentOption[];
   error?: string;
 }
 
@@ -31,9 +38,10 @@ interface AuditForm {
   action: string;
   table: string;
   actor: string;
+  department: string;
 }
 
-const emptyForm: AuditForm = { from: "", to: "", action: "", table: "", actor: "" };
+const emptyForm: AuditForm = { from: "", to: "", action: "", table: "", actor: "", department:"" };
 
 function formatTimestamp(value: string) {
   const timestamp = new Date(value);
@@ -48,6 +56,7 @@ function appliedFilterSummary(filters: AuditForm) {
     filters.to && `through ${filters.to}`,
     filters.action && filters.action.toLowerCase(),
     filters.table && `table ${filters.table}`,
+    filters.department && `department ${filters.department}`,
     filters.actor && `actor contains “${filters.actor}”`,
   ].filter((part): part is string => Boolean(part));
 
@@ -61,22 +70,23 @@ export default function AuditPage() {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [recentEntries, setRecentEntries] = useState<AuditEntry[]>([]);
   const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
+  const [total,setTotal] = useState(0);
+  const [size,setSize] = useState(10);
+  const [departments,setDepartments] = useState<DepartmentOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savingPdf, setSavingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
 
-  const load = useCallback(async (filters: AuditForm, targetPage: number) => {
+  const load = useCallback(async (filters: AuditForm, targetPage: number, pageSize = 10) => {
     setLoading(true);
     setAccessDenied(false);
     setError(null);
     setPdfError(null);
     setEntries([]);
-    setHasMore(false);
 
-    const params = new URLSearchParams({ page: String(targetPage) });
+    const params = new URLSearchParams({ page: String(targetPage), size:String(pageSize) });
     for (const [key, value] of Object.entries(filters)) {
       if (value.trim()) params.set(key, value.trim());
     }
@@ -101,7 +111,8 @@ export default function AuditPage() {
         setRecentEntries(nextEntries);
       }
       setPage(body.page ?? targetPage);
-      setHasMore(body.hasMore ?? false);
+      setTotal(body.total ?? nextEntries.length);
+      setDepartments(body.departments ?? []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not reach the audit history service.");
     } finally {
@@ -118,23 +129,23 @@ export default function AuditPage() {
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAppliedFilters(fields);
-    void load(fields, 1);
+    void load(fields, 1,size);
   }
 
   function resetFilters() {
     setFields(emptyForm);
     setAppliedFilters(emptyForm);
-    void load(emptyForm, 1);
+    void load(emptyForm, 1,size);
   }
 
-  const { from, to, action } = appliedFilters;
+  const { from, to, action, department } = appliedFilters;
   const loadAuditSuggestions = useCallback(async (field: "table" | "actor", query: string, signal: AbortSignal) => {
-    const params = new URLSearchParams({ suggest: field, [field]: query, from, to, action });
+    const params = new URLSearchParams({ suggest: field, [field]: query, from, to, action, department });
     const response = await fetch(`/api/audit?${params}`, { signal, cache: "no-store" });
     if (!response.ok) throw new Error("Could not load audit suggestions.");
     const body = await response.json() as { suggestions: SearchSuggestion[] };
     return body.suggestions;
-  }, [action, from, to]);
+  }, [action, from, to, department]);
   const loadTableSuggestions = useCallback((query: string, signal: AbortSignal) =>
     loadAuditSuggestions("table", query, signal), [loadAuditSuggestions]);
   const loadActorSuggestions = useCallback((query: string, signal: AbortSignal) =>
@@ -256,6 +267,8 @@ export default function AuditPage() {
               suggestions={actorSuggestions}
               loadSuggestions={loadActorSuggestions}
             />
+            <DepartmentFilter className={workspaceStyles.field} value={fields.department} options={departments}
+              onChange={value => setFields(current => ({...current, department:value}))} />
             <div className={styles.filterActions}>
               <button className={workspaceStyles.primary} type="submit" disabled={loading}>Apply</button>
               <button className={workspaceStyles.secondary} type="button" disabled={loading} onClick={resetFilters}>Reset</button>
@@ -276,13 +289,13 @@ export default function AuditPage() {
           {accessDenied && <p className={styles.denied} role="alert">Access denied. Only active Superadmins can view audit history.</p>}
           {!loading && !accessDenied && !error && entries.length > 0 && (
             <p className={workspaceStyles.srOnly} role="status" aria-live="polite">
-              {entries.length} audit entries loaded on page {page}{hasMore ? ". More results are available." : "."}
+              {entries.length} audit entries loaded on page {page}{total > page * size ? ". More results are available." : "."}
             </p>
           )}
           {error && (
             <div className={styles.errorState} role="alert">
               <p>{error}</p>
-              <button className={workspaceStyles.secondary} type="button" onClick={() => void load(appliedFilters, page)}>Try again</button>
+              <button className={workspaceStyles.secondary} type="button" onClick={() => void load(appliedFilters, page, size)}>Try again</button>
             </div>
           )}
           {!loading && !accessDenied && !error && entries.length === 0 && (
@@ -313,7 +326,10 @@ export default function AuditPage() {
                         <td><time dateTime={entry.action_at}>{formatTimestamp(entry.action_at)}</time></td>
                         <td>{entry.table_name} <span aria-hidden="true">·</span> {entry.action}</td>
                         <td>{entry.record_key ?? "—"}</td>
-                        <td>{entry.action_by}</td>
+                        <td>{entry.action_by}
+                          {entry.actor_role && <small> · {entry.actor_role}</small>}
+                          {entry.department_code && <small> · {departments.find(department => department.code === entry.department_code)?.name ?? entry.department_code}</small>}
+                        </td>
                         <td>
                           <details className={styles.changeDetails}>
                             <summary>View diff</summary>
@@ -347,13 +363,9 @@ export default function AuditPage() {
                   </tbody>
                 </table>
               </div>
-              <div className={styles.pagination}>
-                <span>Page {page} · {entries.length} shown</span>
-                <div className={styles.paginationButtons} aria-label="Audit result pages">
-                  <button className={workspaceStyles.secondary} type="button" disabled={page <= 1 || loading} onClick={() => void load(appliedFilters, page - 1)}>Previous</button>
-                  <button className={workspaceStyles.secondary} type="button" disabled={!hasMore || loading} onClick={() => void load(appliedFilters, page + 1)}>Next</button>
-                </div>
-              </div>
+              <NumberedPagination page={page} size={size} total={total} label="audit entries"
+                onPage={value => void load(appliedFilters,value,size)}
+                onSize={value => {setSize(value);void load(appliedFilters,1,value);}} />
               <p className={styles.exportNote}>Print and PDF include this results page with redacted change details.</p>
             </>
           )}

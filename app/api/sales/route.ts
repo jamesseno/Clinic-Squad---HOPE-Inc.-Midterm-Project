@@ -140,7 +140,7 @@ async function getHeaderOptions(context: Sprint2ApiContext, searchParams: URLSea
 }
 
 export async function GET(request: Request) {
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("orders");
   if (!context.ok) return fail(context.error, context.status);
 
   const url = new URL(request.url);
@@ -226,7 +226,7 @@ export async function POST(request: Request) {
     return fail("Request body must be valid JSON.", 400);
   }
 
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("orders");
   if (!context.ok) return fail(context.error, context.status);
   if (!hasRight(context, "add_sale")) return fail("You cannot create sales.", 403);
 

@@ -105,6 +105,10 @@ export default function DashboardPage() {
             <WorkspaceNavIcon className={styles.navIcon} code="operations" />
             Operations
           </Link>
+          <Link className={styles.navLink} href="/management">
+            <WorkspaceNavIcon className={styles.navIcon} code="settings" />
+            Workspace management
+          </Link>
           {data.modules.map((module) => {
             const href = getWorkspaceModuleHref(module);
             if (module.code === "human_resources" && hrRoutes.length > 0) return null;

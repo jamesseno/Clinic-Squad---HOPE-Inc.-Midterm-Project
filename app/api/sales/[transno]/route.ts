@@ -23,7 +23,7 @@ export async function POST(
 }
 
 export async function PATCH(request: Request, context: { params: Promise<{ transno: string }> }) {
-  const access = await getSprint2ApiContext();
+  const access = await getSprint2ApiContext("orders");
   const headers = { "Cache-Control": "no-store" };
   const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers });
   if (!access.ok) return fail(access.error, access.status);

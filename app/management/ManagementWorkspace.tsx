@@ -1,0 +1,312 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import ModuleWorkspace from "@/components/ModuleWorkspace";
+import DepartmentFilter from "@/components/DepartmentFilter";
+import NumberedPagination from "@/components/NumberedPagination";
+import shared from "@/components/ModuleWorkspace.module.css";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
+import {
+  managementSections, widgetNames, type ManagementResponse, type ManagementRow, type ManagementRole, type ManagementSection,
+} from "@/lib/management";
+import { DashboardForm, FormDialog, PriceForm, ProductForm, RuleForm, StockForm, WorkspaceSettings } from "./ManagementForms";
+import styles from "./Management.module.css";
+import PriceQuote from "./PriceQuote";
+
+type Editor = { kind: "product" | "price" | "rule" | "layout" | "quote" | "stock"; row?: ManagementRow; skus?: string[] }
+  | {kind:"confirm"; title:string; label:string; payload:Record<string,unknown>};
+const roleNames: Record<ManagementRole,string> = { user:"User", admin:"Admin", superadmin:"Superadmin" };
+const currency = new Intl.NumberFormat("en-PH", { style:"currency", currency:"USD" });
+const number = new Intl.NumberFormat("en-PH", {maximumFractionDigits:2});
+const money = (value: string | number | boolean | null | undefined) => value == null ? "—" : currency.format(Number(value));
+const display = (value: string | number | boolean | null | undefined) => value == null || value === "" ? "—" : String(value);
+const recordKey = (row:ManagementRow) => String(row.sku ?? row.id ?? row.transno);
+
+export default function ManagementWorkspace({ section, initialPreview }: { section: ManagementSection; initialPreview?: string }) {
+  const [preview, setPreview] = useState(initialPreview === "user" || initialPreview === "admin" ? initialPreview : "");
+  const [data,setData] = useState<ManagementResponse | null>(null);
+  const [department,setDepartment] = useState("");
+  const [search,setSearch] = useState("");
+  const query = useDebouncedSearch(search.trim());
+  const [dashboard,setDashboard] = useState("");
+  const [tab,setTab] = useState("prices");
+  const [archived,setArchived] = useState(false);
+  const [page,setPage] = useState(1);
+  const [size,setSize] = useState(10);
+  const [selected,setSelected] = useState<string[]>([]);
+  const [editor,setEditor] = useState<Editor | null>(null);
+  const [inline,setInline] = useState<ManagementRow | null>(null);
+  const [quickProduct,setQuickProduct] = useState<ManagementRow | null>(null);
+  const [notice,setNotice] = useState("");
+  const [error,setError] = useState("");
+  const [loading,setLoading] = useState(true);
+  const [busy,setBusy] = useState(false);
+  const [revision,setRevision] = useState(0);
+
+  const params = new URLSearchParams({section, department, q:query, page:String(page), size:String(size), dashboard, tab,
+    status:archived ? "archived" : "active", ...(preview ? {preview} : {})}).toString();
+  const reload = useCallback(() => setRevision(current => current + 1), []);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch(`/api/management?${params}`, {signal:controller.signal,cache:"no-store"});
+        const body = await response.json() as ManagementResponse;
+        if (controller.signal.aborted) return;
+        if (response.status === 416 && page > 1) {
+          setPage(1);
+          return;
+        }
+        setData(body);
+        setError(response.ok ? "" : body.error ?? "Could not load workspace records.");
+      } catch {
+        if (!controller.signal.aborted) setError("Could not reach the workspace service.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronize the list with its filters
+    setLoading(true);
+    void load();
+    return () => controller.abort();
+  }, [params, revision, page]);
+
+  useEffect(() => {
+    if (!["dashboards","catalog","pricing","orders"].includes(section)) return;
+    const channel = new BroadcastChannel("clinic-management");
+    const supabase = createSupabaseBrowserClient();
+    let scheduled: number | undefined;
+    function scheduleRefresh() {
+      window.clearTimeout(scheduled);
+      scheduled = window.setTimeout(reload, 200);
+    }
+    channel.addEventListener("message", scheduleRefresh);
+    const changes = supabase.channel("management-updates").on("postgres_changes", {
+      event:"INSERT", schema:"public", table:"workspace_change_feed",
+    }, scheduleRefresh).subscribe();
+    const timer = window.setInterval(() => { if (!document.hidden) reload(); }, 20000);
+    return () => {
+      channel.close();
+      window.clearInterval(timer);
+      window.clearTimeout(scheduled);
+      void supabase.removeChannel(changes);
+    };
+  }, [reload,section]);
+
+  function resetSelection() {
+    setPage(1); setSelected([]); setInline(null); setQuickProduct(null);
+  }
+  function choosePage(next: number) { setPage(next); setSelected([]); setInline(null); }
+
+  async function save(payload: Record<string, unknown>) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/management", {
+        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({section,preview,...payload}),
+      });
+      const result = await response.json() as {message?:string; error?:string};
+      if (!response.ok) { setError(result.error ?? "Could not save this change."); return false; }
+      setNotice(result.message ?? "Changes saved.");
+      setEditor(null); resetSelection(); reload();
+      const channel = new BroadcastChannel("clinic-management");
+      channel.postMessage("refresh");
+      channel.close();
+      return true;
+    } catch {
+      setError("Could not reach the workspace service. Try again.");
+      return false;
+    } finally { setBusy(false); }
+  }
+
+  async function invoice(row: ManagementRow) {
+    setError(""); setNotice(""); setBusy(true);
+    try {
+      const result = await fetch(`/api/sales/${encodeURIComponent(String(row.transno))}/details`,{cache:"no-store"});
+      if (!result.ok) { setError("This invoice is unavailable with your current access."); return; }
+      const { downloadManagementInvoice } = await import("./invoice");
+      await downloadManagementInvoice(await result.json());
+      setNotice("Invoice downloaded.");
+    } catch { setError("Could not generate the invoice."); }
+    finally { setBusy(false); }
+  }
+
+  const rows = data?.rows ?? [];
+  const caps = data?.permissions;
+  const readOnly = Boolean(preview);
+  const rules = section === "pricing" && tab === "rules";
+  const priced = rows.some(row => Object.hasOwn(row,"base_price"));
+  const selectRows = !readOnly && ((section === "catalog" && (archived ? caps?.restore : caps?.archive)) || (section === "pricing" && !rules && caps?.prices));
+  const selectedAll = rows.length > 0 && rows.every(row => selected.includes(recordKey(row)));
+  const selectedDashboard = data?.layout && data.dashboards?.find(row => row.key === data.layout?.dashboard);
+  const hasContent = data?.sections?.includes(section);
+  const name = managementSections[section];
+  function confirmArchive(skus: string[]) {
+    setEditor({kind:"confirm", title: archived ? "Restore selected products?" : "Archive selected products?",
+      label:archived ? "Restore products" : "Archive products", payload:{action:archived?"restore":"archive",skus}});
+  }
+
+  const columns = section === "catalog"
+    ? [{key:"sku",label:"SKU"},{key:"name",label:"Product"},{key:"category",label:"Category"},{key:"department_name",label:"Department"},{key:"stock",label:"Stock"},
+      ...(priced ? [{key:"base_price",label:"Base price"}] : [])]
+    : section === "orders"
+    ? [{key:"transno",label:"Order"},{key:"salesdate",label:"Date"},{key:"custname",label:"Customer"},{key:"department_name",label:"Department"},{key:"transaction_total",label:"Total"}]
+    : rules
+    ? [{key:"name",label:"Rule"},{key:"prodcode",label:"Product"},{key:"minimum_quantity",label:"Minimum quantity"},{key:"discount_percent",label:"Discount (%)"},
+       {key:"starts_on",label:"Starts"},{key:"ends_on",label:"Ends"},{key:"is_active",label:"Enabled"}]
+    : [{key:"sku",label:"SKU"},{key:"name",label:"Product"},{key:"department_name",label:"Department"},
+       {key:"base_price",label:"Base price"},{key:"sale_price",label:"Sale price"},{key:"tax_rate",label:"Tax (%)"}];
+
+  return <ModuleWorkspace section={name}>
+    <div className={styles.workspace}>
+      <nav className={styles.navigation} aria-label="Management modules">
+        {(data?.sections ?? []).map(key => <Link key={key}
+          href={key === "users" && !preview ? "/users" : key === "audit" && !preview ? "/audit" : `/management/${key}${preview ? `?preview=${preview}` : ""}`}
+          aria-current={key === section ? "page" : undefined}>{managementSections[key]}</Link>)}
+      </nav>
+      <div className={styles.content}>
+        <header className={styles.top}>
+          <h1>{name}</h1>
+          {!!data && data.actorRole === "superadmin" && <label className={shared.field}>Preview as
+            <select value={preview} onChange={event => {
+              setPreview(event.target.value === "user" ? "user" : event.target.value === "admin" ? "admin" : "");
+              setDepartment(""); setDashboard(""); setEditor(null); resetSelection();
+            }}>
+              <option value="">Superadmin</option><option value="admin">Admin</option><option value="user">User</option>
+            </select>
+          </label>}
+        </header>
+        {readOnly && <p className={shared.notice}>Role preview uses {roleNames[data?.role ?? "user"]} permissions. Changes are disabled in preview.</p>}
+        {notice && <p className={shared.notice} role="status">{notice}</p>}
+        {error && <p className={shared.error} role="alert">{error}</p>}
+        {!data && loading && <p role="status">Loading workspace module…</p>}
+        {hasContent && section === "dashboards" && data?.layout && <>
+          <div className={`${styles.panel} ${styles.filters}`}>
+            <label className={shared.field}>Dashboard
+              <select value={dashboard || data.layout.dashboard} onChange={event => {setDashboard(event.target.value); resetSelection();}}>
+                {data.dashboards?.map(row => <option key={row.key} value={row.key}>{row.name}</option>)}
+              </select>
+            </label>
+            <DepartmentFilter options={data.departments} value={department} onChange={value => {setDepartment(value);setQuickProduct(null);}} className={shared.field} />
+            {selectedDashboard?.canEdit && !readOnly && <button className={shared.primary} onClick={() => setEditor({kind:"layout"})}>Edit layout</button>}
+          </div>
+          <h2>{data.layout.title}</h2>
+          <div className={styles.metricGrid}>
+            {data.layout.widgets.filter(widget => data.metrics?.[widget] !== undefined).map(widget =>
+              <article className={`${styles.panel} ${styles.metric}`} key={widget}>
+                <small>{widgetNames[widget]}</small>
+                <strong>{widget === "revenue" ? money(data.metrics?.[widget]) : number.format(data.metrics?.[widget] ?? 0)}</strong>
+              </article>)}
+          </div>
+          {!readOnly && data.quickProducts && (caps?.edit || caps?.prices) && <section className={styles.panel}>
+            <div className={styles.controls}><h2>Quick price and stock updates</h2></div>
+            <div className={styles.filters}>
+              <SearchAutocomplete label="Find a product" placeholder="Name or SKU" fieldClassName={shared.field}
+                value={search} onValueChange={value => {setSearch(value);setQuickProduct(null);}}
+                loading={loading || search.trim() !== query} serverFiltered
+                suggestions={data.quickProducts.map(row => ({id:recordKey(row), value:recordKey(row), label:display(row.name), detail:`${row.sku} · ${row.stock} in stock`}))}
+                onSelect={item => {
+                  setQuickProduct(data.quickProducts?.find(row => recordKey(row) === item.id) ?? null);
+                  setSearch(item.value);
+                }} />
+              {quickProduct && caps?.edit && data.sections.includes("catalog") &&
+                <button className={shared.secondary} onClick={() => setEditor({kind:"stock",row:quickProduct})}>Update stock</button>}
+              {quickProduct && caps?.prices && data.sections.includes("pricing") &&
+                <button className={shared.secondary} onClick={() => setEditor({kind:"price",row:quickProduct,skus:[recordKey(quickProduct)]})}>Edit price</button>}
+            </div>
+          </section>}
+        </>}
+        {hasContent && section === "settings" && data && <section className={styles.panel}>
+          <WorkspaceSettings data={data} save={save} busy={busy} />
+          <div className={styles.controls}><Link href="/settings">Company name and branding</Link></div>
+        </section>}
+        {hasContent && (section === "users" || section === "audit") && <section className={styles.panel}>
+          <div className={styles.controls}>{readOnly ? "Available with this role. Exit preview to open the module." :
+            <Link className={shared.primary} href={section === "users" ? "/users" : "/audit"}>Open {name}</Link>}</div>
+        </section>}
+        {hasContent && ["catalog","pricing","orders"].includes(section) && data && <section className={styles.panel}>
+          {section === "pricing" && <div role="group" aria-label="Pricing views" className={styles.controls}>
+            <button type="button" className={shared.secondary} aria-pressed={tab === "prices"} onClick={() => {setTab("prices");resetSelection();}}>Prices and tax</button>
+            <button type="button" className={shared.secondary} aria-pressed={tab === "rules"} onClick={() => {setTab("rules");resetSelection();}}>Discounts and quantity tiers</button>
+            <button type="button" className={shared.secondary} onClick={() => setEditor({kind:"quote"})}>Calculate price</button>
+          </div>}
+          <div className={styles.filters}>
+            <label className={shared.field}>Search
+              <input type="search" maxLength={100} value={search} placeholder={rules ? "Rule name" : section === "orders" ? "Order or customer" : "Product name or SKU"}
+                onChange={event => {setSearch(event.target.value);resetSelection();}} />
+            </label>
+            <DepartmentFilter options={data.departments} value={department} onChange={value => {setDepartment(value);resetSelection();}} className={shared.field} />
+            {section === "catalog" && data.role === "superadmin" && <label className={shared.field}>Status
+              <select value={archived ? "archived" : "active"} onChange={event => {setArchived(event.target.value === "archived");resetSelection();}}>
+                <option value="active">Active</option><option value="archived">Archived</option>
+              </select>
+            </label>}
+            {(department || search || archived) && <button className={shared.secondary} onClick={() => {setDepartment("");setSearch("");setArchived(false);resetSelection();}}>Clear filters</button>}
+          </div>
+          <div className={styles.controls}>
+            {section === "catalog" && !archived && caps?.add && !readOnly && <button className={shared.primary} onClick={() => setEditor({kind:"product"})}>Add product</button>}
+            {rules && caps?.prices && !readOnly && <button className={shared.primary} onClick={() => setEditor({kind:"rule"})}>Add pricing rule</button>}
+            {selected.length > 0 && section === "catalog" && selectRows && <button className={archived ? shared.primary : shared.danger} onClick={() => confirmArchive(selected)}>{archived ? "Restore" : "Archive"} {selected.length} selected</button>}
+            {selected.length > 0 && section === "pricing" && selectRows && <button className={shared.primary} onClick={() => setEditor({kind:"price",skus:selected})}>Edit {selected.length} selected</button>}
+            {section === "orders" && !readOnly && <Link href="/sales">Manage transactions</Link>}
+          </div>
+          {loading && <p className={shared.empty} role="status">Loading records…</p>}
+          {!loading && !rows.length && <p className={shared.empty}>No records match these filters.</p>}
+          {rows.length > 0 && <div className={shared.tableWrap}>
+            <table className={`${shared.table} ${styles.table}`}>
+              <caption className={shared.srOnly}>{name}</caption>
+              <thead><tr>
+                {selectRows && <th scope="col"><input type="checkbox" aria-label="Select all on this page" checked={selectedAll}
+                  onChange={() => setSelected(selectedAll ? [] : rows.map(recordKey))} /></th>}
+                {columns.map(col => <th scope="col" key={col.key}>{col.label}</th>)}
+                <th scope="col">Actions</th>
+              </tr></thead>
+              <tbody>{rows.map(row => {
+                const key = recordKey(row);
+                return <tr key={key}>
+                  {selectRows && <td><input type="checkbox" aria-label={`Select ${display(row.name ?? row.sku)}`}
+                    checked={selected.includes(key)} onChange={() => setSelected(current => current.includes(key) ? current.filter(item => item !== key) : [...current,key])} /></td>}
+                  {columns.map(col => <td key={col.key}>{col.key.endsWith("_price") || col.key === "transaction_total" ? money(row[col.key]) :
+                    col.key === "is_active" ? row[col.key] ? "Yes" : "No" : display(row[col.key])}</td>)}
+                  <td><div className={shared.actions}>
+                    {!readOnly && section === "catalog" && !archived && caps?.edit && <button className={shared.smallButton} onClick={() => setEditor({kind:"product",row})}>Edit</button>}
+                    {section === "catalog" && selectRows && <button className={archived ? shared.smallButton : shared.danger} onClick={() => confirmArchive([key])}>{archived ? "Restore" : "Archive"}</button>}
+                    {!readOnly && section === "pricing" && caps?.prices && !rules && <>
+                      <button className={shared.smallButton} onClick={() => setInline(row)}>Quick edit</button>
+                      <button className={shared.secondary} onClick={() => setEditor({kind:"price",row,skus:[key]})}>Edit price</button>
+                    </>}
+                    {!readOnly && rules && caps?.prices && <>
+                      <button className={shared.smallButton} onClick={() => setEditor({kind:"rule",row})}>Edit rule</button>
+                      <button className={shared.danger} onClick={() => setEditor({kind:"confirm",title:"Delete pricing rule?",label:"Delete rule",payload:{action:"deleteRule",id:row.id}})}>Delete</button>
+                    </>}
+                    {!readOnly && section === "orders" && <>
+                      <Link href={`/sales/${encodeURIComponent(key)}`}>Details</Link>
+                      <button className={shared.smallButton} disabled={busy || row.transaction_total === null} onClick={() => void invoice(row)}>Invoice PDF</button>
+                    </>}
+                  </div></td>
+                </tr>;
+              })}</tbody>
+            </table>
+          </div>}
+          {inline && <PriceForm key={recordKey(inline)} row={inline} skus={[recordKey(inline)]} save={save} busy={busy} close={() => setInline(null)} />}
+          <NumberedPagination page={page} size={size} total={data.total ?? 0} label={section === "orders" ? "orders" : rules ? "pricing rules" : "products"}
+            onPage={choosePage} onSize={value => {setSize(value);resetSelection();}} />
+        </section>}
+        {editor && data && <FormDialog title={editor.kind === "confirm" ? editor.title : {product:editor.row ? "Edit product" : "Add product",price:"Edit prices",rule:"Pricing rule",layout:"Edit dashboard layout",quote:"Price calculator",stock:"Update stock"}[editor.kind]} close={() => setEditor(null)}>
+          {error && <p className={shared.error} role="alert">{error}</p>}
+          {editor.kind === "product" && <ProductForm row={editor.row} data={data} save={save} busy={busy} close={() => setEditor(null)} />}
+          {editor.kind === "price" && <PriceForm row={editor.row} skus={editor.skus ?? []} save={payload => save({...payload,section:"pricing"})} busy={busy} close={() => setEditor(null)} />}
+          {editor.kind === "stock" && editor.row && <StockForm row={editor.row} save={save} busy={busy} close={() => setEditor(null)} />}
+          {editor.kind === "quote" && <PriceQuote preview={preview} close={() => setEditor(null)} />}
+          {editor.kind === "rule" && <RuleForm row={editor.row} save={save} busy={busy} close={() => setEditor(null)} />}
+          {editor.kind === "layout" && data.layout && <DashboardForm layout={data.layout} save={save} busy={busy} close={() => setEditor(null)} />}
+          {editor.kind === "confirm" && <div className={styles.controls}>
+            <button className={shared.danger} disabled={busy} onClick={() => void save(editor.payload)}>{editor.label}</button>
+            <button className={shared.secondary} disabled={busy} onClick={() => setEditor(null)}>Cancel</button>
+          </div>}
+        </FormDialog>}
+      </div>
+    </div>
+  </ModuleWorkspace>;
+}

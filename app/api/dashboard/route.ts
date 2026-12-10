@@ -81,6 +81,7 @@ export async function GET() {
     .from("module")
     .select("module_id, module_code, module_name, description, display_order")
     .eq("is_active", true)
+    .neq("module_code","dashboard_access")
     .order("display_order", { ascending: true });
 
   if (allModulesResult.error) {
@@ -185,7 +186,8 @@ export async function GET() {
     const moduleIds = new Set(rights.map((row) => row.module_id));
     visibleModules = visibleModules.filter((module) =>
       moduleIds.has(module.module_id)
-      || (roleCode === "admin" && (module.module_code === "product" || module.module_code === "sales")),
+      || (roleCode === "admin" && ["product","sales","pricing"].includes(module.module_code))
+      || (module.module_code === "pricing" && rights.some(right => ["view_price","add_price","edit_price","delete_price"].includes(right.right_code))),
     );
     hrRightCodes = rights.map((row) => row.right_code);
   }
