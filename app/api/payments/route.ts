@@ -19,7 +19,7 @@ function fail(error: string, status: number, fieldErrors?: Record<string, string
 }
 
 export async function GET(request: Request) {
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("orders");
   if (!context.ok) return fail(context.error, context.status);
   if (!hasRight(context, "view_payment")) {
     return fail("You cannot view payment balances.", 403);
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
     return fail("Request body must be valid JSON.", 400);
   }
 
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("orders");
   if (!context.ok) return fail(context.error, context.status);
   if (!hasRight(context, "add_payment")) {
     return fail("You cannot record payments.", 403);

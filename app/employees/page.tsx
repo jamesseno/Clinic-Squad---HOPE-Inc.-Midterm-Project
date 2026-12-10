@@ -1,16 +1,16 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import DepartmentFilter from "@/components/DepartmentFilter";
+import NumberedPagination from "@/components/NumberedPagination";
+import type { DepartmentOption } from "@/lib/management";
 import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import styles from "@/components/ModuleWorkspace.module.css";
 import EmployeeTable, { type EmployeeListItem } from "./EmployeeTable";
 import EmployeeForm from "./EmployeeForm";
 import EmployeeHistory from "./EmployeeHistory";
-import employeeStyles from "./Employees.module.css";
-
-const employeesPerPage = 10;
 
 interface EmployeePermissions {
   canViewMetadata: boolean;
@@ -23,6 +23,7 @@ interface EmployeePermissions {
 
 interface EmployeeResponse {
   employees?: EmployeeListItem[];
+  departments?: DepartmentOption[];
   permissions?: EmployeePermissions;
   error?: string;
 }
@@ -38,7 +39,10 @@ export default function EmployeesPage() {
   const debouncedQuery = useDebouncedSearch(query.trim());
   const [gender, setGender] = useState("");
   const [status, setStatus] = useState("active");
-  const [page, setPage] = useState(1);
+  const [requestedPage, setPage] = useState(1);
+  const [size, setSize] = useState(10);
+  const [department, setDepartment] = useState("");
+  const [departments, setDepartments] = useState<DepartmentOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<EmployeePanel | null>(null);
@@ -52,7 +56,7 @@ export default function EmployeesPage() {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams({ q: debouncedQuery, gender, status });
+      const params = new URLSearchParams({ q: debouncedQuery, gender, status, ...(department ? {department} : {}) });
       const response = await fetch(`/api/employees?${params}`, { cache: "no-store", signal });
       const body = await response.json() as EmployeeResponse;
       if (signal?.aborted) return;
@@ -65,7 +69,7 @@ export default function EmployeesPage() {
       }
       const records = body.employees ?? [];
       setEmployees(records);
-      setPage((current) => Math.min(current, Math.max(1, Math.ceil(records.length / employeesPerPage))));
+      setDepartments(body.departments ?? []);
       setPermissions(body.permissions ?? null);
     } catch {
       if (!signal?.aborted) {
@@ -76,7 +80,7 @@ export default function EmployeesPage() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [debouncedQuery, gender, status, router]);
+  }, [debouncedQuery, gender, status, department, router]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -127,13 +131,8 @@ export default function EmployeesPage() {
     }
   }
 
-  const pageCount = Math.ceil(employees.length / employeesPerPage);
-  const firstIndex = (page - 1) * employeesPerPage;
-  const pageEmployees = employees.slice(firstIndex, firstIndex + employeesPerPage);
-  const pageNumbers = Array.from({ length: pageCount }, (_, index) => index + 1).filter((number) =>
-    pageCount <= 5 || number === 1 || number === pageCount || Math.abs(number - page) <= 1 ||
-    (page === 1 && number === 3) || (page === pageCount && number === pageCount - 2),
-  );
+  const page = Math.min(requestedPage, Math.max(1, Math.ceil(employees.length / size)));
+  const pageEmployees = employees.slice((page-1) * size, page * size);
 
   const hasRowActions = permissions?.edit || permissions?.archive || permissions?.history;
   const actions = hasRowActions ? (employee: EmployeeListItem) => (
@@ -219,41 +218,21 @@ export default function EmployeesPage() {
               <option value="">All</option><option value="F">Female</option><option value="M">Male</option>
             </select>
           </label>
+          <DepartmentFilter value={department} options={departments} onChange={value => {setDepartment(value);setPage(1);}} className={styles.field} />
           {permissions?.canViewDeleted && <label className={styles.field} htmlFor="employee-status">Status
             <select id="employee-status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
               <option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All</option>
             </select>
           </label>}
-          <button className={styles.secondary} type="button" onClick={() => { setQuery(""); setGender(""); setStatus("active"); setPage(1); }}>Clear filters</button>
+          <button className={styles.secondary} type="button" onClick={() => { setQuery(""); setGender(""); setStatus("active"); setDepartment(""); setPage(1); }}>Clear filters</button>
         </div>
         {loading ? <p className={styles.empty} role="status">Loading employees…</p> : employees.length === 0 ? (
-          <p className={styles.empty}>{query || gender || status !== "active" ? "No records match these filters." : "No active employees yet."}</p>
+          <p className={styles.empty}>{query || gender || department || status !== "active" ? "No records match these filters." : "No active employees yet."}</p>
         ) : (
           <>
-            <div className={employeeStyles.pagination}>
-              <p className={styles.muted} role="status">
-                Showing {firstIndex + 1}–{firstIndex + pageEmployees.length} of {employees.length} employees
-              </p>
-              {pageCount > 1 && (
-                <nav className={employeeStyles.pageButtons} aria-label="Employee pages">
-                  {pageNumbers.map((number, index) => (
-                    <Fragment key={number}>
-                      {index > 0 && number - pageNumbers[index - 1] > 1 && <span aria-hidden="true">…</span>}
-                      <button
-                        type="button"
-                        className={number === page ? styles.primary : styles.secondary}
-                        aria-label={`Page ${number}`}
-                        aria-current={number === page ? "page" : undefined}
-                        onClick={() => setPage(number)}
-                      >
-                        {number}
-                      </button>
-                    </Fragment>
-                  ))}
-                </nav>
-              )}
-            </div>
             <EmployeeTable employees={pageEmployees} canViewMetadata={permissions?.canViewMetadata ?? false} renderActions={actions} />
+            <NumberedPagination page={page} size={size} total={employees.length} label="employees"
+              onPage={setPage} onSize={value => {setSize(value);setPage(1);}} />
           </>
         )}
       </section>}

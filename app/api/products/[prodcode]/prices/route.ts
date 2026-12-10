@@ -21,7 +21,7 @@ function fail(error: string, status: number, fieldErrors?: Record<string, string
 
 export async function GET(request: Request, route: RouteContext) {
   const { prodcode } = await route.params;
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("pricing");
   if (!context.ok) return fail(context.error, context.status);
   if (!canReadPrices(context.access)) return fail("You do not have Price access.", 403);
 
@@ -81,7 +81,7 @@ export async function POST(request: Request, route: RouteContext) {
     return fail("Request body must be valid JSON.", 400);
   }
 
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("pricing");
   if (!context.ok) return fail(context.error, context.status);
   if (!hasRight(context, "add_price")) return fail("You cannot add prices.", 403);
 

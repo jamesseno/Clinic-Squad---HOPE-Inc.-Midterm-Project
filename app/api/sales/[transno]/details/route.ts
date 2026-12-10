@@ -74,7 +74,7 @@ export async function GET(
   request: Request,
   context: SaleDetailRouteContext,
 ) {
-  const apiContext = await getSprint2ApiContext();
+  const apiContext = await getSprint2ApiContext("orders");
   if (!apiContext.ok) return fail(apiContext.error, apiContext.status);
 
   const { transno } = await context.params;
@@ -171,7 +171,7 @@ export async function POST(
   request: Request,
   context: SaleDetailRouteContext,
 ) {
-  const apiContext = await getSprint2ApiContext();
+  const apiContext = await getSprint2ApiContext("orders");
   if (!apiContext.ok) return fail(apiContext.error, apiContext.status);
   if (!hasRight(apiContext, "add_sale_detail")) {
     return fail("You cannot add Sale Detail.", 403);

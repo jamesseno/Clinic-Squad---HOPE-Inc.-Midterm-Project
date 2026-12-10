@@ -1,3 +1,4 @@
+import { collectPages } from "@/lib/collect-pages";
 import { NextResponse } from "next/server";
 import { hasAnyBusinessRight } from "@/lib/business-access";
 import { getSprint2ApiContext, hasRight, isManager, mapBusinessDatabaseError } from "@/lib/sprint2-api";
@@ -21,6 +22,7 @@ type PositionRow = {
   jobcode: string | null;
   jobdesc: string | null;
   deptname: string | null;
+  deptcode: string | null;
 };
 
 function fail(error: string, status: number) {
@@ -42,10 +44,12 @@ export async function GET(request: Request) {
   if (!hasAnyBusinessRight(context.access, employeeListRights)) return fail("You do not have Employee access.", 403);
 
   const params = new URL(request.url).searchParams;
-  if ([...params.keys()].some((key) => !["q", "gender", "status"].includes(key) || params.getAll(key).length !== 1)) {
+  if ([...params.keys()].some((key) => !["q", "gender", "status", "department"].includes(key) || params.getAll(key).length !== 1)) {
     return fail("Invalid Employee filters.", 400);
   }
 
+  const department = params.get("department") ?? "";
+  if (department && !/^[\w-]{1,3}$/.test(department)) return fail("Choose a valid department.", 400);
   const search = (params.get("q") ?? "").trim();
   if (search.length > 100) return fail("Employee search must be 100 characters or fewer.", 400);
   const gender = params.get("gender") ?? "";
@@ -63,13 +67,13 @@ export async function GET(request: Request) {
     let query = context.admin.from("employee").select("empno, firstname, lastname, is_deleted, stamp").order("empno", { ascending: true });
     if (status !== "all") query = query.eq("is_deleted", status === "inactive");
     if (gender) query = query.eq("gender", gender);
-    const { data, error } = await query;
+    const { data, error } = await collectPages((start,end) => query.range(start,end));
     if (error) return databaseFailure(error, "employee list");
     employeeData = (data ?? []) as unknown as EmployeeRow[];
   } else {
     let query = context.admin.from("employee").select("empno, firstname, lastname").order("empno", { ascending: true }).eq("is_deleted", false);
     if (gender) query = query.eq("gender", gender);
-    const { data, error } = await query;
+    const { data, error } = await collectPages((start,end) => query.range(start,end));
     if (error) return databaseFailure(error, "employee list");
     employeeData = (data ?? []) as unknown as EmployeeRow[];
   }
@@ -81,18 +85,19 @@ export async function GET(request: Request) {
   });
 
   const employeeNumbers = filteredEmployees.map((employee) => employee.empno);
-  let positionData: PositionRow[] = [];
-  if (employeeNumbers.length > 0) {
+  const positionData: PositionRow[] = [];
+  for (let start = 0; start < employeeNumbers.length; start += 100) {
     const { data, error } = await context.admin
-      .from("employee_current_position")
-      .select("empno, jobcode, jobdesc, deptname")
-      .in("empno", employeeNumbers);
+      .from("employee_current_position").select("empno, jobcode, jobdesc, deptname, deptcode")
+      .in("empno", employeeNumbers.slice(start,start+100));
     if (error) return databaseFailure(error, "employee current-position list");
-    positionData = (data ?? []) as PositionRow[];
+    positionData.push(...((data ?? []) as PositionRow[]));
   }
+  const departments = await context.admin.from("department").select("deptcode,deptname").eq("is_deleted",false).order("deptname");
+  if (departments.error) return databaseFailure(departments.error, "department filters");
 
   const positions = new Map(positionData.map((position) => [position.empno, position]));
-  const employees = filteredEmployees.map((employee) => {
+  const employees = filteredEmployees.filter(employee => !department || positions.get(employee.empno)?.deptcode === department).map((employee) => {
     const currentPosition = positions.get(employee.empno);
     return {
       empno: employee.empno,
@@ -106,6 +111,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     employees,
+    departments:departments.data.map(row => ({code:row.deptcode,name:row.deptname})),
     permissions: {
       canViewMetadata,
       canViewDeleted,

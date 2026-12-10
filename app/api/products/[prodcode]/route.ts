@@ -64,7 +64,7 @@ async function updateDeleteState(
 
 export async function PATCH(request: Request, route: RouteContext) {
   const { prodcode } = await route.params;
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("catalog");
   if (!context.ok) return fail(context.error, context.status);
   if (!hasRight(context, "edit_product")) return fail("You cannot edit products.", 403);
 
@@ -95,7 +95,7 @@ export async function PATCH(request: Request, route: RouteContext) {
 
 export async function DELETE(_request: Request, route: RouteContext) {
   const { prodcode } = await route.params;
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("catalog");
   if (!context.ok) return fail(context.error, context.status);
   if (!hasRight(context, "delete_product")) return fail("You cannot delete products.", 403);
   return updateDeleteState(context, prodcode, true);
@@ -103,7 +103,7 @@ export async function DELETE(_request: Request, route: RouteContext) {
 
 export async function POST(_request: Request, route: RouteContext) {
   const { prodcode } = await route.params;
-  const context = await getSprint2ApiContext();
+  const context = await getSprint2ApiContext("catalog");
   if (!context.ok) return fail(context.error, context.status);
   if (!isManager(context.access) || !hasRight(context, "delete_product")) return fail("You cannot restore products.", 403);
   return updateDeleteState(context, prodcode, false);

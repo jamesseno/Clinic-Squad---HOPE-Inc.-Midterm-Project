@@ -1,3 +1,4 @@
+import { collectPages } from "@/lib/collect-pages";
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -41,8 +42,8 @@ export async function GET() {
   // sees every account.
   let usersQuery = supabase
     .from("app_user")
-    .select("id, email, first_name, last_name, role_id, account_status, is_blocked, created_at, updated_at")
-    .order("created_at", { ascending: true });
+    .select("id, email, first_name, last_name, role_id, account_status, is_blocked, created_at, updated_at, empno")
+    .order("created_at", { ascending: true }).order("id");
 
   const { data: roles, error: rolesError } = await admin
     .from("app_role")
@@ -65,11 +66,22 @@ export async function GET() {
     usersQuery = usersQuery.eq("role_id", standardRoleId);
   }
 
-  const { data: users, error: usersError } = await usersQuery;
+  const { data: users, error: usersError } = await collectPages((start,end) => usersQuery.range(start,end));
   if (usersError) {
     console.error("User list lookup failed:", usersError.message);
     return fail("Could not load users.", 500);
   }
+
+  const employeeIds = [...new Set((users ?? []).flatMap(user => user.empno ? [user.empno] : []))];
+  const departmentCodes = new Map<string, string>();
+  for (let start = 0; start < employeeIds.length; start += 100) {
+    const position = await admin.from("employee_current_position").select("empno,deptcode")
+      .in("empno",employeeIds.slice(start,start+100));
+    if (position.error) return fail("Could not load user departments.", 500);
+    for (const row of position.data ?? []) if (row.deptcode) departmentCodes.set(row.empno,row.deptcode);
+  }
+  const departments = await admin.from("department").select("deptcode,deptname").eq("is_deleted",false).order("deptname");
+  if (departments.error) return fail("Could not load departments.", 500);
 
   const protectedSuperadminId =
     access.context.roleCode === "superadmin" ? await getLastActiveSuperadminId(admin) : null;
@@ -77,6 +89,7 @@ export async function GET() {
   return NextResponse.json(
     {
       role: access.context.roleCode,
+      departments: departments.data?.map(row => ({ code: row.deptcode, name:row.deptname })) ?? [],
       users: (users ?? []).map((user) => ({
         id: user.id,
         email: user.email,
@@ -88,6 +101,7 @@ export async function GET() {
         createdAt: user.created_at,
         updatedAt: user.updated_at,
         protected: user.id === protectedSuperadminId,
+        departmentCode: user.empno ? departmentCodes.get(user.empno) ?? null : null,
       })),
     },
     { status: 200, headers: noStore },

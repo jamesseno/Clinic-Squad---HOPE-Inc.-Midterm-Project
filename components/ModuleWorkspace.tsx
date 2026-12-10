@@ -89,6 +89,10 @@ export default function ModuleWorkspace({ section, children, branding, superadmi
             <WorkspaceNavIcon className={styles.navIcon} code="operations" />
             Operations
           </Link>
+          <Link className={styles.navLink} href="/management">
+            <WorkspaceNavIcon className={styles.navIcon} code="settings" />
+            Workspace management
+          </Link>
           {data.modules.map((module) => {
             const href = module.code === "human_resources" ? null : getWorkspaceModuleHref(module);
             return href ? (

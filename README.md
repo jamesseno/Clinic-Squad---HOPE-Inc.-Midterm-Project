@@ -214,3 +214,37 @@ docs/                Sprint documentation, test evidence, and issue records
 - [`docs/testing/`](./docs/testing) — test plans, cases, regression results, and defect reports
 - [`docs/sprint2/`](./docs/sprint2) — Sprint 2 issue records and implementation evidence
 - [`docs/Team Agreement.md`](./docs/Team%20Agreement.md) — team working agreement
+
+### Workspace management
+
+Open **Workspace management** from the sidebar to access configurable dashboards,
+the product catalog and inventory, pricing, and orders. User Management and
+System Audit retain their account and audit tools from the same navigation.
+The numbered tables report the matching total and support 10, 25, or 50 records
+per page. Department filters use the assigned department for catalog items,
+the employee’s department on the sale date for orders, linked employee
+departments for accounts, and the acting employee’s recorded department for
+new audit entries. Historical entries without department data remain
+available in the unfiltered audit list.
+
+Apply `20261210100000_workspace_management.sql` followed by
+`20261210101000_workspace_updates.sql` before deploying. The feature adds
+separate view and edit rights for Overview, Inventory, and Sales dashboards.
+Assign them through **User Management → Rights**. A Superadmin can preview
+the default permissions of User and Admin in the management header. Preview
+uses its own read scope and disables writes without changing the signed-in role.
+
+New pricing and stock changes refresh open management dashboards. Base-price
+overrides use the existing effective-date price history. **Calculate price**
+applies the best currently eligible quantity discount to the advertised price
+and calculates tax. Generated invoices use the amounts from the existing sales
+transaction record.
+
+For local demonstration only, run this after the migrations and base seed:
+
+```sh
+node --env-file=.env.local scripts/seed-management-demo.mjs
+```
+
+It adds 30 fictional User profiles, 30 sample products assigned to departments,
+and 30 quantity-discount rules. It requires a loopback Supabase project.

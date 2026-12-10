@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import LoadingIndicator from "@/components/LoadingIndicator";
+import NumberedPagination from "@/components/NumberedPagination";
+import DepartmentFilter from "@/components/DepartmentFilter";
+import type { DepartmentOption } from "@/lib/management";
 import SearchAutocomplete from "@/components/SearchAutocomplete";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import RightsDialog from "./RightsDialog";
@@ -23,6 +26,7 @@ interface ManagedUser {
   createdAt: string;
   updatedAt: string;
   protected: boolean;
+  departmentCode?: string | null;
 }
 
 interface FieldErrors {
@@ -67,6 +71,10 @@ export default function UsersPage() {
   const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
+  const [departments, setDepartments] = useState<DepartmentOption[]>([]);
+  const [department, setDepartment] = useState("");
+  const [requestedPage, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [roleFilter, setRoleFilter] = useState<Role | "all">("all");
   const [sortOrder, setSortOrder] = useState<SortOrder>("name");
   const [modal, setModal] = useState<ModalState>(null);
@@ -80,6 +88,7 @@ export default function UsersPage() {
       const body = (await response.json()) as {
         role?: Role;
         users?: ManagedUser[];
+        departments?: DepartmentOption[];
         error?: string;
       };
 
@@ -94,6 +103,7 @@ export default function UsersPage() {
 
       setManagerRole(body.role ?? "user");
       setUsers(body.users ?? []);
+      setDepartments(body.departments ?? []);
     } catch {
       setError("Could not reach the user management service.");
     } finally {
@@ -137,7 +147,7 @@ export default function UsersPage() {
       const searchMatches =
         !query ||
         `${user.firstName} ${user.lastName} ${user.email}`.toLowerCase().includes(query);
-      return statusMatches && roleMatches && searchMatches;
+      return statusMatches && roleMatches && searchMatches && (!department || user.departmentCode === department);
     });
 
     return filtered.sort((left, right) => {
@@ -149,7 +159,10 @@ export default function UsersPage() {
       }
       return left.lastName.localeCompare(right.lastName) || left.firstName.localeCompare(right.firstName);
     });
-  }, [users, statusFilter, roleFilter, search, sortOrder]);
+  }, [users, statusFilter, roleFilter, search, sortOrder, department]);
+
+  const page = Math.min(requestedPage, Math.max(1, Math.ceil(visibleUsers.length / pageSize)));
+  const pageUsers = visibleUsers.slice((page - 1) * pageSize, page * pageSize);
 
   function openAdd() {
     setForm({ ...emptyForm, role: managerRole === "superadmin" ? "user" : "user" });
@@ -406,7 +419,7 @@ export default function UsersPage() {
               className={styles.tab}
               type="button"
               aria-pressed={statusFilter === status}
-              onClick={() => setStatusFilter(status)}
+              onClick={() => { setStatusFilter(status);setPage(1); }}
             >
               {status[0]?.toUpperCase()}
               {status.slice(1)} <span>{counts[status]}</span>
@@ -419,10 +432,10 @@ export default function UsersPage() {
             id="user-search"
             label="Search users"
             value={search}
-            onValueChange={setSearch}
+            onValueChange={value => {setSearch(value);setPage(1);}}
             placeholder="Search name or email"
             serverFiltered
-            suggestions={visibleUsers.map((user) => ({
+            suggestions={pageUsers.map((user) => ({
               id: user.id,
               value: user.email,
               label: `${user.firstName} ${user.lastName}`,
@@ -433,7 +446,7 @@ export default function UsersPage() {
             Role
             <select
               value={roleFilter}
-              onChange={(event) => setRoleFilter(event.target.value as Role | "all")}
+              onChange={(event) => {setRoleFilter(event.target.value as Role | "all");setPage(1);}}
             >
               <option value="all">All roles</option>
               <option value="user">User</option>
@@ -445,11 +458,12 @@ export default function UsersPage() {
               ) : null}
             </select>
           </label>
+          <DepartmentFilter value={department} options={departments} onChange={value => {setDepartment(value);setPage(1);}} />
           <label>
             Sort by
             <select
               value={sortOrder}
-              onChange={(event) => setSortOrder(event.target.value as SortOrder)}
+              onChange={(event) => {setSortOrder(event.target.value as SortOrder);setPage(1);}}
             >
               <option value="name">Name A–Z</option>
               <option value="recent">Recently updated</option>
@@ -472,7 +486,7 @@ export default function UsersPage() {
               </tr>
             </thead>
             <tbody>
-              {visibleUsers.map((user) => (
+              {pageUsers.map((user) => (
                 <tr key={user.id}>
                   <td>
                     <strong>
@@ -582,6 +596,8 @@ export default function UsersPage() {
                   setStatusFilter("all");
                   setSearch("");
                   setRoleFilter("all");
+                  setDepartment("");
+                  setPage(1);
                 }}
               >
                 Clear filters
@@ -590,12 +606,8 @@ export default function UsersPage() {
           ) : null}
         </div>
 
-        <div className={styles.footer}>
-          <span>
-            Showing {visibleUsers.length} of {users.length} users
-          </span>
-          <span>Approval, role, and status changes are enforced on the server.</span>
-        </div>
+        <NumberedPagination page={page} size={pageSize} total={visibleUsers.length} label="users"
+          onPage={setPage} onSize={value => {setPageSize(value);setPage(1);}} />
       </section>
 
       {modal?.mode === "rights" ? (

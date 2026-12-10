@@ -213,7 +213,7 @@
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(115px, 180px) minmax(115px, 180px);
+  grid-template-columns: minmax(0, 1fr) repeat(3, minmax(100px, 150px));
   gap: var(--form-gap);
   padding: 0 24px 16px;
 }

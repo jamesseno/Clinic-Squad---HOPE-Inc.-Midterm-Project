@@ -6,7 +6,7 @@ import { diffAuditValues } from "@/lib/audit-diff";
 
 export const runtime = "nodejs";
 
-const pageSize = 100;
+const defaultPageSize = 100;
 const noStore = { "Cache-Control": "no-store" } as const;
 
 type AuditRow = {
@@ -15,6 +15,8 @@ type AuditRow = {
   action: string;
   action_at: string;
   action_by: string;
+  actor_role?: string | null;
+  department_code?: string | null;
   record_key?: string | null;
   old_values?: unknown;
   new_values?: unknown;
@@ -36,19 +38,34 @@ export async function GET(request: Request) {
   if (suggestionField !== null && suggestionField !== "table" && suggestionField !== "actor") {
     return fail("Unsupported audit suggestion field.", 400);
   }
+  const department = params.get("department") ?? "";
+  const pageSize = suggestionField ? defaultPageSize : Number(params.get("size") ?? defaultPageSize);
+  if ((department && !/^[\w-]{1,3}$/.test(department)) || ![10,25,50,defaultPageSize].includes(pageSize)) {
+    return fail("Choose a valid audit department and page size.", 400);
+  }
+  const requestedPage = params.get("page");
+  // Keep legacy callers' validation and allow numbered navigation on larger lists.
+  if (params.has("size") && requestedPage !== null) params.delete("page");
   const parsed = parseAuditFilters(params);
   if (!parsed.ok) return fail(parsed.error, 400);
 
-  const { from, to, action, table, actor, page } = parsed.filters;
+  const { from, to, action, table, actor } = parsed.filters;
+  const page = params.has("size") && requestedPage !== null ? Number(requestedPage) : parsed.filters.page;
+  if (!Number.isSafeInteger(page) || page < 1 || page > Math.floor(2147483647 / pageSize)) {
+    return fail("Choose a valid audit page.", 400);
+  }
   const start = suggestionField ? 0 : (page - 1) * pageSize;
   let query = context.session
     .from("audit_log_superadmin")
     .select(suggestionField
       ? "audit_id, table_name, action, action_by, action_at"
-      : "audit_id, table_name, action, record_key, old_values, new_values, action_by, action_at")
+      : "audit_id, table_name, action, record_key, old_values, new_values, action_by, action_at, actor_role, department_code",
+      suggestionField ? {} : { count:"exact" })
     .order("action_at", { ascending: false })
     .order("audit_id", { ascending: false })
-    .range(start, start + pageSize);
+    .range(start, start + pageSize - 1);
+
+  if (department) query = query.eq("department_code",department);
 
   if (from) query = query.gte("action_at", `${from}T00:00:00.000Z`);
   if (to) {
@@ -64,7 +81,7 @@ export async function GET(request: Request) {
   }
   if (actor) query = query.ilike("action_by", `%${escapeAuditActorPattern(actor)}%`);
 
-  const { data, error } = await query.overrideTypes<AuditRow[], { merge: false }>();
+  const { data, error, count } = await query.overrideTypes<AuditRow[], { merge: false }>();
   if (error) {
     const auditError = mapAuditReadError(error);
     if (auditError) return fail(auditError.error, auditError.status);
@@ -84,6 +101,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ suggestions: [...suggestions.values()] }, { headers: noStore });
   }
 
+  const departments = await context.admin.from("department").select("deptcode,deptname").eq("is_deleted",false).order("deptname");
+  if (departments.error) return fail("Could not load department filters.", 500);
   const rows = data ?? [];
   const entries = rows.slice(0, pageSize).map(({ old_values, new_values, ...entry }) => ({
     ...entry,
@@ -94,7 +113,9 @@ export async function GET(request: Request) {
       entries,
       page,
       pageSize,
-      hasMore: rows.length > pageSize,
+      hasMore: page * pageSize < (count ?? 0),
+      total: count ?? 0,
+      departments: departments.data.map(row => ({code:row.deptcode,name:row.deptname})),
     },
     { headers: noStore },
   );

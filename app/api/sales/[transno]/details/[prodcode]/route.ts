@@ -34,7 +34,7 @@ export async function PATCH(
   request: Request,
   context: SaleDetailLineRouteContext,
 ) {
-  const apiContext = await getSprint2ApiContext();
+  const apiContext = await getSprint2ApiContext("orders");
   if (!apiContext.ok) return fail(apiContext.error, apiContext.status);
   if (!hasRight(apiContext, "edit_sale_detail")) {
     return fail("You cannot edit Sale Detail.", 403);
@@ -69,7 +69,7 @@ export async function DELETE(
   _request: Request,
   context: SaleDetailLineRouteContext,
 ) {
-  const apiContext = await getSprint2ApiContext();
+  const apiContext = await getSprint2ApiContext("orders");
   if (!apiContext.ok) return fail(apiContext.error, apiContext.status);
   if (!hasRight(apiContext, "delete_sale_detail")) {
     return fail("You cannot delete Sale Detail.", 403);
