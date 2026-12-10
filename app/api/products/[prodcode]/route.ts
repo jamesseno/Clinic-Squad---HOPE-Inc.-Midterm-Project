@@ -26,7 +26,7 @@ async function updateDeleteState(
 ) {
   const { data: current, error: lookupError } = await context.admin
     .from("product")
-    .select("prodcode, is_deleted")
+    .select("prodcode, is_deleted, catalog_archived")
     .eq("prodcode", prodcode)
     .maybeSingle();
 
@@ -34,32 +34,37 @@ async function updateDeleteState(
     const mapped = mapBusinessDatabaseError(lookupError, "product lookup");
     return fail(mapped.error, mapped.status);
   }
-  if (!current || (current.is_deleted && !isManager(context.access))) return fail("Product not found.", 404);
-  if (current.is_deleted === isDeleted) {
+  if (!current) return fail("Product not found.", 404);
+  const deleted = current.is_deleted || current.catalog_archived;
+  if (deleted && !isManager(context.access)) return fail("Product not found.", 404);
+  if (deleted === isDeleted) {
     return fail(isDeleted ? "Product is already deleted." : "Product is already active.", 409);
   }
 
-  const { error } = await context.session
-    .from("product")
-    .update({ is_deleted: isDeleted })
-    .eq("prodcode", prodcode);
+  const { error } = await context.session.rpc("workspace_archive_products", {
+    p_codes: [prodcode],
+    p_restore: !isDeleted,
+  });
 
   if (error) {
+    if (error.code === "40001") return fail("The product status changed. Refresh and try again.", 409);
     const mapped = mapBusinessDatabaseError(error, "product status update");
     return fail(mapped.error, mapped.status);
   }
 
   const { data: updated, error: verifyError } = await context.admin
     .from("product")
-    .select("prodcode, is_deleted, stamp")
+    .select("prodcode, is_deleted, catalog_archived, stamp")
     .eq("prodcode", prodcode)
     .maybeSingle();
 
-  if (verifyError || !updated || updated.is_deleted !== isDeleted) {
+  if (verifyError || !updated || (updated.is_deleted || updated.catalog_archived) !== isDeleted) {
     console.error("Product status verification failed:", verifyError?.message ?? "No updated row.");
     return fail("The product status could not be verified.", 500);
   }
-  return NextResponse.json({ product: productView(context.access, updated) }, { headers: noStore });
+  return NextResponse.json({
+    product: productView(context.access, {prodcode: updated.prodcode, is_deleted: isDeleted, stamp: updated.stamp}),
+  }, { headers: noStore });
 }
 
 export async function PATCH(request: Request, route: RouteContext) {
@@ -82,6 +87,7 @@ export async function PATCH(request: Request, route: RouteContext) {
     .update(validation.value)
     .eq("prodcode", prodcode)
     .eq("is_deleted", false)
+    .eq("catalog_archived", false)
     .select("prodcode, description, unit, is_deleted, stamp")
     .maybeSingle();
 
@@ -105,6 +111,6 @@ export async function POST(_request: Request, route: RouteContext) {
   const { prodcode } = await route.params;
   const context = await getSprint2ApiContext("catalog");
   if (!context.ok) return fail(context.error, context.status);
-  if (!isManager(context.access) || !hasRight(context, "delete_product")) return fail("You cannot restore products.", 403);
+  if (context.access.roleCode !== "superadmin") return fail("You cannot restore products.", 403);
   return updateDeleteState(context, prodcode, false);
 }

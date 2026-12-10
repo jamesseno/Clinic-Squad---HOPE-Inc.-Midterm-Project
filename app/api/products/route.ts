@@ -52,10 +52,17 @@ export async function GET(request: Request) {
     return includeDeleted ? query : query.eq("is_deleted", false);
   };
   const loadProducts = async () => {
-    if (includeDeleted) return productQuery();
-    const result = await productQuery().eq("catalog_archived", false);
+    const query = productQuery().select("prodcode, description, unit, is_deleted, catalog_archived, stamp");
+    const result = await (includeDeleted ? query : query.eq("catalog_archived", false));
     // Keep the existing picker usable while the workspace migration is being applied.
-    return result.error?.code === "42703" ? productQuery() : result;
+    if (result.error?.code === "42703") return productQuery();
+    return {
+      ...result,
+      data: result.data?.map(({ catalog_archived, ...product }) => ({
+        ...product,
+        is_deleted: product.is_deleted || catalog_archived,
+      })) ?? null,
+    };
   };
 
   const [productsResult, pricesResult] = await Promise.all([
@@ -116,7 +123,7 @@ export async function GET(request: Request) {
         addPrice: hasRight(context, "add_price"),
         editPrice: hasRight(context, "edit_price"),
         deletePrice: hasRight(context, "delete_price"),
-        canRestore: canViewDeleted && includeDeleted,
+        canRestore: context.access.roleCode === "superadmin" && includeDeleted,
       },
     },
     { headers: noStore },

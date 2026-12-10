@@ -287,8 +287,9 @@ export async function POST(request: Request) {
           !codes.every(code => typeof code === "string" && codePattern.test(code))) return fail("Select up to 50 products.", 400);
       if (section === "catalog") {
         const restore = payload.action === "restore";
+        const subject = codes.length === 1 ? "Product" : `${codes.length} products`;
         return run("workspace_archive_products", { p_codes: codes, p_restore: restore },
-          restore ? "Selected products restored." : "Selected products archived.");
+          `${subject} ${restore ? "restored" : "deleted"}.`);
       }
       if (!amount(payload.base,0.01,99999999.99) || (payload.sale !== null && !amount(payload.sale,0,Number(payload.base))) ||
           !amount(payload.tax,0,100)) return fail("Enter valid base, sale and tax amounts.", 400);
