@@ -7,6 +7,7 @@ import SignupEmailVerification from "@/components/SignupEmailVerification";
 import ThemeSwitch from "@/components/ThemeSwitch";
 import HopeMark from "@/components/HopeMark";
 import type { GoogleAuthMode } from "@/lib/google-auth";
+import { googleAuthEnabled } from "@/lib/google-auth-config";
 import { Suspense, useState, type FormEvent, type ReactNode } from "react";
 
 type AuthView =
@@ -259,7 +260,6 @@ function DashboardPreview() {
   );
 }
 
-const googleEnabled = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
 const googleMessages: Partial<Record<string, string>> = {
   pending: "Your email is verified. Your account is pending admin approval.",
   missing: "Create a Hope account with Google first to request access.",
@@ -276,6 +276,27 @@ function GoogleAuthFeedback() {
   return message ? <p className="form-message is-visible" role="status">{message}</p> : null;
 }
 
+function RegistrationAgreement() {
+  return (
+    <div className="remember-option terms-option">
+      <label htmlFor="register-terms">
+        <input
+          id="register-terms"
+          type="checkbox"
+          name="terms"
+          aria-labelledby="register-agreement"
+          required
+        />
+        <span className="custom-checkbox" aria-hidden="true" />
+      </label>
+      <span id="register-agreement">
+        <label htmlFor="register-terms">I agree to the</label>{" "}
+        <AgreementLinks />.
+      </span>
+    </div>
+  );
+}
+
 function GoogleAuthButton({ mode, busy, start }: {
   mode: GoogleAuthMode;
   busy: boolean;
@@ -283,7 +304,7 @@ function GoogleAuthButton({ mode, busy, start }: {
 }) {
   return (
     <>
-      <div className="auth-divider" aria-hidden="true">or</div>
+      {mode === "login" && <div className="auth-divider" aria-hidden="true">or</div>}
       <button
         className="button auth-google"
         type="button"
@@ -325,6 +346,7 @@ export default function HomePage() {
   async function startGoogleAuth(mode: GoogleAuthMode, terms?: HTMLInputElement) {
     if (googleBusy) return;
     if (mode === "signup" && !terms?.checked) {
+      terms?.focus();
       terms?.reportValidity();
       setFormMessage("Please agree to the Terms and Privacy Policy to sign up with Google.");
       return;
@@ -658,7 +680,7 @@ export default function HomePage() {
                   <span>Remember me</span>
                 </label>
                 <button className="button button-primary auth-submit" type="submit" disabled={googleBusy}>Log In <span aria-hidden="true">→</span></button>
-                {googleEnabled && <GoogleAuthButton mode="login" busy={googleBusy} start={startGoogleAuth} />}
+                {googleAuthEnabled && <GoogleAuthButton mode="login" busy={googleBusy} start={startGoogleAuth} />}
                 <p className={`form-message${formMessage && authView === "login" ? " is-visible" : ""}${formMessage.startsWith("Please") && authView === "login" ? " is-error" : ""}`} role="status" aria-live="polite">{authView === "login" ? formMessage : ""}</p>
               </form>
               <p className="auth-switch">New to Hope? <button type="button" onClick={() => showAuthView("register")}>Create an account</button></p>
@@ -676,6 +698,12 @@ export default function HomePage() {
                 }
                 setFormMessage("");
               }}>
+                {googleAuthEnabled && <>
+                  <RegistrationAgreement />
+                  <GoogleAuthButton mode="signup" busy={googleBusy} start={startGoogleAuth} />
+                  <p className="field-hint">Google verifies your email, and your organization reviews your request.</p>
+                  <div className="auth-divider">or register with email</div>
+                </>}
                 <label className="field-label" htmlFor="register-name">Full name</label>
                 <div className="input-wrap">
                   <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6.5" r="3" /><path d="M3.5 17a6.5 6.5 0 0 1 13 0" /></svg>
@@ -706,25 +734,9 @@ export default function HomePage() {
                     <PasswordIcon />
                   </button>
                 </div>
-                <div className="remember-option terms-option">
-                  <label htmlFor="register-terms">
-                    <input
-                      id="register-terms"
-                      type="checkbox"
-                      name="terms"
-                      aria-labelledby="register-agreement"
-                      required
-                    />
-                    <span className="custom-checkbox" aria-hidden="true" />
-                  </label>
-                  <span id="register-agreement">
-                    <label htmlFor="register-terms">I agree to the</label>{" "}
-                    <AgreementLinks />.
-                  </span>
-                </div>
+                {!googleAuthEnabled && <RegistrationAgreement />}
                 <p className="field-hint">Your organization manages account access and role assignment.</p>
                 <button className="button button-primary auth-submit" type="submit" disabled={googleBusy}>Register <span aria-hidden="true">→</span></button>
-                {googleEnabled && <GoogleAuthButton mode="signup" busy={googleBusy} start={startGoogleAuth} />}
                 <p className={`form-message${formMessage && authView === "register" ? " is-visible" : ""}${formMessage.startsWith("Please") && authView === "register" ? " is-error" : ""}`} role="status" aria-live="polite">{authView === "register" ? formMessage : ""}</p>
               </form>
               <p className="auth-switch">Already have an account? <button type="button" onClick={() => showAuthView("login")}>Log in</button></p>

@@ -1,3 +1,4 @@
+import { googleAuthEnabled } from "@/lib/google-auth-config";
 import { NextResponse } from "next/server";
 import { getAppOrigin } from "@/lib/app-origin";
 import { createGoogleAuthClient, encodeGoogleFlow, googleAuthCallback, googleFlowCookie } from "@/lib/google-auth";
@@ -9,7 +10,7 @@ function fail(error: string, status: number) {
 }
 
 export async function POST(request: Request) {
-  if (process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED !== "true") {
+  if (!googleAuthEnabled) {
     return fail("Google authentication is currently unavailable.", 503);
   }
 
