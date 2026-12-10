@@ -3,12 +3,17 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
+import LoadingIndicator from "@/components/LoadingIndicator";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./SetPassword.module.css";
 
 export default function SetPasswordPage() {
   return (
-    <Suspense fallback={<p role="status">Checking your password link…</p>}>
+    <Suspense fallback={
+      <main className={styles.page}>
+        <LoadingIndicator>Checking your password link…</LoadingIndicator>
+      </main>
+    }>
       <PasswordLink />
     </Suspense>
   );
