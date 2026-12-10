@@ -2,6 +2,37 @@
   min-width: 620px;
 }
 
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 0 var(--panel-padding) 14px;
+}
+
+.pagination p {
+  margin: 0;
+}
+
+.pageButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pageButtons button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+}
+
+.pageButtons button:focus-visible {
+  outline: 2px solid light-dark(#5b4bd8, var(--purple));
+  outline-offset: 2px;
+}
+
 @media (max-width: 720px) {
   .employeeTable {
     min-width: 0;
