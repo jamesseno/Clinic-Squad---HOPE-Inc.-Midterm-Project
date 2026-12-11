@@ -40,7 +40,10 @@ const money = (value: string | number | boolean | null | undefined) => value == 
 const display = (value: string | number | boolean | null | undefined) => value == null || value === "" ? "—" : String(value);
 const recordKey = (row:ManagementRow) => String(row.sku ?? row.id ?? row.transno);
 
-export default function ManagementWorkspace({ section }: { section: ManagementSection }) {
+export default function ManagementWorkspace({ section, catalogStatus = "active" }: {
+  section: ManagementSection;
+  catalogStatus?: "active" | "deleted" | "archived-only";
+}) {
   const [data,setData] = useState<ManagementResponse | null>(null);
   const [department,setDepartment] = useState("");
   const [job, setJob] = useState("");
@@ -48,7 +51,7 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
   const query = useDebouncedSearch(search.trim());
   const [dashboard,setDashboard] = useState("");
   const [tab,setTab] = useState("prices");
-  const [archived,setArchived] = useState(false);
+  const inactive = catalogStatus !== "active";
   const [page,setPage] = useState(1);
   const [size,setSize] = useState(10);
   const [selected,setSelected] = useState<string[]>([]);
@@ -63,7 +66,7 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
 
   const supportsJobFilter = section === "orders" || (dashboard || data?.layout?.dashboard) === "sales";
   const params = new URLSearchParams({section, department, q:query, page:String(page), size:String(size), dashboard, tab,
-    status:archived ? "archived" : "active",
+    status: catalogStatus,
     ...(supportsJobFilter && job ? {job} : {})}).toString();
   const reload = useCallback(() => setRevision(current => current + 1), []);
   useEffect(() => {
@@ -154,27 +157,28 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
   const caps = data?.permissions;
   const rules = section === "pricing" && tab === "rules";
   const priced = rows.some(row => Object.hasOwn(row,"base_price"));
-  const selectRows = (section === "catalog" && (archived ? caps?.restore : caps?.archive)) || (section === "pricing" && !rules && caps?.prices);
+  const selectRows = (section === "catalog" && (inactive ? caps?.restore : caps?.archive)) || (section === "pricing" && !rules && caps?.prices);
   const selectedAll = rows.length > 0 && rows.every(row => selected.includes(recordKey(row)));
   const selectedDashboard = data?.layout && data.dashboards?.find(row => row.key === data.layout?.dashboard);
   const hasContent = data?.sections?.includes(section);
-  const name = managementSections[section];
+  const name = catalogStatus === "deleted" ? "Product History" : catalogStatus === "archived-only" ? "Archive History" : managementSections[section];
   const productSection = section === "catalog" || section === "pricing";
   const sections = data?.sections ?? [];
   const canUpdatePricing = sections.includes("pricing") && caps?.prices;
   const showListActions = selected.length > 0 || section === "orders";
-  function confirmProductStatus(skus: string[], productName?: string) {
-    const action = archived ? "Restore" : "Delete";
+  function confirmProductStatus(action: "Archive" | "Delete" | "Restore", skus: string[], productName?: string) {
     const target = productName ?? `${skus.length} selected ${skus.length === 1 ? "product" : "products"}`;
     setError("");
     setEditor({
       kind: "confirm",
       title: `${action} ${target}?`,
       label: `${action} ${skus.length === 1 ? "product" : "products"}`,
-      description: archived
+      description: action === "Restore"
         ? "Restored products return to the active catalog."
-        : "Deleted products leave the active catalog. Past sales and price history are kept, and a Superadmin can restore deleted products.",
-      payload: {action: archived ? "restore" : "archive", skus},
+        : action === "Archive"
+          ? "Archived products move to Archive History. A Superadmin can restore them to the active catalog."
+          : "Deleted products move to Product History. Past sales and price history are kept, and a Superadmin can restore deleted products.",
+      payload: {action: { Archive: "archiveProduct", Delete: "archive", Restore: "restore" }[action], skus},
     });
   }
 
@@ -203,14 +207,16 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
         <header className={styles.top}>
           <h1>{data?.layout?.title ?? name}</h1>
           <div className={styles.headerActions}>
-            {hasContent && section === "catalog" && !archived && caps?.add && <button className={shared.primary} onClick={() => setEditor({kind:"product"})}>Add product</button>}
+            {hasContent && section === "catalog" && !inactive && caps?.add && <button className={shared.primary} onClick={() => setEditor({kind:"product"})}>Add product</button>}
             {hasContent && rules && caps?.prices && <button className={shared.primary} onClick={() => setEditor({kind:"rule"})}>Add pricing rule</button>}
           </div>
         </header>
-        {productSection && sections.includes("catalog") && sections.includes("pricing") &&
+        {productSection && sections.includes("catalog") &&
           <nav className={styles.navigation} aria-label="Product tools">
-            <Link href="/management/catalog" aria-current={section === "catalog" ? "page" : undefined}>Product list</Link>
-            <Link href="/management/catalog?view=pricing" aria-current={section === "pricing" ? "page" : undefined}>Product pricing</Link>
+            <Link href="/management/catalog" aria-current={section === "catalog" && !inactive ? "page" : undefined}>Product list</Link>
+            {sections.includes("pricing") && <Link href="/management/catalog?view=pricing" aria-current={section === "pricing" ? "page" : undefined}>Product pricing</Link>}
+            {caps?.restore && <Link href="/management/catalog?view=deleted" aria-current={catalogStatus === "deleted" ? "page" : undefined}>Product History</Link>}
+            {caps?.archive && <Link href="/management/catalog?view=archived" aria-current={catalogStatus === "archived-only" ? "page" : undefined}>Archive History</Link>}
           </nav>}
         {notice && <p className={styles.successNotice} role="status">{notice}</p>}
         {error && <p className={styles.errorNotice} role="alert">{error}</p>}
@@ -276,21 +282,22 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
               <DepartmentFilter options={data.departments} value={department} onChange={value => {setDepartment(value);resetSelection();}} className={shared.field} />}
             {section === "orders" &&
               <JobFilter options={data.jobs ?? []} value={job} onChange={value => {setJob(value);resetSelection();}} className={shared.field} />}
-            {section === "catalog" && data.role === "superadmin" && <label className={shared.field}>Status
-              <select value={archived ? "archived" : "active"} onChange={event => {setArchived(event.target.value === "archived");resetSelection();}}>
-                <option value="active">Active</option><option value="archived">Deleted</option>
-              </select>
-            </label>}
-            {(department || job || search || archived) && <button className={shared.secondary} onClick={() => {setDepartment("");setJob("");setSearch("");setArchived(false);resetSelection();}}>Clear filters</button>}
+            {(department || job || search) && <button className={shared.secondary} onClick={() => {setDepartment("");setJob("");setSearch("");resetSelection();}}>Clear filters</button>}
           </div>
           {showListActions && <div className={styles.listActions}>
-            {selected.length > 0 && section === "catalog" && selectRows && <button className={archived ? shared.primary : shared.danger} disabled={loading || busy} onClick={() => confirmProductStatus(selected)}>{archived ? "Restore" : "Delete"} {selected.length} selected</button>}
+            {selected.length > 0 && section === "catalog" && selectRows && <>
+              {!inactive && <button className={shared.secondary} disabled={loading || busy} onClick={() => confirmProductStatus("Archive", selected)}>Archive {selected.length} selected</button>}
+              <button className={inactive ? shared.primary : shared.danger} disabled={loading || busy}
+                onClick={() => confirmProductStatus(inactive ? "Restore" : "Delete", selected)}>{inactive ? "Restore" : "Delete"} {selected.length} selected</button>
+            </>}
             {selected.length > 0 && section === "pricing" && selectRows && <button className={shared.primary} onClick={() => setEditor({kind:"price",skus:selected})}>Edit {selected.length} selected</button>}
             {section === "orders" && <Link href="/sales">Manage transactions <span aria-hidden="true">→</span></Link>}
             {section === "orders" && caps?.paymentBalances && <Link href="/sales/customer-balances">Customer balances <span aria-hidden="true">→</span></Link>}
           </div>}
           {loading && !rows.length && <p className={shared.empty} role="status">Loading records…</p>}
-          {!loading && !rows.length && <p className={styles.emptyState}>No records match these filters.</p>}
+          {!loading && !rows.length && <p className={styles.emptyState}>{!search && inactive
+            ? catalogStatus === "deleted" ? "No deleted products." : "No archived products."
+            : "No records match these filters."}</p>}
           {rows.length > 0 && <div className={shared.tableWrap} tabIndex={0} role="region" aria-label={`${name} table`}>
             <table className={`${shared.table} ${styles.table}`}>
               <caption className={shared.srOnly}>{name}</caption>
@@ -308,16 +315,20 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
                   {columns.map(col => <td key={col.key}>{col.key.endsWith("_price") || col.key === "transaction_total" ? money(row[col.key]) :
                     col.key === "is_active" ? row[col.key] ? "Yes" : "No" : display(row[col.key])}</td>)}
                   <td><div className={shared.actions}>
-                    {section === "catalog" && !archived && caps?.edit && <button className={shared.smallButton} onClick={() => setEditor({kind:"product",row})}>Update product</button>}
-                    {section === "catalog" && !archived && canUpdatePricing &&
+                    {section === "catalog" && !inactive && caps?.edit && <button className={shared.smallButton} onClick={() => setEditor({kind:"product",row})}>Update product</button>}
+                    {section === "catalog" && !inactive && canUpdatePricing &&
                       <button className={shared.secondary} onClick={() => setEditor({kind:"price",row,skus:[key]})}>Update pricing</button>}
                     {productSection && !rules && sections.includes("pricing") &&
                       <button className={shared.smallButton} onClick={() => setEditor({kind:"history",row})}>Price history</button>}
-                    {section === "catalog" && selectRows && <button className={archived ? shared.smallButton : shared.danger}
-                      aria-label={`${archived ? "Restore" : "Delete"} ${display(row.name ?? key)}`}
-                      disabled={loading || busy} onClick={() => confirmProductStatus([key], display(row.name ?? key))}>
-                      {archived ? "Restore" : "Delete"}
-                    </button>}
+                    {section === "catalog" && selectRows && <>
+                      {!inactive && <button className={shared.smallButton} aria-label={`Archive ${display(row.name ?? key)}`}
+                        disabled={loading || busy} onClick={() => confirmProductStatus("Archive", [key], display(row.name ?? key))}>Archive</button>}
+                      <button className={inactive ? shared.smallButton : shared.danger}
+                        aria-label={`${inactive ? "Restore" : "Delete"} ${display(row.name ?? key)}`}
+                        disabled={loading || busy} onClick={() => confirmProductStatus(inactive ? "Restore" : "Delete", [key], display(row.name ?? key))}>
+                        {inactive ? "Restore" : "Delete"}
+                      </button>
+                    </>}
                     {section === "pricing" && caps?.prices && !rules && <>
                       <button className={shared.smallButton} onClick={() => setInline(row)}>Quick edit</button>
                       <button className={shared.secondary} onClick={() => setEditor({kind:"price",row,skus:[key]})}>Update pricing</button>
@@ -353,7 +364,7 @@ export default function ManagementWorkspace({ section }: { section: ManagementSe
             {editor.description && <p>{editor.description}</p>}
             <div className={styles.controls}>
               <button className={shared.secondary} disabled={busy} onClick={() => setEditor(null)}>Cancel</button>
-              <button className={editor.payload.action === "restore" ? shared.primary : shared.danger}
+              <button className={editor.payload.action === "archive" || editor.payload.action === "deleteRule" ? shared.danger : shared.primary}
                 disabled={busy} onClick={() => void save(editor.payload)}>{busy ? "Saving…" : editor.label}</button>
             </div>
           </>}

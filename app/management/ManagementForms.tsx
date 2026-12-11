@@ -49,7 +49,7 @@ export function ProductForm({ row, data, save, close, busy }: { row?: Management
     await save({ action:row ? "edit" : "create", item:{
       sku:read(form,"sku"), name:read(form,"name"),
       description:read(form,"description"), unit:read(form,"unit"),
-      stock:numeric(form,"stock"), archived:read(form,"status")==="archived",
+      stock:numeric(form,"stock"),
       basePrice:numeric(form,"base"), salePrice:numeric(form,"sale"), taxRate:numeric(form,"tax") ?? 0,
     } });
   }
@@ -63,9 +63,6 @@ export function ProductForm({ row, data, save, close, busy }: { row?: Management
         <option value="mtr">Meter</option><option value="ltr">Liter</option>
       </select></label>
       <Input name="stock" label="Stock quantity" initial={value(row,"stock", "0")} kind="number" min={0} step="0.01" />
-      {data.permissions?.archive && <label className={shared.field}>Status<select name="status">
-        <option value="active">Active</option><option value="archived">Archived</option>
-      </select></label>}
       {data.permissions?.prices && data.sections.includes("pricing") && !row && <PriceFields />}
     </div>
     <label className={shared.field}>Description<textarea name="description" maxLength={500} defaultValue={value(row,"description")} /></label>

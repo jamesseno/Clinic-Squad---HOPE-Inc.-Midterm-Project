@@ -93,6 +93,11 @@ export async function GET(request: Request) {
     const auth = await authorize(context, params.get("preview"));
     const { role, actorRole, sections, can, dashboards, settings } = auth;
     if (!sections.includes(section)) return reply({ actorRole, role, sections, error: "You do not have access to this module." }, 403);
+    const status = params.get("status");
+    if (section === "catalog" && ((status === "deleted" && role !== "superadmin") ||
+        (status === "archived-only" && !can("delete_product")))) {
+      return reply({ actorRole, role, sections, error: "You do not have access to this product history." }, 403);
+    }
     const dashboard = section === "dashboards" ? params.get("dashboard") || dashboards[0]?.key : undefined;
     const supportsJobFilter = section === "orders" || dashboard === "sales";
     if (job && !supportsJobFilter) return fail("Job filtering is available for orders and the Sales dashboard.", 400);
@@ -196,8 +201,11 @@ export async function GET(request: Request) {
     if (department) list = list.eq("department_code", department);
     if (job) list = list.eq("job_code", job);
     if (query) list = list.ilike("search_key", `%${literal(query)}%`);
-    if (params.get("status") === "archived" && role === "superadmin" && section === "catalog") list = list.eq("archived", true);
-    else list = list.eq("archived", false);
+    if (section === "catalog" && (status === "deleted" || status === "archived-only")) {
+      list = list.eq("archived", true).eq("catalog_archive_only", status === "archived-only");
+    } else {
+      list = list.eq("archived", section === "catalog" && status === "archived" && role === "superadmin");
+    }
     list = section === "orders"
       ? list.order("salesdate", { ascending: false }).order("transno", { ascending: false })
       : list.order("sku");
@@ -281,7 +289,7 @@ export async function POST(request: Request) {
       create ? "Product added." : "Product saved.");
     }
 
-    if ((section === "catalog" && (payload.action === "archive" || payload.action === "restore")) ||
+    if ((section === "catalog" && (payload.action === "archive" || payload.action === "archiveProduct" || payload.action === "restore")) ||
         (section === "pricing" && payload.action === "prices")) {
       const codes = payload.skus;
       if (!Array.isArray(codes) || codes.length < 1 || codes.length > 50 ||
@@ -289,6 +297,9 @@ export async function POST(request: Request) {
       if (section === "catalog") {
         const restore = payload.action === "restore";
         const subject = codes.length === 1 ? "Product" : `${codes.length} products`;
+        if (payload.action === "archiveProduct") {
+          return run("workspace_set_product_disposition", { p_codes: codes, p_disposition: "archive" }, `${subject} archived.`);
+        }
         return run("workspace_archive_products", { p_codes: codes, p_restore: restore },
           `${subject} ${restore ? "restored" : "deleted"}.`);
       }
