@@ -57,9 +57,12 @@ async function authorize(context: Sprint2ApiContext, requestedRole?: string | nu
     const def = dashboardTypes[key];
     return can(def.view) || can(def.edit);
   }).map(key => ({ key, name: dashboardTypes[key].name, canEdit: can(dashboardTypes[key].edit) && role === actorRole }));
+  const catalogList = ["view_product","view_price","add_product","edit_product","delete_product","edit_price"].some(can);
+  const productHistory = can("view_product_history");
+  const archiveHistory = can("view_archive_history") || (role === "admin" && can("delete_product"));
   const sectionRights: Record<ManagementSection, boolean> = {
     dashboards: dashboards.length > 0,
-    catalog: ["view_product","view_price","add_product","edit_product","delete_product","edit_price"].some(can),
+    catalog: catalogList || productHistory || archiveHistory,
     pricing: ["view_price","add_price","edit_price","delete_price"].some(can),
     orders: can("view_sale_detail"),
     users: role !== "user",
@@ -68,7 +71,7 @@ async function authorize(context: Sprint2ApiContext, requestedRole?: string | nu
   };
   const sections = (Object.keys(managementSections) as ManagementSection[])
     .filter(key => sectionRights[key] && (role === "superadmin" || settings[key] !== false));
-  return { actorRole, role, sections, dashboards, settings, can };
+  return { actorRole, role, sections, dashboards, settings, can, catalogList, productHistory, archiveHistory };
 }
 
 export async function GET(request: Request) {
@@ -94,9 +97,23 @@ export async function GET(request: Request) {
     const { role, actorRole, sections, can, dashboards, settings } = auth;
     if (!sections.includes(section)) return reply({ actorRole, role, sections, error: "You do not have access to this module." }, 403);
     const status = params.get("status");
-    if (section === "catalog" && ((status === "deleted" && role !== "superadmin") ||
-        (status === "archived-only" && !can("delete_product")))) {
-      return reply({ actorRole, role, sections, error: "You do not have access to this product history." }, 403);
+    const permissions = {
+      add: role === actorRole && can("add_product"),
+      edit: role === actorRole && can("edit_product"),
+      archive: role === actorRole && can("delete_product"),
+      restore: role === actorRole && role === "superadmin",
+      prices: role === actorRole && can("edit_price"),
+      paymentBalances: role === actorRole && can("view_payment"),
+      catalogList: auth.catalogList,
+      productHistory: auth.productHistory,
+      archiveHistory: auth.archiveHistory,
+    };
+    if (section === "catalog") {
+      const allowed = status === "deleted" ? permissions.productHistory
+        : status === "archived-only" ? permissions.archiveHistory : permissions.catalogList;
+      if (!allowed) {
+        return reply({ actorRole, role, sections, permissions, error: "You do not have access to this product list." }, 403);
+      }
     }
     const dashboard = section === "dashboards" ? params.get("dashboard") || dashboards[0]?.key : undefined;
     const supportsJobFilter = section === "orders" || dashboard === "sales";
@@ -107,14 +124,6 @@ export async function GET(request: Request) {
     ]);
     if (departmentOptions.error) return databaseError(departmentOptions.error);
     if (jobOptions.error) return databaseError(jobOptions.error);
-    const permissions = {
-      add: role === actorRole && can("add_product"),
-      edit: role === actorRole && can("edit_product"),
-      archive: role === actorRole && can("delete_product"),
-      restore: role === actorRole && role === "superadmin",
-      prices: role === actorRole && can("edit_price"),
-      paymentBalances: role === actorRole && can("view_payment"),
-    };
     const common = { actorRole, role, sections, permissions,
       departments: departmentOptions.data.map(row => ({ code: row.deptcode, name: row.deptname })),
       jobs: jobOptions.jobs };
@@ -127,7 +136,7 @@ export async function GET(request: Request) {
         context.admin.from("dashboard_layout").select("dashboard,title,widgets,revision").eq("dashboard", dashboard).single(),
         context.admin.rpc("management_dashboard_metrics", {
           p_department: department,
-          p_catalog: dashboard === "inventory" || (dashboard === "overview" && sections.includes("catalog")),
+          p_catalog: dashboard === "inventory" || (dashboard === "overview" && sections.includes("catalog") && permissions.catalogList),
           p_sales: dashboard === "sales" || (dashboard === "overview" && sections.includes("orders")),
           ...(job ? { p_job: job } : {}),
         }),

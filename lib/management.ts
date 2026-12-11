@@ -48,7 +48,17 @@ export interface ManagementResponse {
   modules?: { code: string; name: string }[];
   rows?: ManagementRow[];
   total?: number;
-  permissions?: { add: boolean; edit: boolean; archive: boolean; restore: boolean; prices: boolean; paymentBalances?: boolean };
+  permissions?: {
+    add: boolean;
+    edit: boolean;
+    archive: boolean;
+    restore: boolean;
+    prices: boolean;
+    paymentBalances?: boolean;
+    catalogList: boolean;
+    productHistory: boolean;
+    archiveHistory: boolean;
+  };
   dashboards?: { key: DashboardType; name: string; canEdit: boolean }[];
   layout?: { dashboard: DashboardType; title: string; widgets: Widget[]; revision: number };
   metrics?: Partial<Record<Widget, number>>;
