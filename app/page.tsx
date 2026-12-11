@@ -85,14 +85,14 @@ const stories = [
     label: "THE WORKPLACE",
     title: "Better work happens together.",
     description: "Make room for collaboration, focus, and the people behind every idea.",
-    image: "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=700&q=80",
+    image: "/images/story-workplace.jpg",
     alt: "Colleagues collaborating around a shared table in a bright workplace",
   },
   {
     label: "ENTREPRENEURSHIP",
     title: "Ideas deserve room to grow.",
     description: "Bring the people, plans, and everyday details behind a business into focus.",
-    image: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=700&q=80",
+    image: "/images/story-entrepreneur.jpg",
     alt: "Entrepreneur reviewing business plans and notes at a desk",
   },
 ];
@@ -580,7 +580,6 @@ export default function HomePage() {
                     fill
                     sizes="(max-width: 600px) 100vw, 20vw"
                     className="story-photo"
-                    unoptimized
                   />
                 </div>
                 <div className="story-copy">
