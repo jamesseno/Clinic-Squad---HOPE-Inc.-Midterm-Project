@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { getAppOrigin } from "./lib/app-origin";
 import { documentSecurityPolicy, validateMutationRequest } from "./lib/request-security";
 import { getSupabaseConfig } from "./lib/supabase/config";
 import { sessionCookieOptions } from "./lib/supabase/session-cookie";
@@ -12,11 +13,27 @@ function requiredRole(pathname: string) {
 
 const workspacePage = /^\/(dashboard|operations|management|customers|products|employees|jobs|departments|sales|reports|users|audit|settings)(\/|$)/;
 
+function canonicalSignInOrigin(host: string) {
+  try {
+    const origin = new URL(getAppOrigin());
+    return origin.protocol === "https:" && origin.host !== host.toLowerCase() ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname, protocol } = request.nextUrl;
   const production = process.env.NODE_ENV === "production";
   const host = request.headers.get("host") ?? request.nextUrl.host;
   const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host);
+  if (process.env.VERCEL_ENV === "production" && !local && pathname === "/" &&
+      (request.method === "GET" || request.method === "HEAD")) {
+    const canonical = canonicalSignInOrigin(host);
+    if (canonical) {
+      return NextResponse.redirect(canonical, { status: 307, headers: { "Cache-Control": "no-store" } });
+    }
+  }
   const forwardedHttps = process.env.VERCEL === "1" && request.headers.get("x-forwarded-proto") === "https";
   if (production && !local && protocol === "http:" && !forwardedHttps) {
     if (!/^[a-z0-9.-]+(?::\d+)?$/i.test(host)) return new NextResponse(null, { status: 400 });
