@@ -8,7 +8,6 @@ import DepartmentFilter, { JobFilter } from "@/components/DepartmentFilter";
 import NumberedPagination from "@/components/NumberedPagination";
 import WorkspaceNavIcon from "@/components/WorkspaceNavIcon";
 import shared from "@/components/ModuleWorkspace.module.css";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import SearchAutocomplete, { useDebouncedSearch } from "@/components/SearchAutocomplete";
 import {
   managementSections, widgetNames, type ManagementResponse, type ManagementRow, type ManagementSection,
@@ -106,22 +105,17 @@ export default function ManagementWorkspace({ section, catalogStatus = "active" 
   useEffect(() => {
     if (!["dashboards","catalog","pricing","orders"].includes(section)) return;
     const channel = new BroadcastChannel("clinic-management");
-    const supabase = createSupabaseBrowserClient();
     let scheduled: number | undefined;
     function scheduleRefresh() {
       window.clearTimeout(scheduled);
       scheduled = window.setTimeout(reload, 200);
     }
     channel.addEventListener("message", scheduleRefresh);
-    const changes = supabase.channel("management-updates").on("postgres_changes", {
-      event:"INSERT", schema:"public", table:"workspace_change_feed",
-    }, scheduleRefresh).subscribe();
     const timer = window.setInterval(() => { if (!document.hidden) reload(); }, 20000);
     return () => {
       channel.close();
       window.clearInterval(timer);
       window.clearTimeout(scheduled);
-      void supabase.removeChannel(changes);
     };
   }, [reload,section]);
 

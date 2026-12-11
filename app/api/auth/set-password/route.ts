@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { checkAppUserAccess } from "@/lib/auth-access";
+import { checkAppUserAccess, requiresPasswordSetup } from "@/lib/auth-access";
 import { validateSetPassword } from "@/lib/auth-validation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { createPublicAuthClient } from "@/lib/supabase/public-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,10 +42,14 @@ export async function POST(request: Request) {
     return errorResponse("Authentication is not configured on the server.", 500);
   }
 
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
+  const authorization = request.headers.get("authorization");
+  const inviteToken = authorization?.match(/^Bearer ([^ ]+)$/i)?.[1];
+  if (authorization && (!inviteToken || inviteToken.length > 8192)) {
+    return errorResponse("Sign in before setting a password.", 401);
+  }
+  const { data: { user }, error: userError } = inviteToken
+    ? await createPublicAuthClient().auth.getUser(inviteToken)
+    : await supabase.auth.getUser();
 
   if (userError || !user) {
     return errorResponse("Sign in before setting a password.", 401);
@@ -52,19 +57,21 @@ export async function POST(request: Request) {
 
   const access = await checkAppUserAccess(admin, { userId: user.id });
   if (!access.ok) {
-    await supabase.auth.signOut();
+    if (!inviteToken) await supabase.auth.signOut({ scope: "local" });
     return errorResponse(access.error, access.status);
   }
 
-  // Supabase Auth hashes the new password. Clearing the one-time setup flag
-  // prevents a second first-login prompt. Metadata is merged, not replaced.
-  const { error: updateError } = await supabase.auth.updateUser({
-    password: validation.value.password,
-    data: {
-      password_setup_required: false,
-      password_set_at: new Date().toISOString(),
-    },
-  });
+  if (!requiresPasswordSetup(user.user_metadata)) {
+    return errorResponse("Password setup is unavailable. Request a reset link to change your password.", 403);
+  }
+
+  const data = { password_setup_required: false, password_set_at: new Date().toISOString() };
+  const { error: updateError } = inviteToken
+    ? await admin.auth.admin.updateUserById(user.id, {
+      password: validation.value.password,
+      user_metadata: { ...user.user_metadata, ...data },
+    })
+    : await supabase.auth.updateUser({ password: validation.value.password, data });
 
   if (updateError) {
     const message = updateError.message.toLowerCase();

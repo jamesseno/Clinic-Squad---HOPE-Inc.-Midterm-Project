@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkAppUserAccess, requiresPasswordSetup } from "@/lib/auth-access";
+import { consumeLoginAttempt } from "@/lib/login-rate-limit";
 import { validateLogin } from "@/lib/auth-validation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -64,10 +65,15 @@ export async function POST(request: Request) {
     return errorResponse("Authentication is not configured on the server.", 500);
   }
 
-  // Deny blocked and pending accounts before Supabase Auth creates a session.
-  const access = await checkAppUserAccess(admin, { email });
-  if (!access.ok) {
-    return errorResponse(access.error, access.status);
+  const { data: retryAfter, error: limitError } = await consumeLoginAttempt(admin, request, email);
+  if (limitError || typeof retryAfter !== "number") {
+    console.error("Could not enforce login rate limits:", limitError?.code);
+    return errorResponse("Sign-in is temporarily unavailable. Try again later.", 503);
+  }
+  if (retryAfter > 0) {
+    return NextResponse.json({ error: "Too many attempts. Please try again later." }, {
+      status: 429, headers: { ...noStore, "Retry-After": String(retryAfter) },
+    });
   }
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -79,11 +85,10 @@ export async function POST(request: Request) {
     return errorResponse("Sign-in failed. Please try again.", 500);
   }
 
-  // Re-check after authentication so a profile change during sign-in cannot
-  // leave a session for a blocked or pending account.
+  // Check workspace access after credentials so a stranger cannot probe account status.
   const postLoginAccess = await checkAppUserAccess(admin, { userId: data.user.id });
   if (!postLoginAccess.ok) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     return errorResponse(postLoginAccess.error, postLoginAccess.status);
   }
 

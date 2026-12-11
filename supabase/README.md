@@ -64,6 +64,11 @@ Before deploying the signup UI to a hosted project:
 4. Send a test registration to a mailbox you control before announcing the flow.
 
 The local Supabase config enables confirmations and loads the same template.
+If local Docker containers inherit an outbound HTTP proxy, include the
+internal hostname serving the confirmation template in Auth's `NO_PROXY`
+and `no_proxy` settings. Apply the settings when starting the Auth container.
+Check the subject in Mailpit when diagnosing delivery. The default Supabase
+confirmation message can appear if Auth cannot reach the custom template.
 With the local app and stack running, `npm run verify:registration` reads the
 test message from Mailpit on port 54324. Use `MAILPIT_URL` if your local stack
 uses another port.
