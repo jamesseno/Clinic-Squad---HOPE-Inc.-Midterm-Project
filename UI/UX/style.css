@@ -206,11 +206,7 @@ button {
   font-weight: 700;
   line-height: 1.35;
   text-align: center;
-  transition: background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
-}
-
-.button:hover {
-  transform: translateY(-1px);
+  transition: background 160ms ease, box-shadow 160ms ease;
 }
 
 .button svg,
@@ -930,13 +926,27 @@ button {
   border: 1px solid #e9e7f0;
   border-radius: 12px;
   background: rgb(255 255 255 / 77%);
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .module-card:hover {
-  transform: translateY(-3px);
   border-color: #d8c49b;
   box-shadow: var(--shadow-card);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(.site-header, .access-section, .hero, .why-section, .site-footer)
+    :where(a[href], button:enabled):hover,
+  .module-card:hover {
+    animation: landing-hover-bounce 340ms ease-out;
+  }
+
+  @keyframes landing-hover-bounce {
+    0%, 100% { translate: 0 0; }
+    24% { translate: 0 -4px; }
+    49% { translate: 0 0; }
+    69% { translate: 0 -2px; }
+  }
 }
 
 .module-icon {
