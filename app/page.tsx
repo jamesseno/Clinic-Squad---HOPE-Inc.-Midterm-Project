@@ -21,14 +21,6 @@ type PasswordField =
   | "register-password"
   | "register-confirm-password";
 
-const authLabels: Record<AuthView, string> = {
-  login: "WELCOME BACK",
-  register: "GET STARTED",
-  "verify-email": "CHECK YOUR EMAIL",
-  reset: "ACCOUNT RECOVERY",
-  "reset-sent": "CHECK YOUR EMAIL",
-};
-
 const authTitleIds: Record<AuthView, string> = {
   login: "auth-title",
   register: "register-title",
@@ -295,21 +287,18 @@ function GoogleAuthButton({ mode, busy, start }: {
   start: (mode: GoogleAuthMode, terms?: HTMLInputElement) => void;
 }) {
   return (
-    <>
-      {mode === "login" && <div className="auth-divider" aria-hidden="true">or</div>}
-      <button
-        className="button auth-google"
-        type="button"
-        disabled={busy}
-        onClick={(event) => {
-          const terms = event.currentTarget.form?.elements.namedItem("terms");
-          start(mode, terms instanceof HTMLInputElement ? terms : undefined);
-        }}
-      >
-        <Image src="/google-logo.png" width={18} height={18} alt="" />
-        {mode === "signup" ? "Sign up with Google" : "Sign in with Google"}
-      </button>
-    </>
+    <button
+      className="button auth-google"
+      type="button"
+      disabled={busy}
+      onClick={(event) => {
+        const terms = event.currentTarget.form?.elements.namedItem("terms");
+        start(mode, terms instanceof HTMLInputElement ? terms : undefined);
+      }}
+    >
+      <Image src="/google-logo.png" width={18} height={18} alt="" />
+      {mode === "signup" ? "Sign up with Google" : "Sign in with Google"}
+    </button>
   );
 }
 
@@ -500,7 +489,7 @@ export default function HomePage() {
         </nav>
 
         <div className="header-actions">
-          <a className="header-login" href="#workspace-access">Log in</a>
+          <a className="header-login" href="#workspace-access" onClick={() => showAuthView("login")}>Log in</a>
           <button className="button button-small button-dark" type="button" onClick={openRegistration}>
             Get started <ArrowIcon />
           </button>
@@ -508,6 +497,136 @@ export default function HomePage() {
       </header>
 
       <main>
+        <section className="access-section" id="workspace-access" aria-labelledby="access-title">
+          <div className="access-copy">
+            <HopeMark className="access-mark" />
+            <h2 id="access-title">Your Hope workspace</h2>
+            <p>Sign in to manage products, sales, and people in one place. New accounts require approval from your organization.</p>
+          </div>
+
+          <div className="auth-card">
+            <Suspense fallback={null}><GoogleAuthFeedback /></Suspense>
+            <section className="auth-view" aria-labelledby="auth-title" hidden={authView !== "login"}>
+              <h3 id="auth-title" tabIndex={-1}>Sign in to Hope</h3>
+              <form className="auth-form" noValidate onSubmit={(event) => submitAuthForm(event, "login")} onInput={() => setFormMessage("")}>
+                {googleAuthEnabled && <>
+                  <GoogleAuthButton mode="login" busy={googleBusy} start={startGoogleAuth} />
+                  <div className="auth-divider" aria-hidden="true">or use your password</div>
+                </>}
+                <label className="field-label" htmlFor="login-email">Email address or username</label>
+                <div className="input-wrap">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="m3.5 5.5 6.5 5 6.5-5" /></svg>
+                  <input id="login-email" name="email" type="text" placeholder="name@example.com" autoComplete="username" required />
+                </div>
+                <div className="field-row">
+                  <label className="field-label" htmlFor="login-password">Password</label>
+                  <button className="field-link" type="button" onClick={() => showAuthView("reset")}>Forgot password?</button>
+                </div>
+                <div className="input-wrap">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="8.5" width="13" height="9" rx="2" /><path d="M6.5 8.5V6a3.5 3.5 0 1 1 7 0v2.5m-3.5 4v1.5" /></svg>
+                  <input id="login-password" name="password" type={showPassword["login-password"] ? "text" : "password"} placeholder="Enter your password" autoComplete="current-password" required />
+                  <button className="password-toggle" type="button" onClick={() => togglePassword("login-password")} aria-label={showPassword["login-password"] ? "Hide password" : "Show password"} aria-pressed={showPassword["login-password"]}>
+                    <PasswordIcon />
+                  </button>
+                </div>
+                <label className="remember-option">
+                  <input type="checkbox" name="remember" />
+                  <span className="custom-checkbox" aria-hidden="true" />
+                  <span>Remember me</span>
+                </label>
+                <button className="button button-primary auth-submit" type="submit" disabled={googleBusy}>Log In <span aria-hidden="true">→</span></button>
+                <p className={`form-message${formMessage && authView === "login" ? " is-visible" : ""}${formMessage.startsWith("Please") && authView === "login" ? " is-error" : ""}`} role="status" aria-live="polite">{authView === "login" ? formMessage : ""}</p>
+              </form>
+              <p className="auth-switch">New to Hope? <button type="button" onClick={() => showAuthView("register")}>Create an account</button></p>
+            </section>
+
+            <section className="auth-view" aria-labelledby="register-title" hidden={authView !== "register"}>
+              <h3 id="register-title" tabIndex={-1}>Create your account</h3>
+              <p className="auth-intro">Start with your details. Your organization will confirm access.</p>
+              <form className="auth-form" noValidate onSubmit={(event) => submitAuthForm(event, "register")} onInput={(event) => {
+                const form = event.currentTarget;
+                const password = form.elements.namedItem("password");
+                const confirmation = form.elements.namedItem("confirmPassword");
+                if (password instanceof HTMLInputElement && confirmation instanceof HTMLInputElement) {
+                  confirmation.setCustomValidity(confirmation.value && confirmation.value !== password.value ? "Passwords don’t match." : "");
+                }
+                setFormMessage("");
+              }}>
+                {googleAuthEnabled && <>
+                  <RegistrationAgreement />
+                  <GoogleAuthButton mode="signup" busy={googleBusy} start={startGoogleAuth} />
+                  <p className="field-hint">Google verifies your email, and your organization reviews your request.</p>
+                  <div className="auth-divider">or register with email</div>
+                </>}
+                <label className="field-label" htmlFor="register-name">Full name</label>
+                <div className="input-wrap">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6.5" r="3" /><path d="M3.5 17a6.5 6.5 0 0 1 13 0" /></svg>
+                  <input id="register-name" name="name" type="text" placeholder="Your full name" autoComplete="name" required />
+                </div>
+                <label className="field-label" htmlFor="register-email">Email address</label>
+                <div className="input-wrap">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="m3.5 5.5 6.5 5 6.5-5" /></svg>
+                  <input id="register-email" name="email" type="email" placeholder="name@example.com" autoComplete="email" required />
+                </div>
+                <label className="field-label" htmlFor="register-phone">Phone number <span className="field-optional">(optional)</span></label>
+                <div className="input-wrap">
+                  <input id="register-phone" name="phone" type="tel" placeholder="+1 (555) 000-0000" autoComplete="tel" />
+                </div>
+                <label className="field-label" htmlFor="register-password">Create a password</label>
+                <div className="input-wrap">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="8.5" width="13" height="9" rx="2" /><path d="M6.5 8.5V6a3.5 3.5 0 1 1 7 0v2.5m-3.5 4v1.5" /></svg>
+                  <input id="register-password" name="password" type={showPassword["register-password"] ? "text" : "password"} placeholder="At least 8 characters" autoComplete="new-password" aria-describedby="register-password-hint" minLength={8} required />
+                  <button className="password-toggle" type="button" onClick={() => togglePassword("register-password")} aria-label={showPassword["register-password"] ? "Hide password" : "Show password"} aria-pressed={showPassword["register-password"]}>
+                    <PasswordIcon />
+                  </button>
+                </div>
+                <p className="field-hint" id="register-password-hint">Use at least 8 characters.</p>
+                <label className="field-label" htmlFor="register-confirm-password">Confirm password</label>
+                <div className="input-wrap">
+                  <input id="register-confirm-password" name="confirmPassword" type={showPassword["register-confirm-password"] ? "text" : "password"} placeholder="Re-enter your password" autoComplete="new-password" required />
+                  <button className="password-toggle" type="button" onClick={() => togglePassword("register-confirm-password")} aria-label={showPassword["register-confirm-password"] ? "Hide password" : "Show password"} aria-pressed={showPassword["register-confirm-password"]}>
+                    <PasswordIcon />
+                  </button>
+                </div>
+                {!googleAuthEnabled && <RegistrationAgreement />}
+                <p className="field-hint">Your organization manages account access and role assignment.</p>
+                <button className="button button-primary auth-submit" type="submit" disabled={googleBusy}>Register <span aria-hidden="true">→</span></button>
+                <p className={`form-message${formMessage && authView === "register" ? " is-visible" : ""}${formMessage.startsWith("Please") && authView === "register" ? " is-error" : ""}`} role="status" aria-live="polite">{authView === "register" ? formMessage : ""}</p>
+              </form>
+              <p className="auth-switch">Already have an account? <button type="button" onClick={() => showAuthView("login")}>Log in</button></p>
+            </section>
+
+            <section className="auth-view" aria-labelledby="verify-email-title" hidden={authView !== "verify-email"}>
+              <h3 id="verify-email-title" tabIndex={-1}>Verify your email</h3>
+              {authView === "verify-email" && <SignupEmailVerification email={verificationEmail} />}
+              <p className="auth-switch"><button type="button" onClick={() => showAuthView("login")}>Back to Log In</button></p>
+            </section>
+
+            <section className="auth-view" aria-labelledby="reset-title" hidden={authView !== "reset"}>
+              <h3 id="reset-title" tabIndex={-1}>Reset your password</h3>
+              <p className="auth-intro">Enter your email and we’ll send instructions to reset your password.</p>
+              <form className="auth-form reset-form" noValidate onSubmit={(event) => submitAuthForm(event, "reset")} onInput={() => setFormMessage("")}>
+                <label className="field-label" htmlFor="reset-email">Email address</label>
+                <div className="input-wrap">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="m3.5 5.5 6.5 5 6.5-5" /></svg>
+                  <input id="reset-email" name="email" type="email" placeholder="name@example.com" autoComplete="email" required />
+                </div>
+                <button className="button button-primary auth-submit" type="submit">Send Reset Link <span aria-hidden="true">→</span></button>
+                <p className={`form-message${formMessage && authView === "reset" ? " is-visible" : ""}${formMessage.startsWith("Please") && authView === "reset" ? " is-error" : ""}`} role="status" aria-live="polite">{authView === "reset" ? formMessage : ""}</p>
+              </form>
+              <p className="auth-switch"><button type="button" onClick={() => showAuthView("login")}>← Back to Log In</button></p>
+            </section>
+
+            <section className="auth-view" aria-labelledby="reset-sent-title" hidden={authView !== "reset-sent"}>
+              <h3 id="reset-sent-title" tabIndex={-1}>Check your email</h3>
+              <p className="auth-intro">If an account matches that email, reset instructions are on the way. Check your inbox.</p>
+              <p className="auth-switch"><button type="button" onClick={() => showAuthView("reset")}>Request another link</button></p>
+              <p className="auth-switch"><button type="button" onClick={() => showAuthView("login")}>← Back to Log In</button></p>
+            </section>
+
+          </div>
+        </section>
+
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero-copy">
             <div className="eyebrow"><span className="eyebrow-dot" />A BETTER WAY TO WORK</div>
@@ -613,147 +732,6 @@ export default function HomePage() {
             <div><span className="check-circle" aria-hidden="true">✓</span><span><strong>One place to start</strong><small>See the work that matters from one shared workspace.</small></span></div>
             <div><span className="check-circle" aria-hidden="true">✓</span><span><strong>Connected by design</strong><small>Bring business functions together, not farther apart.</small></span></div>
             <div><span className="check-circle" aria-hidden="true">✓</span><span><strong>Built around your team</strong><small>Clear, approachable tools that help people do their best work.</small></span></div>
-          </div>
-        </section>
-
-        <section className="access-section" id="workspace-access" aria-labelledby="access-title">
-          <div className="access-copy">
-            <span className="section-kicker">YOUR WORKSPACE IS WAITING</span>
-            <h2 id="access-title">Good work starts with a clear view.</h2>
-            <p>Sign in to pick up where your team left off, or request an account to get started with Hope.</p>
-            <div className="access-assurance">
-              <span className="assurance-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.7 2.9 8.1 7 10 4.1-1.9 7-5.3 7-10V6l-7-3Z" /><path d="m9 12 2 2 4-4" /></svg>
-              </span>
-              <span><strong>A workspace for your team</strong><small>Account access is managed by your organization.</small></span>
-            </div>
-          </div>
-
-          <div className="auth-card">
-            <div className="auth-heading">
-              <a className="auth-back" href="#hero-title" aria-label="Back to top">←</a>
-              <span className="auth-step">{authLabels[authView]}</span>
-              <span className="auth-heading-spacer" />
-            </div>
-
-            <Suspense fallback={null}><GoogleAuthFeedback /></Suspense>
-            <section className="auth-view" aria-labelledby="auth-title" hidden={authView !== "login"}>
-              <h3 id="auth-title" tabIndex={-1}>Sign in to Hope</h3>
-              <p className="auth-intro">Welcome back. Let’s get you to work.</p>
-              <form className="auth-form" noValidate onSubmit={(event) => submitAuthForm(event, "login")} onInput={() => setFormMessage("")}>
-                <label className="field-label" htmlFor="login-email">Email address or username</label>
-                <div className="input-wrap">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="m3.5 5.5 6.5 5 6.5-5" /></svg>
-                  <input id="login-email" name="email" type="text" placeholder="name@example.com or username" autoComplete="username" required />
-                </div>
-                <div className="field-row">
-                  <label className="field-label" htmlFor="login-password">Password</label>
-                  <button className="field-link" type="button" onClick={() => showAuthView("reset")}>Forgot password?</button>
-                </div>
-                <div className="input-wrap">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="8.5" width="13" height="9" rx="2" /><path d="M6.5 8.5V6a3.5 3.5 0 1 1 7 0v2.5m-3.5 4v1.5" /></svg>
-                  <input id="login-password" name="password" type={showPassword["login-password"] ? "text" : "password"} placeholder="Enter your password" autoComplete="current-password" required />
-                  <button className="password-toggle" type="button" onClick={() => togglePassword("login-password")} aria-label={showPassword["login-password"] ? "Hide password" : "Show password"} aria-pressed={showPassword["login-password"]}>
-                    <PasswordIcon />
-                  </button>
-                </div>
-                <label className="remember-option">
-                  <input type="checkbox" name="remember" />
-                  <span className="custom-checkbox" aria-hidden="true" />
-                  <span>Remember me</span>
-                </label>
-                <button className="button button-primary auth-submit" type="submit" disabled={googleBusy}>Log In <span aria-hidden="true">→</span></button>
-                {googleAuthEnabled && <GoogleAuthButton mode="login" busy={googleBusy} start={startGoogleAuth} />}
-                <p className={`form-message${formMessage && authView === "login" ? " is-visible" : ""}${formMessage.startsWith("Please") && authView === "login" ? " is-error" : ""}`} role="status" aria-live="polite">{authView === "login" ? formMessage : ""}</p>
-              </form>
-              <p className="auth-switch">New to Hope? <button type="button" onClick={() => showAuthView("register")}>Create an account</button></p>
-            </section>
-
-            <section className="auth-view" aria-labelledby="register-title" hidden={authView !== "register"}>
-              <h3 id="register-title" tabIndex={-1}>Create your account</h3>
-              <p className="auth-intro">Start with your details. Your organization will confirm access.</p>
-              <form className="auth-form" noValidate onSubmit={(event) => submitAuthForm(event, "register")} onInput={(event) => {
-                const form = event.currentTarget;
-                const password = form.elements.namedItem("password");
-                const confirmation = form.elements.namedItem("confirmPassword");
-                if (password instanceof HTMLInputElement && confirmation instanceof HTMLInputElement) {
-                  confirmation.setCustomValidity(confirmation.value && confirmation.value !== password.value ? "Passwords don’t match." : "");
-                }
-                setFormMessage("");
-              }}>
-                {googleAuthEnabled && <>
-                  <RegistrationAgreement />
-                  <GoogleAuthButton mode="signup" busy={googleBusy} start={startGoogleAuth} />
-                  <p className="field-hint">Google verifies your email, and your organization reviews your request.</p>
-                  <div className="auth-divider">or register with email</div>
-                </>}
-                <label className="field-label" htmlFor="register-name">Full name</label>
-                <div className="input-wrap">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6.5" r="3" /><path d="M3.5 17a6.5 6.5 0 0 1 13 0" /></svg>
-                  <input id="register-name" name="name" type="text" placeholder="Your full name" autoComplete="name" required />
-                </div>
-                <label className="field-label" htmlFor="register-email">Email address</label>
-                <div className="input-wrap">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="m3.5 5.5 6.5 5 6.5-5" /></svg>
-                  <input id="register-email" name="email" type="email" placeholder="name@example.com" autoComplete="email" required />
-                </div>
-                <label className="field-label" htmlFor="register-phone">Phone number <span className="field-optional">(optional)</span></label>
-                <div className="input-wrap">
-                  <input id="register-phone" name="phone" type="tel" placeholder="+1 (555) 000-0000" autoComplete="tel" />
-                </div>
-                <label className="field-label" htmlFor="register-password">Create a password</label>
-                <div className="input-wrap">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="8.5" width="13" height="9" rx="2" /><path d="M6.5 8.5V6a3.5 3.5 0 1 1 7 0v2.5m-3.5 4v1.5" /></svg>
-                  <input id="register-password" name="password" type={showPassword["register-password"] ? "text" : "password"} placeholder="At least 8 characters" autoComplete="new-password" aria-describedby="register-password-hint" minLength={8} required />
-                  <button className="password-toggle" type="button" onClick={() => togglePassword("register-password")} aria-label={showPassword["register-password"] ? "Hide password" : "Show password"} aria-pressed={showPassword["register-password"]}>
-                    <PasswordIcon />
-                  </button>
-                </div>
-                <p className="field-hint" id="register-password-hint">Use at least 8 characters.</p>
-                <label className="field-label" htmlFor="register-confirm-password">Confirm password</label>
-                <div className="input-wrap">
-                  <input id="register-confirm-password" name="confirmPassword" type={showPassword["register-confirm-password"] ? "text" : "password"} placeholder="Re-enter your password" autoComplete="new-password" required />
-                  <button className="password-toggle" type="button" onClick={() => togglePassword("register-confirm-password")} aria-label={showPassword["register-confirm-password"] ? "Hide password" : "Show password"} aria-pressed={showPassword["register-confirm-password"]}>
-                    <PasswordIcon />
-                  </button>
-                </div>
-                {!googleAuthEnabled && <RegistrationAgreement />}
-                <p className="field-hint">Your organization manages account access and role assignment.</p>
-                <button className="button button-primary auth-submit" type="submit" disabled={googleBusy}>Register <span aria-hidden="true">→</span></button>
-                <p className={`form-message${formMessage && authView === "register" ? " is-visible" : ""}${formMessage.startsWith("Please") && authView === "register" ? " is-error" : ""}`} role="status" aria-live="polite">{authView === "register" ? formMessage : ""}</p>
-              </form>
-              <p className="auth-switch">Already have an account? <button type="button" onClick={() => showAuthView("login")}>Log in</button></p>
-            </section>
-
-            <section className="auth-view" aria-labelledby="verify-email-title" hidden={authView !== "verify-email"}>
-              <h3 id="verify-email-title" tabIndex={-1}>Verify your email</h3>
-              {authView === "verify-email" && <SignupEmailVerification email={verificationEmail} />}
-              <p className="auth-switch"><button type="button" onClick={() => showAuthView("login")}>Back to Log In</button></p>
-            </section>
-
-            <section className="auth-view" aria-labelledby="reset-title" hidden={authView !== "reset"}>
-              <h3 id="reset-title" tabIndex={-1}>Reset your password</h3>
-              <p className="auth-intro">Enter your email and we’ll send instructions to reset your password.</p>
-              <form className="auth-form reset-form" noValidate onSubmit={(event) => submitAuthForm(event, "reset")} onInput={() => setFormMessage("")}>
-                <label className="field-label" htmlFor="reset-email">Email address</label>
-                <div className="input-wrap">
-                  <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="m3.5 5.5 6.5 5 6.5-5" /></svg>
-                  <input id="reset-email" name="email" type="email" placeholder="name@example.com" autoComplete="email" required />
-                </div>
-                <button className="button button-primary auth-submit" type="submit">Send Reset Link <span aria-hidden="true">→</span></button>
-                <p className={`form-message${formMessage && authView === "reset" ? " is-visible" : ""}${formMessage.startsWith("Please") && authView === "reset" ? " is-error" : ""}`} role="status" aria-live="polite">{authView === "reset" ? formMessage : ""}</p>
-              </form>
-              <p className="auth-switch"><button type="button" onClick={() => showAuthView("login")}>← Back to Log In</button></p>
-            </section>
-
-            <section className="auth-view" aria-labelledby="reset-sent-title" hidden={authView !== "reset-sent"}>
-              <h3 id="reset-sent-title" tabIndex={-1}>Check your email</h3>
-              <p className="auth-intro">If an account matches that email, reset instructions are on the way. Check your inbox.</p>
-              <p className="auth-switch"><button type="button" onClick={() => showAuthView("reset")}>Request another link</button></p>
-              <p className="auth-switch"><button type="button" onClick={() => showAuthView("login")}>← Back to Log In</button></p>
-            </section>
-
-            <p className="auth-footnote"><span aria-hidden="true">◈</span> Secure access for your organization</p>
           </div>
         </section>
       </main>
