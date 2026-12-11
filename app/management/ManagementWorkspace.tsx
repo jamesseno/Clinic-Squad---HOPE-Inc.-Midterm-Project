@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import ModuleWorkspace from "@/components/ModuleWorkspace";
 import DepartmentFilter, { JobFilter } from "@/components/DepartmentFilter";
@@ -44,6 +45,7 @@ export default function ManagementWorkspace({ section, catalogStatus = "active" 
   section: ManagementSection;
   catalogStatus?: "active" | "deleted" | "archived-only";
 }) {
+  const router = useRouter();
   const [data,setData] = useState<ManagementResponse | null>(null);
   const [department,setDepartment] = useState("");
   const [job, setJob] = useState("");
@@ -80,6 +82,13 @@ export default function ManagementWorkspace({ section, catalogStatus = "active" 
           setPage(1);
           return;
         }
+        if (response.status === 403 && section === "catalog" && catalogStatus === "active" && body.permissions) {
+          const historyView = body.permissions.productHistory ? "deleted" : body.permissions.archiveHistory ? "archived" : null;
+          if (historyView) {
+            router.replace(`/management/catalog?view=${historyView}`);
+            return;
+          }
+        }
         setData(body);
         setError(response.ok ? "" : body.error ?? "Could not load workspace records.");
       } catch {
@@ -92,7 +101,7 @@ export default function ManagementWorkspace({ section, catalogStatus = "active" 
     setLoading(true);
     void load();
     return () => controller.abort();
-  }, [params, revision, page]);
+  }, [params, revision, page, section, catalogStatus, router]);
 
   useEffect(() => {
     if (!["dashboards","catalog","pricing","orders"].includes(section)) return;
@@ -213,10 +222,10 @@ export default function ManagementWorkspace({ section, catalogStatus = "active" 
         </header>
         {productSection && sections.includes("catalog") &&
           <nav className={styles.navigation} aria-label="Product tools">
-            <Link href="/management/catalog" aria-current={section === "catalog" && !inactive ? "page" : undefined}>Product list</Link>
+            {caps?.catalogList && <Link href="/management/catalog" aria-current={section === "catalog" && !inactive ? "page" : undefined}>Product list</Link>}
             {sections.includes("pricing") && <Link href="/management/catalog?view=pricing" aria-current={section === "pricing" ? "page" : undefined}>Product pricing</Link>}
-            {caps?.restore && <Link href="/management/catalog?view=deleted" aria-current={catalogStatus === "deleted" ? "page" : undefined}>Product History</Link>}
-            {caps?.archive && <Link href="/management/catalog?view=archived" aria-current={catalogStatus === "archived-only" ? "page" : undefined}>Archive History</Link>}
+            {caps?.productHistory && <Link href="/management/catalog?view=deleted" aria-current={catalogStatus === "deleted" ? "page" : undefined}>Product History</Link>}
+            {caps?.archiveHistory && <Link href="/management/catalog?view=archived" aria-current={catalogStatus === "archived-only" ? "page" : undefined}>Archive History</Link>}
           </nav>}
         {notice && <p className={styles.successNotice} role="status">{notice}</p>}
         {error && <p className={styles.errorNotice} role="alert">{error}</p>}
@@ -267,7 +276,7 @@ export default function ManagementWorkspace({ section, catalogStatus = "active" 
             <Link className={shared.primary} href={section === "users" ? "/users" : "/audit"}>Open {name}</Link>
           </div>
         </section>}
-        {hasContent && ["catalog","pricing","orders"].includes(section) && data && <section className={styles.panel} aria-busy={loading}>
+        {hasContent && ["catalog","pricing","orders"].includes(section) && data?.rows && <section className={styles.panel} aria-busy={loading}>
           {section === "pricing" && <div role="group" aria-label="Pricing views" className={`${styles.controls} ${styles.viewSwitch}`}>
             <button type="button" className={shared.secondary} aria-pressed={tab === "prices"} onClick={() => {setTab("prices");resetSelection();}}>Prices and tax</button>
             <button type="button" className={shared.secondary} aria-pressed={tab === "rules"} onClick={() => {setTab("rules");resetSelection();}}>Discounts and quantity tiers</button>
