@@ -15,15 +15,11 @@ type AuthView =
   | "register"
   | "verify-email"
   | "reset"
-  | "reset-sent"
-  | "set-password"
-  | "password-updated";
+  | "reset-sent";
 type PasswordField =
   | "login-password"
   | "register-password"
-  | "register-confirm-password"
-  | "new-password"
-  | "new-password-confirm";
+  | "register-confirm-password";
 
 const authLabels: Record<AuthView, string> = {
   login: "WELCOME BACK",
@@ -31,8 +27,6 @@ const authLabels: Record<AuthView, string> = {
   "verify-email": "CHECK YOUR EMAIL",
   reset: "ACCOUNT RECOVERY",
   "reset-sent": "CHECK YOUR EMAIL",
-  "set-password": "NEW PASSWORD",
-  "password-updated": "PASSWORD UPDATED",
 };
 
 const authTitleIds: Record<AuthView, string> = {
@@ -41,8 +35,6 @@ const authTitleIds: Record<AuthView, string> = {
   "verify-email": "verify-email-title",
   reset: "reset-title",
   "reset-sent": "reset-sent-title",
-  "set-password": "set-password-title",
-  "password-updated": "password-updated-title",
 };
 
 const modules: {
@@ -328,8 +320,6 @@ export default function HomePage() {
     "login-password": false,
     "register-password": false,
     "register-confirm-password": false,
-    "new-password": false,
-    "new-password-confirm": false,
   });
   const [formMessage, setFormMessage] = useState("");
   const [verificationEmail, setVerificationEmail] = useState("");
@@ -374,18 +364,16 @@ export default function HomePage() {
 
   async function submitAuthForm(
     event: FormEvent<HTMLFormElement>,
-    view: "login" | "register" | "reset" | "set-password",
+    view: "login" | "register" | "reset",
   ) {
     event.preventDefault();
     if (googleBusy) return;
     const form = event.currentTarget;
     const fields = form.elements;
 
-    if (view === "register" || view === "set-password") {
-      const passwordName = view === "register" ? "password" : "newPassword";
-      const confirmName = view === "register" ? "confirmPassword" : "confirmNewPassword";
-      const password = fields.namedItem(passwordName);
-      const confirmation = fields.namedItem(confirmName);
+    if (view === "register") {
+      const password = fields.namedItem("password");
+      const confirmation = fields.namedItem("confirmPassword");
       if (password instanceof HTMLInputElement && confirmation instanceof HTMLInputElement) {
         confirmation.setCustomValidity(
           confirmation.value && confirmation.value !== password.value
@@ -422,10 +410,6 @@ export default function HomePage() {
       }
       return;
     }
-    if (view === "set-password") {
-      showAuthView("password-updated");
-      return;
-    }
 
     if (view === "login") {
       const email = form.elements.namedItem("email");
@@ -439,12 +423,12 @@ export default function HomePage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: email.value, password: password.value }),
         });
-        const body = (await response.json()) as { error?: string };
+        const body = (await response.json()) as { error?: string; requiresPasswordSetup?: boolean };
         if (!response.ok) {
           setFormMessage(body.error ?? "Sign-in failed. Please try again.");
           return;
         }
-        router.push("/dashboard");
+        router.push(body.requiresPasswordSetup ? "/set-password" : "/dashboard");
       } catch {
         setFormMessage("Could not reach the sign-in service.");
       }
@@ -768,45 +752,6 @@ export default function HomePage() {
               <p className="auth-intro">If an account matches that email, reset instructions are on the way. Check your inbox.</p>
               <p className="auth-switch"><button type="button" onClick={() => showAuthView("reset")}>Request another link</button></p>
               <p className="auth-switch"><button type="button" onClick={() => showAuthView("login")}>← Back to Log In</button></p>
-            </section>
-
-            <section className="auth-view" aria-labelledby="set-password-title" hidden={authView !== "set-password"}>
-              <h3 id="set-password-title" tabIndex={-1}>Create a new password</h3>
-              <p className="auth-intro">Choose a new password for your account.</p>
-              <form className="auth-form" noValidate onSubmit={(event) => submitAuthForm(event, "set-password")} onInput={(event) => {
-                const form = event.currentTarget;
-                const password = form.elements.namedItem("newPassword");
-                const confirmation = form.elements.namedItem("confirmNewPassword");
-                if (password instanceof HTMLInputElement && confirmation instanceof HTMLInputElement) {
-                  confirmation.setCustomValidity(confirmation.value && confirmation.value !== password.value ? "Passwords don’t match." : "");
-                }
-                setFormMessage("");
-              }}>
-                <label className="field-label" htmlFor="new-password">New password</label>
-                <div className="input-wrap">
-                  <input id="new-password" name="newPassword" type={showPassword["new-password"] ? "text" : "password"} placeholder="At least 8 characters" autoComplete="new-password" aria-describedby="new-password-hint" minLength={8} required />
-                  <button className="password-toggle" type="button" onClick={() => togglePassword("new-password")} aria-label={showPassword["new-password"] ? "Hide password" : "Show password"} aria-pressed={showPassword["new-password"]}>
-                    <PasswordIcon />
-                  </button>
-                </div>
-                <p className="field-hint" id="new-password-hint">Use at least 8 characters.</p>
-                <label className="field-label" htmlFor="new-password-confirm">Confirm new password</label>
-                <div className="input-wrap">
-                  <input id="new-password-confirm" name="confirmNewPassword" type={showPassword["new-password-confirm"] ? "text" : "password"} placeholder="Re-enter your password" autoComplete="new-password" required />
-                  <button className="password-toggle" type="button" onClick={() => togglePassword("new-password-confirm")} aria-label={showPassword["new-password-confirm"] ? "Hide password" : "Show password"} aria-pressed={showPassword["new-password-confirm"]}>
-                    <PasswordIcon />
-                  </button>
-                </div>
-                <button className="button button-primary auth-submit" type="submit">Update Password <span aria-hidden="true">→</span></button>
-                <p className={`form-message${formMessage && authView === "set-password" ? " is-visible" : ""}${formMessage.startsWith("Please") && authView === "set-password" ? " is-error" : ""}`} role="status" aria-live="polite">{authView === "set-password" ? formMessage : ""}</p>
-              </form>
-            </section>
-
-            <section className="auth-view" aria-labelledby="password-updated-title" hidden={authView !== "password-updated"}>
-              <h3 id="password-updated-title" tabIndex={-1}>Password update confirmation</h3>
-              <p className="auth-intro">In the connected version, your new password will be ready to use.</p>
-              <p className="form-message is-visible" role="status">Your password has been updated. You can now sign in.</p>
-              <button className="button button-primary auth-submit" type="button" onClick={() => showAuthView("login")}>Back to Log In <span aria-hidden="true">→</span></button>
             </section>
 
             <p className="auth-footnote"><span aria-hidden="true">◈</span> Secure access for your organization</p>

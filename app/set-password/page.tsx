@@ -56,13 +56,26 @@ function PasswordForm({ resetToken }: { resetToken: string | null }) {
     }
 
     const supabase = createSupabaseBrowserClient();
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (error || !data.session) {
-        setMessage("Open this page using the invitation link sent to your email.");
-        return;
+    const controller = new AbortController();
+    async function checkSetupSession() {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (controller.signal.aborted) return;
+        if (data.session) {
+          setReady(true);
+          return;
+        }
+        const response = await fetch("/api/auth/session", { cache: "no-store", signal: controller.signal });
+        const session = await response.json() as { requiresPasswordSetup?: boolean };
+        if (controller.signal.aborted) return;
+        if (response.ok && session.requiresPasswordSetup) setReady(true);
+        else setMessage("Open this page using the invitation link sent to your email.");
+      } catch {
+        if (!controller.signal.aborted) setMessage("Could not check this invitation. Reload to try again.");
       }
-      setReady(true);
-    });
+    }
+    void checkSetupSession();
+    return () => controller.abort();
   }, [resetToken]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -97,11 +110,20 @@ function PasswordForm({ resetToken }: { resetToken: string | null }) {
         }
         setMessage(result.message ?? "Password reset successfully. Sign in with your new password.");
       } else {
-        const { error } = await createSupabaseBrowserClient().auth.updateUser({ password });
-        if (error) {
-          setMessage("We could not set your password. The link may have expired; contact an administrator for a new invitation.");
+        const supabase = createSupabaseBrowserClient();
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        const response = await fetch("/api/auth/set-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify({ password, confirmPassword: confirmation }),
+        });
+        const result = await response.json() as { error?: string; fieldErrors?: Record<string, string> };
+        if (!response.ok) {
+          setMessage(Object.values(result.fieldErrors ?? {})[0] ?? result.error ?? "Could not set your password.");
           return;
         }
+        if (token) await supabase.auth.signOut({ scope: "local" });
         setMessage("Your password has been set successfully.");
       }
       setPassword("");

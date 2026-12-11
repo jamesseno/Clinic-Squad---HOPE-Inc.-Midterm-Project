@@ -221,9 +221,8 @@ try {
 
   const blockedSessionAfter = await api("/api/auth/session", { jar: blockedJar });
   assert(
-    blockedSessionAfter.status === 307 &&
-      blockedSessionAfter.headers.get("location")?.includes("auth=session_invalid"),
-    "blocking a user invalidates the active session (redirect to login)",
+    blockedSessionAfter.status === 403 && blockedSessionAfter.json?.error,
+    "blocking a user invalidates the active session (HTTP 403)",
   );
 
   const blockedLoginAfter = await api("/api/auth/login", {

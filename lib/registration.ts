@@ -120,6 +120,8 @@ export function validateRegistration(payload: unknown): RegistrationValidation {
   if (password) {
     if (password.length < 8) {
       fieldErrors.password = "Password must be at least 8 characters.";
+    } else if (new TextEncoder().encode(password).length > 72) {
+      fieldErrors.password = "Password must be 72 UTF-8 bytes or fewer.";
     } else if (!/[a-z]/.test(password)) {
       fieldErrors.password = "Password must include a lowercase letter.";
     } else if (!/[A-Z]/.test(password)) {

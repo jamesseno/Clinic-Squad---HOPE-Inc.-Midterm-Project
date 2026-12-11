@@ -283,9 +283,12 @@ export async function POST(request: Request) {
           (item.stock !== null && !amount(item.stock, 0, 9999999999.99))) {
         return fail("Check the SKU, product details, unit and stock.", 400);
       }
+      if (item.basePrice === null && (item.salePrice != null || (item.taxRate != null && item.taxRate !== 0))) {
+        return fail("Enter a base price when setting a sale price or tax rate.", 400);
+      }
       if (item.basePrice !== null && (!amount(item.basePrice,0.01,99999999.99) ||
           (item.salePrice !== null && !amount(item.salePrice,0,Number(item.basePrice))) || !amount(item.taxRate,0,100))) {
-        return fail("Enter valid base, sale and tax amounts.", 400);
+        return fail("Enter a valid base price, a sale price no higher than the base price, and a tax rate from 0 to 100.", 400);
       }
       const create = payload.action === "create";
       return run("workspace_save_catalog_product", { p_create: create, p_item: {

@@ -1,34 +1,29 @@
 "use client";
 
-import { createBrowserClient } from "@supabase/ssr";
-import {
-  createClient as createJsClient,
-  type SupabaseClient,
-} from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseConfig } from "./config";
 
-export function createClient() {
-  const { url, key } = getSupabaseConfig();
-  return createBrowserClient(url, key);
-}
+let invitationClient: SupabaseClient | undefined;
 
-let authClient: SupabaseClient | undefined;
-
-/**
- * Client used by the one-time invitation/password-setup flow. Explicit
- * implicit-flow options keep the invite session available to getSession().
- */
+/** Supabase invite links use a URL fragment. Keep their session in memory until setup finishes. */
 export function createSupabaseBrowserClient(): SupabaseClient {
-  if (authClient) return authClient;
+  if (invitationClient) return invitationClient;
 
+  const storage = new Map<string, string>();
   const { url, key } = getSupabaseConfig();
-  authClient = createJsClient(url, key, {
+  invitationClient = createClient(url, key, {
     auth: {
       flowType: "implicit",
       detectSessionInUrl: true,
+      autoRefreshToken: false,
       persistSession: true,
-      autoRefreshToken: true,
+      storageKey: "hope-invitation",
+      storage: {
+        getItem: name => storage.get(name) ?? null,
+        setItem: (name, value) => { storage.set(name, value); },
+        removeItem: name => { storage.delete(name); },
+      },
     },
   });
-  return authClient;
+  return invitationClient;
 }

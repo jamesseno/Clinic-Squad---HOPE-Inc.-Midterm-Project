@@ -150,6 +150,8 @@ export function validateSetPassword(payload: unknown): SetPasswordValidation {
     fieldErrors.password = "Enter a new password.";
   } else if (password.length < 12) {
     fieldErrors.password = "Password must be at least 12 characters.";
+  } else if (new TextEncoder().encode(password).length > 72) {
+    fieldErrors.password = "Password must be 72 UTF-8 bytes or fewer.";
   } else if (!/[a-z]/.test(password)) {
     fieldErrors.password = "Password must include a lowercase letter.";
   } else if (!/[A-Z]/.test(password)) {
@@ -243,6 +245,8 @@ export function validateResetConfirm(payload: unknown): ResetConfirmValidation {
     fieldErrors.password = "Enter a new password.";
   } else if (password.length < 12) {
     fieldErrors.password = "Password must be at least 12 characters.";
+  } else if (new TextEncoder().encode(password).length > 72) {
+    fieldErrors.password = "Password must be 72 UTF-8 bytes or fewer.";
   } else if (!/[a-z]/.test(password)) {
     fieldErrors.password = "Password must include a lowercase letter.";
   } else if (!/[A-Z]/.test(password)) {
